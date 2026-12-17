@@ -14,66 +14,53 @@ El puntaje de estrellas de cada reseña provee la etiqueta (aprendizaje supervis
 
 El proyecto busca demostrar cómo las técnicas de NLP pueden transformar texto libre en información estructurada para apoyar decisiones de negocio, priorización de reclamos, monitoreo de satisfacción y detección temprana de riesgos operativos o reputacionales.
 
-Desde un enfoque de auditor, el foco no está solo en entrenar un modelo ni en maximizar el accuracy, sino en el **análisis de errores profundo**: agrupar las fallas del modelo por patrón (sarcasmo, reseñas mixtas, portugués coloquial) y documentar *dónde y por qué* un modelo lineal no las captura. También se documentan criterios de clasificación, calidad del dataset, limitaciones y sesgos.
+Desde un enfoque de auditor, el foco no está solo en entrenar un modelo ni en maximizar el accuracy, sino en el **análisis de errores profundo**: agrupar las fallas del modelo por patrón (reseñas mixtas, etiquetas ruidosas, quejas sobre el envío) y documentar *dónde y por qué* un modelo lineal no las captura. También se documentan criterios de clasificación, calidad del dataset, limitaciones y sesgos.
 
-## Enfoque previsto
+## Cómo se hizo
 
-* Limpieza y normalización de texto (portugués).
-* Análisis exploratorio de las reseñas de Olist.
-* Definición de etiquetas de sentimiento a partir del puntaje de estrellas.
-* Tokenización y vectorización con TF-IDF.
-* Entrenamiento de modelos supervisados de clasificación (regresión logística como base).
-* Evaluación con matriz de confusión, precision, recall y F1-score.
-* Análisis de errores y revisión de casos mal clasificados.
-* Documentación de limitaciones, sesgos del dataset y criterios de clasificación.
-* Comparación contra un transformer (BERTimbau vía Hugging Face) para evidenciar el contraste con el modelo lineal.
+1. **Selección de datos:** se usan solo las reseñas con texto y se descartan las de 3 estrellas, que no son claramente positivas ni negativas.
+2. **Etiquetas:** 4 y 5 estrellas = positiva; 1 y 2 = negativa.
+3. **Separación de los datos:** 80% para entrenar y 20% (7.484 reseñas) para evaluar, con la misma proporción de positivas y negativas en ambas partes.
+4. **Modelo base:** TF-IDF convierte cada texto en números según sus palabras y pares de palabras, y una regresión logística aprende a clasificarlos. TF-IDF se ajusta solo con los datos de entrenamiento, para no filtrar información de la evaluación.
+5. **Punto de comparación:** un modelo que siempre responde "positiva" acierta el 71%. Es el mínimo a superar.
+6. **Análisis de errores:** se revisó una muestra aleatoria de 30 de los 556 errores y se agrupó por patrón.
+7. **Comparación con BERTimbau:** un modelo de lenguaje preentrenado en portugués de Brasil, ajustado con los mismos datos de entrenamiento.
 
-## Stack previsto
+## Cómo se evaluó
 
-* Python
-* Pandas
-* NumPy
-* Scikit-learn
-* TF-IDF
+Se midieron accuracy, precision, recall, F1-score y matriz de confusión. La métrica prioritaria es el **recall de la clase negativa**: de todas las quejas reales, cuántas detecta el modelo. Para este uso, perder un reclamo cuesta más que revisar una falsa alarma.
+
+## Stack
+
+* Python, Pandas, NumPy
+* Scikit-learn (TF-IDF y regresión logística)
 * Matplotlib / Seaborn
 * Jupyter Notebook / Google Colab
 * Hugging Face Transformers (BERTimbau)
 
-## Estructura prevista del proyecto
+## Estructura del proyecto
 
 ```text
 04-clasificador-sentimiento-nlp/
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│
 ├── notebooks/
-│   └── 01_eda_modelo_base.ipynb
-│
+│   └── 01_eda_modelo_base.ipynb   # datos, modelo base y errores
 ├── reports/
-│   └── informe_resultados.md
-│
-├── src/
-│   ├── preprocessing.py
-│   ├── train_model.py
-│   └── evaluate_model.py
-│
+│   └── informe_resultados.md      # resultados, análisis y limitaciones
 ├── README.md
 └── requirements.txt
 ```
 
-## Métricas previstas
+## Cómo reproducirlo
 
-El modelo será evaluado con métricas orientadas a clasificación supervisada:
+El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) reproduce el modelo base y la muestra de errores. Usa una semilla fija (`random_state=42`) para que la separación de los datos y la muestra sean siempre las mismas.
 
-* Accuracy
-* Precision
-* Recall
-* F1-score
-* Matriz de confusión
+**En Google Colab:** [abrir el notebook](https://colab.research.google.com/github/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/blob/main/04-clasificador-sentimiento-nlp/notebooks/01_eda_modelo_base.ipynb) y ejecutar todas las celdas. El dataset se descarga desde Kaggle.
 
-La evaluación priorizará no solo el rendimiento general, sino también la capacidad del modelo para identificar correctamente comentarios negativos o potencialmente críticos.
+**En la computadora,** desde la carpeta del proyecto:
+
+1. Instalar las dependencias: `pip install -r requirements.txt`
+2. Descargar el [dataset de Olist en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) y guardar `olist_order_reviews_dataset.csv` en `data/raw/`. Los datos no se versionan en el repositorio.
+3. Abrir el notebook: `jupyter notebook notebooks/01_eda_modelo_base.ipynb`
 
 ## Resultados principales
 
