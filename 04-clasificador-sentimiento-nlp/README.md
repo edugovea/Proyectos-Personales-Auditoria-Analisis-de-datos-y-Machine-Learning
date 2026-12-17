@@ -6,7 +6,7 @@
 
 ## Objetivo
 
-Construir un modelo de clasificación de sentimiento sobre las **reseñas de clientes de Olist** (~100k reseñas en portugués), clasificándolas en positivas y negativas mediante técnicas de procesamiento de lenguaje natural y machine learning supervisado.
+Construir un modelo de clasificación de sentimiento sobre las **reseñas de clientes de Olist** (37.420 reseñas en portugués: las que tienen texto, sin las de 3 estrellas, de un total de 99.224), clasificándolas en positivas y negativas mediante técnicas de procesamiento de lenguaje natural y machine learning supervisado.
 
 El puntaje de estrellas de cada reseña provee la etiqueta (aprendizaje supervisado). El proyecto busca analizar texto no estructurado para identificar tempranamente fricciones en la experiencia del usuario, clasificar opiniones, detectar patrones de disconformidad y automatizar la categorización inicial de comentarios.
 
@@ -14,71 +14,58 @@ El puntaje de estrellas de cada reseña provee la etiqueta (aprendizaje supervis
 
 El proyecto busca demostrar cómo las técnicas de NLP pueden transformar texto libre en información estructurada para apoyar decisiones de negocio, priorización de reclamos, monitoreo de satisfacción y detección temprana de riesgos operativos o reputacionales.
 
-Desde un enfoque de auditor, el foco no está solo en entrenar un modelo ni en maximizar el accuracy, sino en el **análisis de errores profundo**: agrupar las fallas del modelo por patrón (sarcasmo, reseñas mixtas, portugués coloquial) y documentar *dónde y por qué* un modelo lineal no las captura. También se documentan criterios de clasificación, calidad del dataset, limitaciones y sesgos.
+Desde un enfoque de auditor, el foco no está solo en entrenar un modelo ni en maximizar el accuracy, sino en el **análisis de errores profundo**: agrupar las fallas del modelo por patrón (reseñas mixtas, etiquetas ruidosas, quejas sobre el envío) y documentar *dónde y por qué* un modelo lineal no las captura. También se documentan criterios de clasificación, calidad del dataset, limitaciones y sesgos.
 
-## Enfoque previsto
+## Cómo se hizo
 
-* Limpieza y normalización de texto (portugués).
-* Análisis exploratorio de las reseñas de Olist.
-* Definición de etiquetas de sentimiento a partir del puntaje de estrellas.
-* Tokenización y vectorización con TF-IDF.
-* Entrenamiento de modelos supervisados de clasificación (regresión logística como base).
-* Evaluación con matriz de confusión, precision, recall y F1-score.
-* Análisis de errores y revisión de casos mal clasificados.
-* Documentación de limitaciones, sesgos del dataset y criterios de clasificación.
-* Comparación contra un transformer (BERTimbau vía Hugging Face) para evidenciar el contraste con el modelo lineal.
+1. **Selección de datos:** se usan solo las reseñas con texto y se descartan las de 3 estrellas, que no son claramente positivas ni negativas.
+2. **Etiquetas:** 4 y 5 estrellas = positiva; 1 y 2 = negativa.
+3. **Separación de los datos:** 80% para entrenar y 20% (7.484 reseñas) para evaluar, con la misma proporción de positivas y negativas en ambas partes.
+4. **Modelo base:** TF-IDF convierte cada texto en números según sus palabras y pares de palabras, y una regresión logística aprende a clasificarlos. TF-IDF se ajusta solo con los datos de entrenamiento, para no filtrar información de la evaluación.
+5. **Punto de comparación:** un modelo que siempre responde "positiva" acierta el 71%. Es el mínimo a superar.
+6. **Análisis de errores:** se revisó una muestra aleatoria de 30 de los 556 errores y se agrupó por patrón.
+7. **Comparación con BERTimbau:** un modelo de lenguaje preentrenado en portugués de Brasil, ajustado con los mismos datos de entrenamiento.
 
-## Stack previsto
+## Cómo se evaluó
 
-* Python
-* Pandas
-* NumPy
-* Scikit-learn
-* TF-IDF
+Se midieron accuracy, precision, recall, F1-score y matriz de confusión. La métrica prioritaria es el **recall de la clase negativa**: de todas las quejas reales, cuántas detecta el modelo. Para este uso, perder un reclamo cuesta más que revisar una falsa alarma.
+
+## Stack
+
+* Python, Pandas, NumPy
+* Scikit-learn (TF-IDF y regresión logística)
 * Matplotlib / Seaborn
 * Jupyter Notebook / Google Colab
 * Hugging Face Transformers (BERTimbau)
 
-## Estructura prevista del proyecto
+## Estructura del proyecto
 
 ```text
 04-clasificador-sentimiento-nlp/
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│
 ├── notebooks/
-│   └── 01_eda_modelo_base.ipynb
-│
+│   └── 01_eda_modelo_base.ipynb   # datos, modelo base y errores
 ├── reports/
-│   └── informe_resultados.md
-│
-├── src/
-│   ├── preprocessing.py
-│   ├── train_model.py
-│   └── evaluate_model.py
-│
+│   └── informe_resultados.md      # resultados, análisis y limitaciones
 ├── README.md
 └── requirements.txt
 ```
 
-## Métricas previstas
+## Cómo reproducirlo
 
-El modelo será evaluado con métricas orientadas a clasificación supervisada:
+El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) reproduce el modelo base y la muestra de errores. Usa una semilla fija (`random_state=42`) para que la separación de los datos y la muestra sean siempre las mismas.
 
-* Accuracy
-* Precision
-* Recall
-* F1-score
-* Matriz de confusión
+**En Google Colab:** [abrir el notebook](https://colab.research.google.com/github/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/blob/main/04-clasificador-sentimiento-nlp/notebooks/01_eda_modelo_base.ipynb) y ejecutar todas las celdas. El dataset se descarga desde Kaggle.
 
-La evaluación priorizará no solo el rendimiento general, sino también la capacidad del modelo para identificar correctamente comentarios negativos o potencialmente críticos.
+**En la computadora,** desde la carpeta del proyecto:
+
+1. Instalar las dependencias: `pip install -r requirements.txt`
+2. Descargar el [dataset de Olist en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) y guardar `olist_order_reviews_dataset.csv` en `data/raw/`. Los datos no se versionan en el repositorio.
+3. Abrir el notebook: `jupyter notebook notebooks/01_eda_modelo_base.ipynb`
 
 ## Resultados principales
 
 * **Modelo base (TF-IDF + regresión logística):** accuracy 0.93 (baseline: 0.71), con recall de 0.94 en la clase negativa — detecta el 94% de las quejas.
-* **Análisis de errores (556 casos, muestra manual de 30):** el patrón dominante son las reseñas mixtas (33%), seguidas por etiquetas ruidosas donde el texto contradice al puntaje (20%). Hallazgo central: una parte sustancial de los "errores" es ruido de etiquetado, no falla del modelo.
+* **Análisis de errores (556 casos, muestra aleatoria de 30 categorizada con ayuda de una IA):** el patrón dominante son las reseñas mixtas (33%), seguidas por etiquetas ruidosas donde el texto contradice al puntaje (20%). Hallazgo central: una parte sustancial de los "errores" es ruido de etiquetado, no falla del modelo. Limitación: el autor no habla portugués y la muestra es chica, así que los porcentajes por patrón son indicativos (detalle en la sección 5 del informe).
 * **Comparación con BERTimbau (fine-tuning):** el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas) y llega a accuracy 0.95, pero el 46% restante — dominado por etiquetas ruidosas — persiste en ambas arquitecturas: es el piso de ruido irreducible del dataset. En recall negativo, la métrica prioritaria del proyecto, el modelo lineal incluso conserva una leve ventaja (0.94 vs 0.92) a una fracción del costo computacional.
 
 El detalle completo está en [`reports/informe_resultados.md`](reports/informe_resultados.md).

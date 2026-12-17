@@ -2,7 +2,7 @@
 
 Profesional de auditoría en transición hacia Data Analytics y Data Science, combinando experiencia en control interno y calidad de datos con herramientas modernas de análisis, machine learning y business intelligence.
 
-Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo, la nube y la automatización.
+Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo y la automatización.
 
 El hilo conductor es mi perfil de auditor: en todos los proyectos, antes de modelar o visualizar, audito la integridad de los datos y documento qué se excluye, cuánto y por qué. Estado declarado y evidencia no siempre coinciden — y eso se verifica, no se asume.
 
@@ -17,7 +17,7 @@ El hilo conductor es mi perfil de auditor: en todos los proyectos, antes de mode
 | 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs (PyMuPDF), matriz de riesgo por materia, tablero Streamlit, automatización diaria, gacetillas PDF; evolución: feedback del auditor → ML | ✅ Completado |
 | 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 📋 Planificado |
 
-La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección industrializada con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y aseguramiento de modelos de IA con seguridad (P6).
+La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección automatizada por reglas con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y aseguramiento de modelos de IA con seguridad (P6).
 
 **Linajes entre proyectos:**
 - **P2 → P4** (dataset Olist): el P2 *describe* la operación con BI; el P4 da el salto al *modelado predictivo* (NLP) sobre el mismo dataset.
@@ -29,7 +29,7 @@ La ruta del portfolio avanza desde análisis descriptivo y visualización ejecut
 
 Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ transacciones, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y validación del modelo no supervisado contra reglas de negocio.
 
-**Insight destacado:** el K-Means reveló 650 clientes "leales" que acumulan £3,1M históricos pero llevaban ~7 meses inactivos — un segmento de reactivación prioritario que las reglas tradicionales escondían.
+**Insight destacado:** el K-Means separó a 650 de los 1.364 clientes "leales" que se estaban enfriando: suman £1,39M en compras históricas (sin descontar devoluciones) y llevaban en promedio unos 3,6 meses sin comprar — un segmento para reactivar que las reglas tradicionales no distinguían.
 
 `Python` · `Pandas` · `SQL (SQLite)` · `Scikit-Learn` · `Matplotlib/Seaborn`
 
@@ -57,9 +57,9 @@ El núcleo del proyecto es el criterio de auditoría aplicado a datos:
 
 - **Motor SQL en PostgreSQL:** funciones de detección y orquestación para registrar hallazgos.
 - **Tabla `findings`:** registro de hallazgos con severidad, evidencia, estado y trazabilidad.
-- **Trigger de inmutabilidad:** una vez registrado, un hallazgo no puede modificarse ni eliminarse.
+- **Triggers de inmutabilidad:** un hallazgo no puede borrarse ni editarse su evidencia; solo cambia su estado de tratamiento, por ahora sin historial. El dueño de la base puede desactivar esta protección (ver limitaciones en el README del proyecto).
 - **Mapeo anomalía → control ISO:** detección con sentido de cumplimiento, no solo análisis técnico de logs.
-- **Tests automatizados:** validación del motor contra la verdad conocida generada por el generador, sin falsos positivos ni negativos sobre el ruido.
+- **Tests automatizados:** verifican la detección y la ausencia de falsos positivos sobre datos sintéticos; todavía no verifican control ISO, severidad ni accesos fallidos.
 - **Dashboards Power BI:** vista ejecutiva (KPIs y agregados por control/severidad/estado) y vista operativa (detalle por hallazgo con filtros), conectadas por *Import* a dos vistas SQL.
 
 El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deliberado: arquitectura → backlog → diseño → implementación → validación.
@@ -72,27 +72,28 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
 
 ### 4 · Clasificador de Sentimiento — PNL ✅ Completado
 
-**Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica ~100k reseñas reales de Olist (portugués) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
+**Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
 
-El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización manual de las fallas del modelo reveló que una parte sustancial son *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en cualquier arquitectura — es el piso de ruido irreducible del dataset.
+El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en cualquier arquitectura — es el piso de ruido irreducible del dataset.
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 
 ### 5 · Monitor Normativo BOCBA ✅ Completado
 
-Proyecto original nacido de un problema laboral real: vigilancia y búsqueda de normativa del Boletín Oficial de la Ciudad de Buenos Aires sobre **fuentes públicas** (API REST oficial), con criterio de relevancia explicable orientado a auditoría. Es la carta de automatización del portfolio.
+Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de la Ciudad de Buenos Aires sobre **fuentes públicas** (API REST oficial), con criterio de relevancia explicable orientado a auditoría. Es la carta de automatización del portfolio.
 
-- **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** calibrada con criterios reales de un área legal.
-- **Tablero Streamlit**: búsqueda por fecha, tema, palabra libre o número de boletín (con descarga en vivo del histórico — comprobado hasta 2022), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
-- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y **edición institucional curada** lista para circular.
+- **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** con foco en auditoría y control interno.
+- **Tablero Streamlit**: filtros por fecha, tema y palabra sobre los resultados detectados, y búsqueda por número de boletín (con descarga en vivo de boletines anteriores), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
+- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición institucional reducida (solo relevancia ALTA, filtrada automáticamente; requiere revisión).
+- *Alcance:* probado con boletines de junio y julio de 2026; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#limitaciones-conocidas).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
 **Mejoras destacadas de la última iteración (julio 2026):**
 
-- **Matriz de riesgo por materia** calibrada con criterios reales de un área legal, con regla *anti-boilerplate*: distingue una norma *sobre* datos personales de una cláusula estándar de contrato que solo los menciona.
-- **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (alcance histórico comprobado hasta 2022).
-- **Automatización diaria verificada de punta a punta** (Programador de tareas de Windows), con manejo correcto de fines de semana y feriados sin boletín propio.
-- **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa con identidad Obelisco y edición institucional curada (solo relevancia ALTA) lista para circular por mail.
+- **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Hoy no lo logra del todo: el puntaje suele volver a subirlas (ver limitaciones).
+- **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
+- **Automatización diaria** con el Programador de tareas de Windows, que omite fines de semana y feriados sin boletín propio.
+- **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa con identidad Obelisco y edición institucional reducida (solo relevancia ALTA).
 - **UX de buscador**: pantalla de bienvenida, filtros neutros que decide el usuario, tabla tipo Excel con badges y selección de filas, y capturas reales en el README del proyecto.
 
 > Proyecto personal y educativo, basado en información pública. No es una herramienta oficial del Gobierno de la Ciudad. Interfaz desarrollada con asistencia de IA (detalle en el README del proyecto).
@@ -120,10 +121,10 @@ Tres capas incrementales, cada una construible y defendible por separado:
 **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 **Análisis y ML:** Pandas, NumPy, Scikit-Learn · *(próximamente: LLM / embeddings)*
 **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn
-**Ingeniería:** Docker, pytest · *(previstos para P5/P6: GitHub Actions/CI, AWS)*
+**Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previsto para el P6: GitHub Actions/CI)*
 **Gestión:** Git, GitHub, Jira
 
 ## 👤 Autor
 
 Eduardo Govea — Auditoría · Análisis de Datos · Machine Learning
-🔗 LinkedIn · Tableau Public
+🔗 [Tableau Public](https://public.tableau.com/app/profile/eduardo.govea)

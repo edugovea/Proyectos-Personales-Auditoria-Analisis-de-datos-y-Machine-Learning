@@ -49,7 +49,7 @@ Para determinar el número óptimo de clusters ($K$), se evaluó la inercia del 
 ![Método del codo](reports/metodo_del_codo.png)
 
 El algoritmo K-Means ($K=4$) validó los extremos de la segmentación manual (99% de coincidencia en clientes "Perdidos") pero aportó mayor profundidad analítica en las zonas grises:
-* **Segmentación de Leales:** Las reglas tradicionales agrupaban a 1.364 clientes como "Leales". El algoritmo identificó una división crítica dentro de este grupo: 596 se mantenían activos y estables (Cluster 2), mientras que **650 clientes que acumulan £3,1M de facturación histórica ya mostraban ~7 meses de inactividad** (Cluster 1), requiriendo acciones prioritarias de reactivación.
+* **Segmentación de Leales:** Las reglas tradicionales agrupaban a 1.364 clientes como "Leales". El algoritmo identificó una división crítica dentro de este grupo: 596 se mantenían activos y estables (Cluster 2), mientras que **650 clientes que acumulan £1,39M de facturación histórica llevaban en promedio unos 3,6 meses sin comprar** (Cluster 1), lo que los vuelve candidatos a acciones de reactivación. Los montos son brutos: no descuentan devoluciones. El Cluster 1 completo reúne 1.473 clientes de varios segmentos, con £3,1M y unos 7 meses sin comprar en promedio.
 
 ![Segmentación K-Means](reports/clusters_kmeans.png)
 

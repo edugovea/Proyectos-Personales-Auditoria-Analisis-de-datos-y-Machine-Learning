@@ -50,8 +50,12 @@ def main():
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)
+    for aviso in m.avisos_cobertura({"dias": [res]}):
+        print(f"ATENCION: {aviso}")
     if not hall:
-        print(f"Sin coincidencias de '{palabra}' en el boletin de la fecha.")
+        print(m.frase_sin_resultados(
+            {"dias": [res]},
+            f"Sin coincidencias de '{palabra}' en el boletin de la fecha."))
     else:
         # Ordenar por relevancia (Alta primero)
         orden = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
@@ -76,7 +80,8 @@ def main():
             if ejemplo:
                 print(f"      Ej: {ejemplo[0]['ctx'][:160]}")
     print("=" * 60)
+    return 1 if res.get("error") else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
