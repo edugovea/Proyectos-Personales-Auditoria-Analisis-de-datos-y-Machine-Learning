@@ -16,7 +16,7 @@ El foco del proyecto no está en construir una infraestructura compleja, sino en
 
 * detección de anomalías relevantes;
 * trazabilidad entre evento, hallazgo y control ISO;
-* preservación de la integridad de la evidencia;
+* protección de los hallazgos registrados;
 * validación automatizada del motor de detección.
 
 El MVP trabaja sobre PostgreSQL nativo, priorizando simplicidad, trazabilidad y foco en el motor de detección.
@@ -55,7 +55,7 @@ El proyecto busca transformar eventos técnicos en hallazgos con sentido de audi
 03-auditoria-continua-iso27001/
 │
 ├── db/
-│   ├── init/            # esquema base: tablas + findings con trigger de inmutabilidad
+│   ├── init/            # esquema base: tablas + findings con triggers de inmutabilidad
 │   └── motor/           # funciones de detección (A1–A4), orquestadora y vistas Power BI
 │
 ├── generador/           # generación de logs sintéticos con ruido y ground truth
@@ -148,7 +148,7 @@ Cada hallazgo conserva:
 * estado;
 * fecha de detección.
 
-La tabla `findings` cuenta con un trigger de inmutabilidad: una vez registrado, un hallazgo no puede modificarse ni eliminarse. Esto preserva la integridad de la evidencia generada por el proceso de auditoría.
+La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y ese cambio hoy no deja historial. El alcance real de esta protección está en la sección "Limitaciones del análisis".
 
 ---
 
@@ -160,7 +160,7 @@ El motor trabaja sobre cuatro escenarios principales:
 | ------------------------------------- | ----------------------------------------------------------- | ---------------------- |
 | Acceso post-baja                      | Usuario con fecha de baja registra accesos posteriores      | A.5.18                 |
 | Horario anómalo                       | Accesos fuera de horarios esperados                         | A.8.16                 |
-| Escalamiento de privilegios           | Cambio o uso de privilegios elevados no esperado            | A.8.2                  |
+| Escalamiento de privilegios           | Cambio a rol administrador sin ticket de aprobación         | A.8.2                  |
 | Violación de segregación de funciones | Usuario concentra acciones incompatibles dentro del proceso | A.5.3                  |
 
 El objetivo no es detectar “eventos raros” sin contexto, sino transformar eventos técnicos en hallazgos con sentido de auditoría y cumplimiento.
@@ -213,14 +213,25 @@ psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
 psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
 
 # 8. Ejecutar tests (regenera datos, corre el motor y valida)
+#    ATENCION: vacia y regenera las tablas de la base indicada en DATABASE_URL,
+#    incluidos los hallazgos y sus estados. Es tambien el paso que carga los datos
+#    que lee Power BI: no volver a correrlo sobre una base que se quiera conservar.
 pytest
 ```
 
 Resultado esperado:
 
 ```text
-Los tests automatizados validan la generación de datos, la ejecución del motor de detección, la consistencia de los hallazgos y el mapeo con controles ISO.
+7 passed
 ```
+
+| Los tests verifican | Los tests todavía no verifican |
+| --- | --- |
+| Que el motor detecte los 16 incumplimientos inyectados | Que cada hallazgo tenga el control ISO correcto |
+| Que no marque los casos de ruido legítimo | Que la severidad asignada sea la correcta |
+| Que volver a ejecutarlo no duplique hallazgos | El tratamiento de accesos fallidos (el generador no los produce) |
+| Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
+| | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ---
 
@@ -254,8 +265,8 @@ Con mirada de auditoría, el proyecto no se limita a detectar eventos aislados. 
 | Ruido operativo y casos ambiguos | Evita probar el motor solo contra anomalías limpias     |
 | Mapeo anomalía → control ISO     | Da sentido de cumplimiento a la detección               |
 | Tabla `findings`                 | Centraliza los hallazgos detectados                     |
-| Trigger de inmutabilidad         | Protege la integridad de la evidencia                   |
-| Tests automatizados              | Verifican consistencia del motor de detección           |
+| Triggers de inmutabilidad        | Impiden borrar hallazgos o editar su evidencia          |
+| Tests automatizados              | Verifican detección y ausencia de falsos positivos      |
 
 Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es necesario documentar evidencia, criterio, severidad, control afectado y trazabilidad del hallazgo.
 
@@ -265,8 +276,8 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 
 * **Auditoría continua:** el proyecto simula un proceso de detección recurrente sobre eventos de acceso.
 * **Trazabilidad:** cada hallazgo queda asociado a evidencia y control ISO.
-* **Integridad de evidencia:** el trigger de inmutabilidad evita modificaciones posteriores sobre hallazgos registrados.
-* **Validación automatizada:** los tests verifican el comportamiento del motor contra casos conocidos.
+* **Integridad de los hallazgos:** los triggers impiden borrar un hallazgo o editar su evidencia; el estado de tratamiento sí cambia.
+* **Validación automatizada:** los tests verifican la detección contra casos sintéticos conocidos.
 * **Criterio de cumplimiento:** las anomalías se interpretan en relación con controles ISO 27001:2022, no como simples eventos técnicos.
 
 ---
@@ -276,6 +287,10 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 * Los datos son sintéticos y no representan logs reales de una organización.
 * El proyecto no reemplaza una auditoría formal ni una herramienta SIEM.
 * La detección se basa en reglas definidas para el MVP.
+* **Validación circular:** el generador, las reglas y los tests salen del mismo diseño. Que todo pase demuestra que el motor hace lo que se diseñó, no que detectaría incumplimientos en logs reales.
+* **Inmutabilidad parcial:** los triggers protegen la tabla `findings`, pero no los eventos de origen (`access_events`), que se pueden modificar. El cambio de estado de un hallazgo no deja historial.
+* **Reglas simples de evadir:** el escalamiento se detecta cuando falta el ticket de aprobación, pero no se comprueba que el ticket informado exista.
+* **Sin separación de roles en la base:** el rol `auditor` es dueño de todos los objetos, así que puede desactivar los triggers. El propio generador lo hace al reiniciar los datos. En producción, quien opera el motor no debería ser dueño de las tablas.
 * Las conclusiones deben interpretarse dentro del alcance del dataset sintético y las reglas implementadas.
 
 ---
@@ -288,7 +303,7 @@ Estado actual:
 
 * Motor SQL finalizado.
 * Generador de logs implementado.
-* Tabla `findings` y trigger de inmutabilidad implementados.
+* Tabla `findings` y triggers de inmutabilidad implementados.
 * Tests automatizados implementados.
 * Dashboards Power BI ejecutivo y operativo construidos y documentados.
 
@@ -304,4 +319,4 @@ Este proyecto demuestra:
 * uso de PostgreSQL como motor analítico y de control;
 * validación automatizada de reglas de detección;
 * documentación técnica clara del alcance, criterios de detección y validaciones;
-* transición desde análisis descriptivo hacia detección industrializada.
+* transición desde análisis descriptivo hacia detección automatizada por reglas.

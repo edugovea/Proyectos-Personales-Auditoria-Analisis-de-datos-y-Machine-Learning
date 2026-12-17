@@ -6,11 +6,11 @@
 
 Herramienta de **vigilancia y búsqueda de normativa** publicada en el Boletín Oficial de la Ciudad de Buenos Aires (BOCBA), pensada desde la lógica del auditor: convierte publicaciones normativas dispersas en información consultable, filtrable y documentada, con un **criterio de relevancia explicable** orientado a auditoría, tecnología, datos y control interno.
 
-En lugar de depender de buscadores con retraso de indexación, consulta la **API REST oficial del Boletín**, enumera todos los documentos publicados cada día, descarga los PDFs, extrae su texto y busca directamente sobre lo que realmente salió publicado.
+En lugar de depender de buscadores con retraso de indexación, consulta la **API REST oficial del Boletín**, enumera los documentos que esa API informa para cada día, descarga los PDFs, extrae su texto y busca directamente sobre ese contenido.
 
-El usuario de referencia es un **equipo legal / de control** que necesita una gacetilla diaria o semanal de novedades normativas: los criterios de qué vigilar y qué priorizar se calibraron con el pedido real de un área legal (leyes, designaciones de alto rango, cambios de estructura, informes finales de gestión y materias sensibles).
+El usuario de referencia es un **equipo legal / de control** que necesita una gacetilla diaria o semanal de novedades normativas: los criterios apuntan a leyes, designaciones de alto rango, cambios de estructura, informes finales de gestión y materias sensibles.
 
-**Alcance validado:** el motor, el tablero, el informe ejecutivo y las gacetillas se revisaron de punta a punta con los boletines del **08/06/2026 al 06/07/2026**. Fuera de ese rango, la búsqueda por número de boletín funciona sobre boletines puntuales, pero sus salidas no se validaron con el mismo detalle.
+**Alcance:** procesado con la configuración actual de términos sobre los boletines del **24/06 al 06/07/2026** (9 boletines; el reporte del 03/07 no registra los sinónimos usados). Los del 08 al 17/06 se procesaron con configuraciones anteriores y los del 18 al 23/06 no forman parte de este conjunto. La búsqueda por número se probó con boletines puntuales de 2024 y 2025. Las salidas tienen errores conocidos, detallados en [Limitaciones conocidas](#limitaciones-conocidas).
 
 ![Tablero del Monitor Normativo BOCBA: resultados con semáforo de relevancia, etiquetas y filtros](docs/app_resultados.png)
 
@@ -19,20 +19,20 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 | Archivo | Qué hace |
 |---|---|
 | `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF, y archiva los PDFs de las normas detectadas. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
-| `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** (Programador de tareas de Windows) desde la propia interfaz. |
-| `buscar_bocba.py` | **Búsqueda por número de boletín.** La API solo consulta por fecha, así que resuelve iterativamente a qué fecha corresponde el número pedido. Probado con boletines puntuales de 2024 y 2025. Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y deja el reporte disponible para la app. |
+| `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto (el contexto tiene un error conocido); descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** (Programador de tareas de Windows) desde la propia interfaz. |
+| `buscar_bocba.py` | **Búsqueda por número de boletín.** La API solo consulta por fecha, así que resuelve iterativamente a qué fecha corresponde el número pedido. Probado con boletines puntuales de 2024 y 2025. Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
 | `buscar_palabra.py` | Búsqueda rápida de una palabra o frase libre en el boletín de hoy (o una fecha dada), reutilizando caché y motor. |
 
 ## El criterio de relevancia: matriz de riesgo por materia
 
-La decisión de diseño central del proyecto. En vez de puntuar por volumen de menciones (que convierte cualquier tanda de designaciones en falsa alarma), la clasificación parte del **piso de riesgo de la materia** — el tema define de dónde nace cada norma — y se ajusta con reglas y agravantes:
+La decisión de diseño central del proyecto. En vez de depender solo del volumen de menciones (que convierte cualquier tanda de designaciones en falsa alarma), la clasificación parte del **piso de riesgo de la materia** — el tema define de dónde nace cada norma — y se ajusta con reglas y agravantes:
 
 1. **Piso por materia** (editable en `PISOS`): datos personales, ciberseguridad, control interno, auditoría o transparencia *nacen* en ALTA; contrataciones, IA o sistemas en MEDIA; designaciones y ceses de rutina en BAJA.
-2. **Reglas del usuario final:** las Leyes y las designaciones/renuncias de Director General "para arriba" son siempre ALTA.
-3. **Anti-boilerplate:** una materia de piso ALTA solo lo activa con mención *sustantiva* (el tema está en el sumario o se repite en el cuerpo) — una mención suelta suele ser cláusula estándar de contrato, no una norma *sobre* el tema.
-4. **Agravantes acotados:** el score (menciones en cuerpo, cantidad, ubicación) puede subir la norma **un solo nivel** — el volumen nunca fabrica una ALTA — y ordena los resultados dentro de cada nivel.
+2. **Reglas por tipo de norma:** en el tablero, si la norma fue detectada por algún término, las Leyes y las designaciones o renuncias de Director General "para arriba" pasan a ALTA. El motor todavía no aplica esta regla en sus reportes y PDF.
+3. **Anti-boilerplate:** una materia de piso ALTA solo lo activa con mención *sustantiva* (el tema está en el sumario o se repite en el cuerpo) — una mención suelta suele ser cláusula estándar de contrato, no una norma *sobre* el tema. Hoy la regla no logra su objetivo, porque el puntaje suele devolver esas normas a ALTA.
+4. **Agravantes acotados:** el score (materia sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) puede subir la norma **un solo nivel**: de BAJA a MEDIA, y también de MEDIA a ALTA. Por eso hay normas que llegan a ALTA por puntaje y no por materia (ver [Limitaciones conocidas](#limitaciones-conocidas)). El score además ordena los resultados dentro de cada nivel.
 
-El resultado es un criterio **explicable y defendible**: "es ALTA porque trata datos personales en el cuerpo normativo" es una frase que se puede sostener ante cualquiera. La calibración se validó reclasificando el histórico completo y revisando la distribución resultante.
+El resultado es un criterio **explicable**: cada nivel se puede reconstruir a partir de la materia, las reglas y el puntaje. Todavía no está medido cuánto acierta: falta compararlo contra un conjunto de normas etiquetadas a mano.
 
 ## Stack técnico
 
@@ -70,9 +70,19 @@ La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
 ![Pantalla de bienvenida de la app](docs/app_bienvenida.png)
 
+## Control de cobertura
+
+"No pude revisar" y "revisé y no hay novedades" son resultados distintos, y el monitor los informa por separado. Cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. Si la API no responde, los PDF dicen que no se pudo consultar, el programa termina con código de error y no se pisa un reporte anterior que sí había funcionado.
+
+Las pruebas simulan esas fallas sin usar internet:
+
+```powershell
+py -m unittest discover tests -v
+```
+
 ## Salidas en PDF
 
-Tres productos por corrida — la **edición institucional** (curada, solo relevancia ALTA, lista para circular por mail), la **gacetilla completa** agrupada por organismo con identidad Obelisco, y el **informe ejecutivo** con tablas por nivel:
+Tres productos por corrida del motor — la **edición institucional** (reducida: solo relevancia ALTA, filtrada automáticamente; requiere revisión antes de circular), la **gacetilla completa** agrupada por organismo con identidad Obelisco, y el **informe ejecutivo** con tablas por nivel:
 
 <p align="center">
   <img src="docs/gacetilla_institucional.png" width="32%" alt="Edición institucional (solo ALTA)">
@@ -80,16 +90,40 @@ Tres productos por corrida — la **edición institucional** (curada, solo relev
   <img src="docs/informe_ejecutivo.png" width="32%" alt="Informe ejecutivo por nivel de relevancia">
 </p>
 
+## Limitaciones conocidas
+
+Lo observado corresponde a los boletines del 24/06 al 06/07/2026.
+
+**Qué puede faltar**
+
+* **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
+* **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
+* **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa cuando un documento entero no tiene texto, pero no cuando la norma se lee bien y el escaneado es solo un anexo.
+* **Reportes anteriores a este control:** los de junio y julio de 2026 no registran qué quedó sin leer y tienen omisiones. Por ejemplo, en el del 01/07 faltan 6 llamados a concurso.
+
+**Qué puede estar mal clasificado**
+
+* **La regla anti-boilerplate no alcanza:** baja el piso de la norma, pero el puntaje suma por la misma materia y la vuelve a subir. Todas las normas con una única mención de "datos personales" en el cuerpo quedaron en ALTA, casi siempre por una cláusula de contrato.
+* **Exceso de ALTA por puntaje:** una norma de materia MEDIA sube a ALTA cuando llega a 6 puntos, aunque el tema sea de rutina. La mayoría de las ALTA llega por esta vía.
+* **Cargos altos:** la regla busca palabras como "Subsecretaría" en el sumario y se activa por el nombre del organismo. Se activó pocas veces y ninguna correspondía a un cargo alto.
+* **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
+* **Motor y tablero pueden diferir:** el tablero usa el sumario y la cita de la norma, y el motor no. Además, el reporte guarda hasta tres menciones por término y sección, y el tablero puntúa sobre esas.
+
+**Qué puede mostrarse mal**
+
+* **Contexto corrido:** más de la mitad de los fragmentos no muestra el término detectado, porque la posición se calcula sobre el texto normalizado y se recorta sobre el original. Este error no cambia qué normas se detectan ni su relevancia.
+
 ## Roadmap
 
+* **Medición del criterio:** etiquetar a mano un conjunto de normas y medir aciertos y errores antes de ajustar la matriz.
 * **Feedback del auditor:** botón en la app para marcar alertas como útiles/no útiles — construye el dataset etiquetado.
 * **Clasificador ML** (TF-IDF + scikit-learn, o embeddings) entrenado con ese feedback, como módulo opcional con *fallback* a la matriz de reglas — la relevancia nunca deja de ser explicable.
-* Búsqueda en vivo (por palabra o número de boletín) directamente desde el tablero.
+* Búsqueda en vivo por palabra desde el tablero (por número de boletín ya está disponible).
 * Ajuste continuo de la matriz de materias y del diccionario de organismos según el uso real.
 
 ## Transparencia: rol de la IA en este proyecto
 
-Este proyecto fue desarrollado **con asistencia de IA** (Claude, de Anthropic). En particular, la interfaz web — el front-end, el CSS y el JavaScript de la tabla — fue escrita por IA, ya que no es mi especialidad. Las decisiones que definen la herramienta son propias: el enfoque de auditoría, la matriz de riesgo por materia, los criterios del área usuaria, la selección de qué vigilar y la validación de resultados contra datos reales. Lo documento porque la transparencia metodológica es parte del oficio de auditar.
+Este proyecto fue desarrollado **con asistencia de IA** (Claude, de Anthropic). En particular, la interfaz web — el front-end, el CSS y el JavaScript de la tabla — fue escrita por IA, ya que no es mi especialidad. Las decisiones que definen la herramienta son propias: el enfoque de auditoría, la matriz de riesgo por materia, los criterios de relevancia, la selección de qué vigilar y la revisión de resultados sobre boletines reales. Lo documento porque la transparencia metodológica es parte del oficio de auditar.
 
 ## Aviso
 

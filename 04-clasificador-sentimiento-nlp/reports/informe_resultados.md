@@ -47,7 +47,8 @@ Total de errores en test: **556** (7,4% del conjunto).
 - **Falsas alarmas** (real positivo / predicho negativo): 436 — **78%**
 - **Quejas no detectadas** (real negativo / predicho positivo): 120 — **22%**
 
-Se categorizó manualmente una muestra aleatoria de 30 errores (`random_state=42`):
+Se categorizó una muestra aleatoria de 30 errores (`random_state=42`), con ayuda de
+una IA para la lectura en portugués (ver limitaciones en la sección 5):
 
 | Patrón | Casos | % | Descripción |
 |---|---|---|---|
@@ -133,12 +134,19 @@ general con menos falsas alarmas, el transformer justifica su costo.
   y los patrones de queja pueden no transferirse a otros dominios.
 - **Longitud truncada:** los comentarios están limitados a ~208 caracteres por la
   plataforma, lo que favorece reseñas telegráficas y ambiguas.
+- **Análisis cualitativo hecho por un hablante no nativo:** el autor es hispanohablante
+  sin dominio del portugués; la lectura y la categorización de los 30 errores se
+  hicieron con ayuda de una IA. La muestra es chica (30 de 556), así que los
+  porcentajes por patrón son indicativos, no estimaciones precisas. El accuracy y
+  el recall no dependen de esto, porque las etiquetas provienen del puntaje del cliente;
+  las proporciones por patrón y la lectura de los errores que persisten, sí.
+  Validarlo en producción requeriría que un hablante nativo revise una muestra.
 
 ## 6. Conclusiones
 
 1. El modelo base supera ampliamente al baseline (0.93 vs 0.71) y cumple el objetivo
    de negocio: detecta el 94% de las reseñas negativas.
-2. El análisis manual de errores revela que **una parte sustancial de los "errores" es
+2. El análisis de errores revela que **una parte sustancial de los "errores" es
    ruido de etiquetado**, no falla de modelado: las estrellas miden satisfacción global,
    el texto puede referirse a un solo aspecto.
 3. La comparación con BERTimbau valida ambas hipótesis: el contexto resuelve el 54% de
