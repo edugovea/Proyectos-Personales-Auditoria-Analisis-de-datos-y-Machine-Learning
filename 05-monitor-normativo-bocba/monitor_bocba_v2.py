@@ -29,6 +29,7 @@ import unicodedata
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -176,6 +177,19 @@ def norm(s: str) -> str:
     """Sin acentos, minusculas."""
     return (unicodedata.normalize("NFKD", s)
             .encode("ascii", "ignore").decode().lower())
+
+
+@lru_cache(maxsize=None)
+def _largo_norm(c: str) -> int:
+    return len(norm(c))
+
+
+def posiciones_originales(s: str) -> list:
+    """
+    Para cada caracter de norm(s), su posicion en s. Hace falta porque norm()
+    cambia el largo: "…" pasa a ser "...", y "°" o las comillas se pierden.
+    """
+    return [i for i, c in enumerate(s) for _ in range(_largo_norm(c))]
 
 
 # Materia (normalizada) -> piso. Se arma aca porque necesita norm().
@@ -522,14 +536,17 @@ def buscar_keywords(fuentes, keywords_norm):
             if not texto:
                 continue
             texto_n = norm(texto)
+            posiciones = None   # se calcula solo si hay coincidencias
             for kw_orig, kw_n, exacta in keywords_norm:
                 palabras = kw_n.split()
                 cierre = r"\b" if (exacta or not INCLUIR_VARIANTES) else r"\w*"
                 partes_pat = [r"\b" + re.escape(p) + cierre for p in palabras]
                 patron = r"\s+".join(partes_pat)
                 for m in re.finditer(patron, texto_n):
-                    ini = max(0, m.start() - CONTEXTO_CHARS)
-                    fin = min(len(texto), m.end() + CONTEXTO_CHARS)
+                    if posiciones is None:
+                        posiciones = posiciones_originales(texto)
+                    ini = max(0, posiciones[m.start()] - CONTEXTO_CHARS)
+                    fin = posiciones[m.end() - 1] + 1 + CONTEXTO_CHARS
                     contexto = texto[ini:fin].replace("\n", " ").strip()
                     hits.setdefault(kw_orig, {"cuerpo": [], "anexo": []})
                     hits[kw_orig][bucket].append({
