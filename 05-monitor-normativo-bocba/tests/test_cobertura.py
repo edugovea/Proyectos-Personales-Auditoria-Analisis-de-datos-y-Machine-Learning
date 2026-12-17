@@ -1,0 +1,200 @@
+"""
+Pruebas de cobertura del monitor: que "no pude leer" nunca se informe como
+"no hubo novedades".
+
+No usan internet ni tocan reportes_bocba/: las descargas se simulan y los
+archivos van a una carpeta temporal.
+
+Uso (parado en 05-monitor-normativo-bocba):
+  py -m unittest discover tests -v
+"""
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import fitz
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import monitor_bocba_v2 as m
+
+FECHA = "06-07-2026"
+KEYWORDS = [("ciberseguridad", "ciberseguridad", False)]
+
+
+class Respuesta:
+    def __init__(self, contenido):
+        self.content = contenido
+
+
+def pdf(texto):
+    """Un PDF valido de una pagina con ese texto."""
+    with fitz.open() as doc:
+        doc.new_page().insert_text((72, 72), texto)
+        return doc.tobytes()
+
+
+def texto_pdf(ruta):
+    with fitz.open(ruta) as doc:
+        return " ".join(" ".join(p.get_text() for p in doc).split())
+
+
+def boletin(*normas):
+    return {"boletin": {"numero": 7403, "fecha_publicacion": "06/07/2026"},
+            "normas": list(normas)}
+
+
+def norma(id_, anexos=()):
+    return {"id_norma": id_, "nombre": f"Resolución N° {id_}", "sumario": "Prueba",
+            "url_norma": f"https://x/norma/{id_}",
+            "anexos": [{"filenet_firmado": u} for u in anexos]}
+
+
+class CoberturaTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        (self.dir / "cache").mkdir()
+        self.web = {}      # url -> bytes, o una excepcion
+        self.api = boletin()
+
+        def http(_session, url, **_):
+            r = self.web[url]
+            if isinstance(r, Exception):
+                raise r
+            return Respuesta(r)
+
+        def api(_session, _path):
+            if isinstance(self.api, Exception):
+                raise self.api
+            return self.api
+
+        for nombre, valor in (("CARPETA", self.dir),
+                              ("CACHE_PDF", self.dir / "cache"),
+                              ("NORMATIVAS", self.dir / "normativas"),
+                              ("GUARDAR_NORMATIVAS", False),
+                              ("_http_get", http), ("api_get", api)):
+            p = mock.patch.object(m, nombre, valor)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def dia(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return m.procesar_dia(None, FECHA, KEYWORDS)
+
+    def correr(self, *args):
+        """Corre main() y devuelve (codigo de salida, lo que imprimio)."""
+        salida = io.StringIO()
+        with mock.patch.object(sys, "argv", ["monitor", *args]), \
+                contextlib.redirect_stdout(salida):
+            codigo = m.main()
+        return codigo, salida.getvalue()
+
+    def en_cache(self, id_):
+        return (self.dir / "cache" / f"{id_}_pag.json").exists()
+
+    # --- descargas -----------------------------------------------------
+    def test_norma_legible_no_se_pierde_si_falla_un_anexo(self):
+        self.api = boletin(norma(900001, ["https://x/anexo"]))
+        self.web = {"https://x/norma/900001": pdf("plan de ciberseguridad"),
+                    "https://x/anexo": IOError("404")}
+        r = self.dia()
+        self.assertEqual(len(r["hallazgos"]), 1)
+        self.assertEqual(r["hallazgos"][0]["incompleto"], ["Anexo 1"])
+        self.assertEqual(len(r["docs_fallidos"]), 1)
+        self.assertFalse(self.en_cache(900001))
+
+    def test_norma_caida_se_informa_y_no_se_cachea(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": IOError("timeout")}
+        r = self.dia()
+        self.assertEqual((r["docs_detectados"], r["docs_analizados"]), (1, 0))
+        self.assertEqual(r["docs_fallidos"][0]["doc_id"], 900001)
+        self.assertFalse(self.en_cache(900001))
+
+    def test_pdf_danado_y_pagina_de_error_no_cuentan_como_leidos(self):
+        for contenido in (b"%PDF-roto", b"<html>Sitio en mantenimiento</html>", b""):
+            with self.subTest(contenido=contenido):
+                self.api = boletin(norma(900001))
+                self.web = {"https://x/norma/900001": contenido}
+                r = self.dia()
+                self.assertEqual(r["docs_analizados"], 0)
+                self.assertEqual(len(r["docs_fallidos"]), 1)
+                self.assertFalse(self.en_cache(900001))
+
+    def test_cache_vacia_se_vuelve_a_descargar(self):
+        (self.dir / "cache" / "900001_pag.json").write_text(
+            json.dumps({"Norma": []}), encoding="utf-8")
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
+        self.assertEqual(len(self.dia()["hallazgos"]), 1)
+
+    def test_pdf_sin_texto_se_cuenta_aparte(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("")}
+        r = self.dia()
+        self.assertEqual((r["docs_analizados"], r["docs_sin_texto"]), (0, 1))
+
+    def test_dia_completo_no_genera_avisos(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("nada de interes")}
+        self.assertEqual(m.avisos_cobertura({"dias": [self.dia()]}), [])
+
+    # --- API caida -----------------------------------------------------
+    def test_api_caida_no_se_informa_como_sin_novedades(self):
+        self.api = IOError("API caida")
+        codigo, consola = self.correr(FECHA)
+        self.assertEqual(codigo, 1)
+        self.assertIn("NO SE PUDO CONSULTAR", consola)
+        self.assertNotIn("Sin coincidencias", consola)
+        pdfs = list(self.dir.glob("*.pdf"))
+        self.assertEqual(len(pdfs), 3)
+        for p in pdfs:
+            with self.subTest(pdf=p.name):
+                t = texto_pdf(p)
+                self.assertIn("NO SE PUDO CONSULTAR", t)
+                for frase in ("Sin novedades", "Sin coincidencias", "Sin normas"):
+                    self.assertNotIn(frase, t)
+
+    def test_respuesta_sin_documentos_es_un_error(self):
+        self.api = "<html>mantenimiento</html>"
+        self.assertTrue(self.dia().get("error"))
+
+    def test_api_caida_no_pisa_un_reporte_bueno(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
+        codigo, _ = self.correr(FECHA)
+        self.assertFalse(codigo)
+        antes = {p.name: p.read_bytes() for p in self.dir.glob("*_06-07-2026.*")
+                 if not p.name.startswith("raw_")}
+        self.assertEqual(len(antes), 4)
+        self.api = IOError("API caida")
+        codigo, _ = self.correr(FECHA)
+        self.assertEqual(codigo, 1)
+        for nombre, contenido in antes.items():
+            self.assertEqual((self.dir / nombre).read_bytes(), contenido, nombre)
+
+    def test_cobertura_usa_la_corrida_mas_reciente(self):
+        def guardar(nombre, ejecucion, dia):
+            (self.dir / nombre).write_text(json.dumps(
+                {"ejecucion": ejecucion, "dias": [dia]}), encoding="utf-8")
+        guardar("reporte_a.json", "2026-07-06T07:00:00",
+                {"fecha": "06/07/2026", "error": "API caida", "hallazgos": []})
+        guardar("reporte_b.json", "2026-07-06T12:00:00",
+                {"fecha": "06/07/2026", "docs_detectados": 1, "hallazgos": []})
+        dia = m.cobertura_por_fecha(self.dir)["06/07/2026"]
+        self.assertNotIn("error", dia)
+
+    def test_dia_sin_boletin_propio_no_es_error(self):
+        self.api = boletin(norma(900001))
+        codigo, _ = self.correr("05-07-2026")
+        self.assertFalse(codigo)
+
+
+if __name__ == "__main__":
+    unittest.main()

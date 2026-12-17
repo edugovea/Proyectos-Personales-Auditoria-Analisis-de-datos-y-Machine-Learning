@@ -419,14 +419,21 @@ def cargar_datos():
     return df, etiquetas, siglas, ultima
 
 
-def informe_desde_df(fdf, etiquetas, siglas):
+@st.cache_data(show_spinner=False)
+def cargar_cobertura():
+    """Que no se pudo leer en la ultima corrida de cada fecha."""
+    return mon.cobertura_por_fecha(CARPETA)
+
+
+def informe_desde_df(fdf, etiquetas, siglas, avisos=()):
     """Reconstruye la estructura que espera generar_pdf_gacetilla, ya filtrada."""
     dias_map = {}
     for _, row in fdf.iterrows():
         dias_map.setdefault((row["fecha"], row["nro_boletin"]), []).append(row["_raw"])
     dias = [{"fecha": f, "nro_boletin": b, "hallazgos": hs}
             for (f, b), hs in dias_map.items()]
-    return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias}
+    return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias,
+            "avisos": list(avisos)}
 
 
 @st.cache_data(show_spinner=False)
@@ -468,6 +475,11 @@ def traer_boletin(numero):
             for v in variantes:
                 kws.append((concepto, mon.norm(v), False))
         res = mon.procesar_dia(session, fecha.strftime("%d-%m-%Y"), kws)
+        if res.get("error"):
+            # Sin guardar: un reporte vacio taparia uno bueno de esa fecha.
+            status.update(label=f"No se pudo consultar el Boletín N° {numero}. "
+                                "Probá de nuevo más tarde.", state="error")
+            return
         informe = {"ejecucion": datetime.now().isoformat(),
                    "etiquetas": mon.KEYWORDS, "siglas": mon.SIGLAS,
                    "dias": [res]}
@@ -711,6 +723,22 @@ st.caption(f":material/event_available: Datos al "
            + (f" · Última ejecución del monitor: {ULTIMA_EJEC}"
               if ULTIMA_EJEC else ""))
 
+# ---------------- COBERTURA: lo que el monitor no pudo leer ----------------
+def _fecha_visible(fecha, dia):
+    """Dentro del filtro, o una consulta fallida posterior a los datos cargados."""
+    d = datetime.strptime(fecha, "%d/%m/%Y").date()
+    return (not (desde and hasta) or desde <= d <= hasta
+            or (bool(dia.get("error")) and d > fecha_max))
+
+
+_cobertura = cargar_cobertura()
+AVISOS = mon.avisos_cobertura({"dias": [
+    _cobertura[fec] for fec in sorted(
+        _cobertura, key=lambda x: datetime.strptime(x, "%d/%m/%Y"))
+    if _fecha_visible(fec, _cobertura[fec])]})
+if AVISOS:
+    st.warning("\n\n".join(AVISOS), icon=":material/warning:")
+
 # ---------------- FILTRADO ----------------
 f = df.copy()
 if desde and hasta:
@@ -947,7 +975,7 @@ else:
     c_csv.download_button("CSV (Excel)", icon=":material/download:",
                           data=csv_bytes, file_name="resultados_bocba.csv",
                           mime="text/csv", use_container_width=True)
-    informe_f = informe_desde_df(f, ETIQUETAS, SIGLAS)
+    informe_f = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS)
     pdf_bytes = generar_gacetilla_bytes(informe_f)
     c_gace.download_button("Gacetilla completa", icon=":material/download:",
                            data=pdf_bytes, file_name="gacetilla_bocba.pdf",

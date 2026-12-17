@@ -30,6 +30,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import requests
 
@@ -339,13 +340,15 @@ def _bajar_pdf_paginas(session, url):
         url = "https://" + url[len("http://"):]
     r = _http_get(session, url)
     contenido = r.content
-    if contenido[:4] == b"%PDF":
-        try:
-            with fitz.open(stream=contenido, filetype="pdf") as doc:
-                return [p.get_text() for p in doc]
-        except Exception:
-            return []
-    return [contenido.decode("utf-8", errors="ignore")]
+    # La API publica siempre PDF. Otra cosa (ej. una pagina de mantenimiento con
+    # codigo 200) no es la norma: es una falla, no un documento sin coincidencias.
+    if contenido[:4] != b"%PDF":
+        raise ValueError("la respuesta no es un PDF")
+    with fitz.open(stream=contenido, filetype="pdf") as doc:
+        paginas = [p.get_text() for p in doc]
+    if not paginas:
+        raise ValueError("el PDF no tiene paginas")
+    return paginas
 
 
 def _slug(texto: str, max_len: int = 80) -> str:
@@ -390,33 +393,123 @@ def guardar_normativa(session, doc_id, info, relevancia, carpeta_dia):
 
 
 def descargar_texto(session, doc_id, info):
-    cache_file = CACHE_PDF / f"{doc_id}_pag.json"
-    if cache_file.exists():
-        try:
-            return json.loads(cache_file.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-    fuentes = {}
-    fallos = []
-    try:
-        fuentes["Norma"] = _bajar_pdf_paginas(session, info.get("url_norma", ""))
-    except Exception as e:
-        log(f"    (norma {doc_id} no descargada: {str(e)[:120]})")
-        fuentes["Norma"] = []
-        fallos.append("Norma")
+    """
+    Texto por pagina de la norma y sus anexos.
+    Devuelve (fuentes, fallos): `fallos` nombra lo que no se pudo leer, para
+    que quien llama analice lo que si hay y avise lo que falta.
+    """
+    urls = {"Norma": info.get("url_norma", "")}
     if INCLUIR_ANEXOS:
         for n, url_ax in enumerate(info.get("anexos", []), 1):
-            try:
-                fuentes[f"Anexo {n}"] = _bajar_pdf_paginas(session, url_ax)
-            except Exception:
-                fuentes[f"Anexo {n}"] = []
-                fallos.append(f"Anexo {n}")
+            urls[f"Anexo {n}"] = url_ax
+
+    cache_file = CACHE_PDF / f"{doc_id}_pag.json"
+    fuentes = {}
+    if cache_file.exists():
+        try:
+            fuentes = json.loads(cache_file.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    # Una fuente vacia en el cache es una descarga que fallo en una version
+    # anterior: se vuelve a pedir solo esa.
+    pendientes = [n for n, url in urls.items() if url and not fuentes.get(n)]
+    if fuentes and not pendientes:
+        return fuentes, []
+
+    fallos = []
+    for nombre in pendientes:
+        try:
+            fuentes[nombre] = _bajar_pdf_paginas(session, urls[nombre])
+        except Exception as e:
+            log(f"    ({nombre} de {doc_id} no se pudo leer: {str(e)[:120]})")
+            fuentes[nombre] = []
+            fallos.append(nombre)
     # Si algo fallo NO se cachea: un cache vacio taparia el documento como
     # "leido sin coincidencias" (falso negativo) en todas las corridas futuras.
-    if fallos:
-        raise RuntimeError(f"descarga incompleta ({', '.join(fallos)})")
-    cache_file.write_text(json.dumps(fuentes, ensure_ascii=False), encoding="utf-8")
-    return fuentes
+    if not fallos:
+        cache_file.write_text(json.dumps(fuentes, ensure_ascii=False), encoding="utf-8")
+    return fuentes, fallos
+
+
+# ----------------------------------------------------------------------
+# COBERTURA: que se pudo leer y que no
+# ----------------------------------------------------------------------
+# "No pude revisar" y "revise y no hay nada" son resultados distintos. Estas
+# funciones hacen que la diferencia llegue a la consola, los PDF y el tablero.
+
+def avisos_cobertura(informe):
+    """Lista de avisos sobre lo que NO se pudo revisar (vacia si todo se leyo)."""
+    avisos = list(informe.get("avisos", []))
+    for dia in informe.get("dias", []):
+        fecha = dia.get("fecha", "")
+        if dia.get("error"):
+            avisos.append(f"NO SE PUDO CONSULTAR el boletín del {fecha}. No significa "
+                          "que no haya novedades: hay que volver a procesar esa fecha.")
+            continue
+        total = dia.get("docs_detectados", 0)
+        fallidos = dia.get("docs_fallidos", [])
+        if fallidos:
+            citas = [d.get("cita") or f"Doc {d.get('doc_id')}" for d in fallidos]
+            lista = "; ".join(citas[:5]) + ("; ..." if len(citas) > 5 else "")
+            avisos.append(f"Boletín del {fecha}: {len(fallidos)} de {total} documentos "
+                          f"no se pudieron leer completos ({lista}).")
+        if dia.get("docs_sin_texto"):
+            avisos.append(f"Boletín del {fecha}: {dia['docs_sin_texto']} de {total} "
+                          "documentos no tienen texto legible (posible PDF escaneado).")
+    return avisos
+
+
+def frase_sin_resultados(informe, normal):
+    """Que decir cuando no hay hallazgos: `normal` solo vale si se leyo todo."""
+    dias = informe.get("dias", [])
+    if dias and all(d.get("error") for d in dias):
+        return "No hay resultados porque la consulta no se pudo completar."
+    if avisos_cobertura(informe):
+        return "Ninguna coincidencia en los documentos que se pudieron leer."
+    if dias and all(d.get("sin_boletin") for d in dias):
+        return ("La API no informa un boletín propio para esta fecha (fin de "
+                "semana, feriado o todavía no publicado).")
+    return normal
+
+
+def _parrafos_avisos(informe, estilo):
+    """Los avisos de cobertura como parrafos de PDF (ninguno si se leyo todo)."""
+    avisos = avisos_cobertura(informe)
+    if not avisos:
+        return []
+    st = ParagraphStyle("aviso", parent=estilo, textColor=colors.HexColor("#C62828"))
+    return ([Paragraph(f"<b>ATENCIÓN:</b> {escape(a)}", st) for a in avisos]
+            + [Spacer(1, 0.4 * cm)])
+
+
+def cobertura_por_fecha(carpeta):
+    """{fecha: datos de cobertura} segun la corrida mas reciente de cada fecha."""
+    ultimas = {}
+    for ruta in carpeta.glob("reporte_*.json"):
+        try:
+            informe = json.loads(ruta.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        ejecucion = informe.get("ejecucion", "") or ""
+        for dia in informe.get("dias", []):
+            fecha = dia.get("fecha", "")
+            try:
+                datetime.strptime(fecha, "%d/%m/%Y")
+            except (TypeError, ValueError):
+                continue
+            if fecha not in ultimas or ejecucion > ultimas[fecha][0]:
+                ultimas[fecha] = (ejecucion, {k: v for k, v in dia.items()
+                                              if k != "hallazgos"})
+    return {fecha: dia for fecha, (_, dia) in ultimas.items()}
+
+
+def _dias_con_error(ruta):
+    """Cuantos dias con error tiene un reporte guardado (None si no hay reporte)."""
+    try:
+        dias = json.loads(ruta.read_text(encoding="utf-8")).get("dias", [])
+    except Exception:
+        return None
+    return sum(1 for d in dias if d.get("error"))
 
 
 def buscar_keywords(fuentes, keywords_norm):
@@ -553,8 +646,11 @@ def generar_pdf(informe, ruta_pdf):
             h["_fecha"] = dia["fecha"]
             todos.append(h)
 
+    story += _parrafos_avisos(informe, estilo_normal)
+
     if not todos:
-        story.append(Paragraph("Sin coincidencias en el periodo analizado.", estilo_normal))
+        story.append(Paragraph(frase_sin_resultados(
+            informe, "Sin coincidencias en el periodo analizado."), estilo_normal))
         SimpleDocTemplate(str(ruta_pdf), pagesize=A4).build(story)
         return ruta_pdf
 
@@ -905,8 +1001,11 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
             it["_boletin"] = dia.get("nro_boletin", "")
             todos.append(it)
 
+    story += _parrafos_avisos(informe, st_intro)
+
     if not todos:
-        story.append(Paragraph("Sin novedades en el periodo analizado.", st_intro))
+        story.append(Paragraph(frase_sin_resultados(
+            informe, "Sin novedades en el periodo analizado."), st_intro))
         SimpleDocTemplate(str(ruta_pdf), pagesize=A4,
                           topMargin=1.2 * cm, bottomMargin=1.4 * cm,
                           leftMargin=1.5 * cm, rightMargin=1.5 * cm).build(story)
@@ -1140,9 +1239,12 @@ def generar_pdf_gacetilla_institucional(informe, ruta_pdf):
     story.append(cab)
     story.append(Spacer(1, 0.7 * cm))
 
+    story += _parrafos_avisos(informe, st_sumario)
+
     if not altas:
-        story.append(Paragraph("Sin normas de relevancia alta en el "
-                               "período analizado.", st_sumario))
+        story.append(Paragraph(frase_sin_resultados(
+            informe, "Sin normas de relevancia alta en el período analizado."),
+            st_sumario))
     else:
         # Agrupar: seccion -> organismo -> normas (por score)
         grupos = {}
@@ -1236,8 +1338,11 @@ def procesar_dia(session, fecha, keywords_norm):
         return {"fecha": fecha_disp, "nro_boletin": "", "docs_analizados": 0,
                 "hallazgos": [], "sin_boletin": True}
 
-    (CARPETA / f"raw_boletin_{fecha}.json").write_text(
-        json.dumps(boletin, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Una respuesta sin documentos no pisa el crudo bueno de una corrida previa.
+    raw = CARPETA / f"raw_boletin_{fecha}.json"
+    if extraer_ids(boletin) or not raw.exists():
+        raw.write_text(json.dumps(boletin, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
 
     try:
         secciones = api_get(session, f"/obtenerSeccionesBoletin/{fecha}")
@@ -1255,30 +1360,35 @@ def procesar_dia(session, fecha, keywords_norm):
     if not ids:
         log("  No se detectaron IDs. Revisar raw_*.json para ajustar extraer_ids().")
         return {"fecha": fecha_disp, "nro_boletin": nro,
+                "error": "la API respondio sin documentos",
                 "docs_analizados": 0, "hallazgos": []}
 
     res_dia = {"fecha": fecha_disp, "nro_boletin": nro,
-               "docs_analizados": 0, "hallazgos": []}
+               "docs_detectados": len(ids), "docs_analizados": 0,
+               "docs_sin_texto": 0, "docs_fallidos": [], "hallazgos": []}
     total = len(ids)
     carpeta_dia = NORMATIVAS / fecha
 
     def procesar_doc(i, doc_id, info):
-        """Descarga, busca y (si matchea) guarda el PDF. Devuelve dict o None."""
+        """
+        Descarga, busca y (si matchea) guarda el PDF.
+        Devuelve (estado, hallazgo o None, fuentes que no se pudieron leer).
+        """
         session_h = _session_hilo()
         cita = info.get("cita", "")
         desc = info.get("desc", "")
         try:
-            texto = descargar_texto(session_h, doc_id, info)
+            texto, fallos = descargar_texto(session_h, doc_id, info)
         except Exception as e:
             log(f"    [{i}/{total}] ERROR doc {doc_id}: {e}")
-            return ("error", None)
+            return ("fallido", None, ["Norma"])
 
         if not any(p.strip() for paginas in texto.values() for p in paginas):
-            return ("analizado", None)
+            return ("fallido" if fallos else "sin_texto", None, fallos)
 
         hits = buscar_keywords(texto, keywords_norm)
         if not hits:
-            return ("analizado", None)
+            return ("analizado", None, fallos)
 
         etiqueta_doc = cita if cita else (desc[:60] if desc else f"Doc {doc_id}")
         relevancia, score = clasificar_relevancia(hits)
@@ -1294,7 +1404,7 @@ def procesar_dia(session, fecha, keywords_norm):
         if GUARDAR_NORMATIVAS:
             archivos = guardar_normativa(session_h, doc_id, info, relevancia, carpeta_dia)
 
-        return ("analizado", {
+        hallazgo = {
             "doc_id": doc_id,
             "cita": cita,
             "descripcion": desc,
@@ -1305,19 +1415,30 @@ def procesar_dia(session, fecha, keywords_norm):
             "archivos": [str(a) for a in archivos],
             "keywords": {k: {"cuerpo": v["cuerpo"][:3], "anexo": v["anexo"][:3]}
                          for k, v in hits.items()},
-        })
+        }
+        if fallos:
+            hallazgo["incompleto"] = fallos
+        return ("analizado", hallazgo, fallos)
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-        futuros = [ex.submit(procesar_doc, i, doc_id, info)
-                   for i, (doc_id, info) in enumerate(ids.items(), 1)]
+        futuros = {ex.submit(procesar_doc, i, doc_id, info): doc_id
+                   for i, (doc_id, info) in enumerate(ids.items(), 1)}
         for fut in as_completed(futuros):
-            estado, hallazgo = fut.result()
-            if estado != "error":
+            estado, hallazgo, fallos = fut.result()
+            if estado == "analizado":
                 res_dia["docs_analizados"] += 1
+            elif estado == "sin_texto":
+                res_dia["docs_sin_texto"] += 1
+            if fallos:
+                doc_id = futuros[fut]
+                res_dia["docs_fallidos"].append({
+                    "doc_id": doc_id, "cita": ids[doc_id].get("cita", ""),
+                    "sin_leer": fallos})
             if hallazgo:
                 res_dia["hallazgos"].append(hallazgo)
 
     res_dia["hallazgos"].sort(key=lambda d: -d.get("score", 0))
+    res_dia["docs_fallidos"].sort(key=lambda d: d["doc_id"])
     if GUARDAR_NORMATIVAS and res_dia["hallazgos"]:
         log(f"  Normativas guardadas en: {carpeta_dia}")
     return res_dia
@@ -1424,6 +1545,18 @@ def main():
 
     tag = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")
     salida = CARPETA / f"reporte_{tag}.json"
+
+    # Si la API fallo, no pisar con un reporte vacio (ni con sus PDF) el de
+    # una corrida anterior que si habia podido consultar.
+    n_error = sum(1 for d in informe["dias"] if d.get("error"))
+    previos = _dias_con_error(salida) if n_error else None
+    if previos is not None and previos < n_error:
+        print()
+        for aviso in avisos_cobertura(informe):
+            print(f"ATENCIÓN: {aviso}")
+        print(f"Se conserva el reporte anterior: {salida.resolve()}")
+        return 1
+
     salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
 
     print("\n" + "=" * 60)
@@ -1470,8 +1603,10 @@ def main():
                     break
 
     print("\n" + "-" * 60)
+    for aviso in avisos_cobertura(informe):
+        print(f"ATENCIÓN: {aviso}")
     if total_hits == 0:
-        print("Sin coincidencias en el periodo analizado.")
+        print(frase_sin_resultados(informe, "Sin coincidencias en el periodo analizado."))
     else:
         print(f"Total documentos con coincidencias: {total_hits}")
         print(f"Relevancia: {conteo_rel['ALTA']} ALTA, "
@@ -1505,6 +1640,8 @@ def main():
                   f"ABIERTO en el visor de PDF. Cerralo y volve a correr "
                   f"el monitor (el resto se genero igual).")
 
+    return 1 if n_error else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

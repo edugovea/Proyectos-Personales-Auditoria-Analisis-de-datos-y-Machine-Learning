@@ -70,11 +70,15 @@ def main():
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)
+    for aviso in m.avisos_cobertura({"dias": [res]}):
+        print(f"ATENCION: {aviso}")
     if not hall:
         objetivo = f"'{palabra}'" if palabra else "las keywords del monitor"
-        print(f"Sin coincidencias de {objetivo} en el Boletin N {numero}.")
+        print(m.frase_sin_resultados(
+            {"dias": [res]},
+            f"Sin coincidencias de {objetivo} en el Boletin N {numero}."))
         print("=" * 60)
-        return
+        return 1 if res.get("error") else 0
 
     orden = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
     hall = sorted(hall, key=lambda d: (orden.get(d.get("relevancia", "BAJA"), 3),
@@ -141,4 +145,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
