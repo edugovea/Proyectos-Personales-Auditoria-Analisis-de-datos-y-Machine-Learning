@@ -2,7 +2,7 @@
 
 Profesional de auditoría en transición hacia Data Analytics y Data Science, combinando experiencia en control interno y calidad de datos con herramientas modernas de análisis, machine learning y business intelligence.
 
-Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo, la nube y la automatización.
+Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo y la automatización.
 
 El hilo conductor es mi perfil de auditor: en todos los proyectos, antes de modelar o visualizar, audito la integridad de los datos y documento qué se excluye, cuánto y por qué. Estado declarado y evidencia no siempre coinciden — y eso se verifica, no se asume.
 
@@ -72,7 +72,7 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
 
 ### 4 · Clasificador de Sentimiento — PNL ✅ Completado
 
-**Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica ~100k reseñas reales de Olist (portugués) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
+**Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
 
 El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en cualquier arquitectura — es el piso de ruido irreducible del dataset.
 
@@ -121,10 +121,10 @@ Tres capas incrementales, cada una construible y defendible por separado:
 **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 **Análisis y ML:** Pandas, NumPy, Scikit-Learn · *(próximamente: LLM / embeddings)*
 **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn
-**Ingeniería:** Docker, pytest · *(previstos para P5/P6: GitHub Actions/CI, AWS)*
+**Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previsto para el P6: GitHub Actions/CI)*
 **Gestión:** Git, GitHub, Jira
 
 ## 👤 Autor
 
 Eduardo Govea — Auditoría · Análisis de Datos · Machine Learning
-🔗 LinkedIn · Tableau Public
+🔗 [Tableau Public](https://public.tableau.com/app/profile/eduardo.govea)

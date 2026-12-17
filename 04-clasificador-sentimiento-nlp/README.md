@@ -6,7 +6,7 @@
 
 ## Objetivo
 
-Construir un modelo de clasificación de sentimiento sobre las **reseñas de clientes de Olist** (~100k reseñas en portugués), clasificándolas en positivas y negativas mediante técnicas de procesamiento de lenguaje natural y machine learning supervisado.
+Construir un modelo de clasificación de sentimiento sobre las **reseñas de clientes de Olist** (37.420 reseñas en portugués: las que tienen texto, sin las de 3 estrellas, de un total de 99.224), clasificándolas en positivas y negativas mediante técnicas de procesamiento de lenguaje natural y machine learning supervisado.
 
 El puntaje de estrellas de cada reseña provee la etiqueta (aprendizaje supervisado). El proyecto busca analizar texto no estructurado para identificar tempranamente fricciones en la experiencia del usuario, clasificar opiniones, detectar patrones de disconformidad y automatizar la categorización inicial de comentarios.
 

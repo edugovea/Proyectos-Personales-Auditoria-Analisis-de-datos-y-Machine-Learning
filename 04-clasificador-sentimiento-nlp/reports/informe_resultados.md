@@ -9,9 +9,10 @@
 
 ## 1. Contexto y objetivo
 
-Clasificar las reseñas de clientes de Olist (~100k reseñas en portugués brasileño) en
+Clasificar las reseñas de clientes de Olist, en portugués brasileño, en
 **positivas (4-5★)** y **negativas (1-2★)**, usando el puntaje de estrellas como etiqueta.
-Las reseñas neutrales (3★) se descartan, y solo se usan las que tienen texto.
+De las 99.224 reseñas del dataset, 40.977 tienen texto; al descartar las neutrales (3★)
+quedan **37.420**, que son las que usa el modelo.
 
 El objetivo de negocio no es maximizar el accuracy sino **detectar tempranamente los
 comentarios críticos**: se prioriza el recall de la clase negativa.
