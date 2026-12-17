@@ -15,13 +15,15 @@ El hilo conductor es mi perfil de auditor: en todos los proyectos, antes de mode
 | 3 | Auditoría Continua ISO 27001 | Ingeniería de datos + auditoría TI | PostgreSQL, SQL functions, trigger de inmutabilidad, pytest, Power BI | ✅ Completado |
 | 4 | Clasificador de Sentimiento (PNL) | Machine Learning supervisado | TF-IDF, regresión logística, BERTimbau, análisis de errores profundo | ✅ Completado |
 | 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs (PyMuPDF), matriz de riesgo por materia, tablero Streamlit, automatización diaria, gacetillas PDF; evolución: feedback del auditor → ML | ✅ Completado |
-| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 📋 Planificado |
+| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En diseño · próximamente |
+| 7 | Auditoría Continua de Cambios con Agentes de IA | Agentes de IA + gestión de cambios | Orquestación con n8n, agentes con roles y permisos separados, controles en código, aprobación humana y medición del error de cada agente | 🚧 En diseño · próximamente |
 
-La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección automatizada por reglas con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y aseguramiento de modelos de IA con seguridad (P6).
+La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección automatizada por reglas con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y, como próximos pasos, aseguramiento de modelos de IA con seguridad (P6) y auditoría de cambios con agentes de IA (P7).
 
 **Linajes entre proyectos:**
 - **P2 → P4** (dataset Olist): el P2 *describe* la operación con BI; el P4 da el salto al *modelado predictivo* (NLP) sobre el mismo dataset.
 - **P3 → P6** (auditoría): el motor de auditoría continua sobre datos sintéticos del P3 evoluciona hacia AI Assurance + seguridad en el P6.
+- **P6 → P7** (auditoría de IA): de auditar un modelo a usar agentes de IA como parte de la auditoría, midiendo también cuánto se equivocan.
 
 ## 📂 Proyectos
 
@@ -100,7 +102,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 
 `Python` · `Requests` · `PyMuPDF` · `ReportLab` · `Streamlit` · `AgGrid` · `Git/GitHub` · *(evolución: `scikit-learn` · `embeddings`)*
 
-### 6 · Auditoría Continua de IA + Seguridad 📋 Planificado
+### 6 · Auditoría Continua de IA + Seguridad 🚧 En diseño · próximamente
 
 **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -112,16 +114,28 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 > 🔗 **Base:** se construye sobre el Proyecto 3 (motor, esquema y datos sintéticos), no desde cero.
 
-*Estado: planificado. Documento de diseño definido; implementación por capas pendiente.*
+*Estado: en diseño. El alcance y las tres capas están definidos; lo próximo es implementar la primera. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
 `Python` · `PostgreSQL` · `pytest` · `bandit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 42001 · NIST AI RMF)*
+
+### 7 · Auditoría Continua de Cambios con Agentes de IA 🚧 En diseño · próximamente
+
+**Continuación de los Proyectos 3 y 6.** Va a revisar todos los cambios de software de un período, en lugar de una muestra, sobre *pull requests* públicos de GitHub: si los aprobó alguien distinto del autor, si pasaron las pruebas y si la descripción coincide con lo que se cambió.
+
+- **El código verifica lo objetivo** (cinco controles) y los **agentes de IA** intervienen donde hace falta criterio: analista, verificador y centinela de seguridad.
+- **Una persona aprueba** los hallazgos de riesgo alto.
+- **Los agentes también se auditan:** cada uno se va a medir con errores plantados, para saber cuántos detecta y cuántas falsas alarmas da.
+
+*Estado: en diseño. Todavía no hay código ni resultados. Detalle en el [README del proyecto](07-auditoria-cambios-agentes-ia/README.md).*
+
+`Python` · `n8n` · `Docker` · `API de GitHub` · `LLM` · *(marco: ISO/IEC 27001:2022, A.8.32)*
 
 ## 🛠️ Stack general
 
 **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 **Análisis y ML:** Pandas, NumPy, Scikit-Learn · *(próximamente: LLM / embeddings)*
 **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn
-**Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previsto para el P6: GitHub Actions/CI)*
+**Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previstos: GitHub Actions/CI en el P6 y n8n en el P7)*
 **Gestión:** Git, GitHub, Jira
 
 ## 👤 Autor

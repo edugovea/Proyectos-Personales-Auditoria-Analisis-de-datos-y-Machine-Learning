@@ -1,6 +1,6 @@
 # 🛡️ Auditoría Continua de IA + Seguridad
 
-📋 **Estado:** Planificado — documento de diseño inicial.
+🚧 **Estado:** En diseño · próximamente. El alcance y las tres capas están definidos; la implementación todavía no empezó.
 
 > **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
