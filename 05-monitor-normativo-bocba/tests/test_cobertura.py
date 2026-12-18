@@ -62,6 +62,7 @@ class CoberturaTest(unittest.TestCase):
         (self.dir / "cache").mkdir()
         self.web = {}      # url -> bytes, o una excepcion
         self.api = boletin()
+        self.secciones = []
 
         def http(_session, url, **_):
             r = self.web[url]
@@ -69,7 +70,9 @@ class CoberturaTest(unittest.TestCase):
                 raise r
             return Respuesta(r)
 
-        def api(_session, _path):
+        def api(_session, path):
+            if "Secciones" in path:
+                return self.secciones
             if isinstance(self.api, Exception):
                 raise self.api
             return self.api
@@ -189,6 +192,54 @@ class CoberturaTest(unittest.TestCase):
                 {"fecha": "06/07/2026", "docs_detectados": 1, "hallazgos": []})
         dia = m.cobertura_por_fecha(self.dir)["06/07/2026"]
         self.assertNotIn("error", dia)
+
+    # --- indice de secciones ---------------------------------------------
+    def test_secciones_vacias_no_pisan_las_buenas(self):
+        # El indice real no trae documentos: no sirve exigirle que los tenga.
+        indice = [{"superseccion_id": 1, "nombre": "Normas"}]
+        ruta = self.dir / f"raw_secciones_{FECHA}.json"
+        for respuesta in (indice, [], {}, "", "<html>mantenimiento</html>"):
+            with self.subTest(respuesta=respuesta):
+                self.secciones = respuesta
+                self.dia()
+                self.assertEqual(json.loads(ruta.read_text(encoding="utf-8")), indice)
+
+    def test_secciones_nuevas_si_actualizan(self):
+        ruta = self.dir / f"raw_secciones_{FECHA}.json"
+        for nombre in ("Normas", "Licitaciones"):
+            self.secciones = [{"superseccion_id": 1, "nombre": nombre}]
+            self.dia()
+            self.assertEqual(json.loads(ruta.read_text(encoding="utf-8")), self.secciones)
+
+    # --- fecha de publicacion --------------------------------------------
+    def con_fecha(self, publicacion, pedida=FECHA):
+        self.api = boletin(norma(900001))
+        self.api["boletin"]["fecha_publicacion"] = publicacion
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
+        with contextlib.redirect_stdout(io.StringIO()):
+            return m.procesar_dia(None, pedida, KEYWORDS)
+
+    def test_la_misma_fecha_en_otro_formato_es_el_mismo_dia(self):
+        for publicacion in ("06/07/2026", "6/7/2026", "06-07-2026", "2026-07-06",
+                            "2026-07-06T00:00:00", "2026-07-06T03:00:00.000Z"):
+            with self.subTest(publicacion):
+                r = self.con_fecha(publicacion)
+                self.assertNotIn("sin_boletin", r)
+                self.assertEqual(len(r["hallazgos"]), 1)
+
+    def test_otra_fecha_en_cualquier_formato_es_sin_boletin(self):
+        for publicacion in ("03/07/2026", "2026-07-03"):
+            with self.subTest(publicacion):
+                self.assertTrue(self.con_fecha(publicacion).get("sin_boletin"))
+
+    def test_fecha_que_no_se_entiende_se_avisa(self):
+        r = self.con_fecha("lunes 6")
+        self.assertNotIn("sin_boletin", r)
+        self.assertIn("lunes 6", r.get("error", ""))
+
+    def test_la_fecha_pedida_se_guarda_siempre_igual(self):
+        r = self.con_fecha("06/07/2026", pedida="6-7-2026")
+        self.assertEqual((r["fecha"], len(r["hallazgos"])), ("06/07/2026", 1))
 
     def test_dia_sin_boletin_propio_no_es_error(self):
         self.api = boletin(norma(900001))

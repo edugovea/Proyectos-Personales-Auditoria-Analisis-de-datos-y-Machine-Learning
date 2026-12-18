@@ -13,6 +13,7 @@ Uso:
 
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 from datetime import date, datetime, time as dtime, timedelta
@@ -36,6 +37,12 @@ TASK_NAME = "MonitorBOCBA_Diario"
 BAT_AUTO = DIR_PROY / "automatizar_bocba.bat"
 
 
+def hay_programador():
+    """El Programador de tareas solo existe en Windows: el resto del tablero
+    tiene que funcionar igual sin el."""
+    return shutil.which("schtasks") is not None
+
+
 def _schtasks(args):
     """Llama a schtasks sin shell (evita problemas de comillas/rutas)."""
     return subprocess.run(["schtasks", *args], capture_output=True, text=True,
@@ -43,21 +50,22 @@ def _schtasks(args):
 
 
 def estado_automatizacion():
-    """Devuelve (activo, proxima_ejecucion) de la tarea diaria del monitor."""
-    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
+    """Devuelve (estado, proxima_ejecucion) de la tarea diaria del monitor. El
+    estado es "activa", "deshabilitada" o "" si la tarea no existe."""
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/XML"])
     if r.returncode != 0:
-        return False, ""
+        return "", ""
+    # Que exista no alcanza. Se mira el XML porque el estado que muestra
+    # schtasks ("Deshabilitado") cambia con el idioma de Windows.
+    if "<Enabled>false</Enabled>" in r.stdout:
+        return "deshabilitada", ""
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
     campos = [c.strip('"') for c in r.stdout.strip().split('","')]
-    return True, (campos[1] if len(campos) > 1 else "")
+    return "activa", (campos[1] if len(campos) > 1 else "")
 
 
 def activar_automatizacion(hhmm):
-    """Crea/actualiza la tarea diaria. Genera un .bat correcto (ruta real, sin
-    pause) que corre el monitor y guarda log."""
-    bat = (f'@echo off\r\nchcp 65001 >nul\r\ncd /d "{DIR_PROY}"\r\n'
-           f'py -X utf8 monitor_bocba_v2.py '
-           f'>> "reportes_bocba\\log_automatizacion.txt" 2>&1\r\n')
-    BAT_AUTO.write_text(bat, encoding="ascii")
+    """Crea/actualiza la tarea diaria, que corre automatizar_bocba.bat."""
     r = _schtasks(["/Create", "/SC", "DAILY", "/ST", hhmm, "/TN", TASK_NAME,
                    "/TR", f'"{BAT_AUTO}"', "/F"])
     return r.returncode == 0, (r.stdout + r.stderr).strip()
@@ -300,10 +308,14 @@ def badge_rel(nivel):
 # ----------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
 def cargar_datos():
-    """Aplana todos los reporte_*.json en un DataFrame (dedup por fecha+doc)."""
-    filas, vistos = [], set()
-    etiquetas, siglas = list(mon.KEYWORDS), list(mon.SIGLAS)
-    ultima_ejec = ""   # timestamp ISO de la corrida mas reciente del monitor
+    """Aplana los reporte_*.json en un DataFrame: de cada fecha, la corrida mas
+    nueva. Terminos, siglas y ultima ejecucion salen del reporte mas nuevo."""
+    filas = []
+    informes = mon.leer_reportes(CARPETA)
+    ultimo = informes[-1] if informes else {}
+    etiquetas = ultimo.get("etiquetas", list(mon.KEYWORDS))
+    siglas = ultimo.get("siglas", list(mon.SIGLAS))
+    ultima_ejec = ultimo.get("ejecucion") or ""
 
     # Fallback del N° de boletin: los reportes viejos lo guardaron vacio, pero
     # el JSON crudo de la API si lo tiene (anidado en boletin.numero).
@@ -333,65 +345,51 @@ def cargar_datos():
         except Exception:
             pass
 
-    for jf in sorted(CARPETA.glob("reporte_*.json")):
-        try:
-            data = json.loads(jf.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        etiquetas = data.get("etiquetas", etiquetas)
-        siglas = data.get("siglas", siglas)
-        # ISO 8601 compara bien como texto: nos quedamos con la mas nueva.
-        ultima_ejec = max(ultima_ejec, data.get("ejecucion", "") or "")
-        for dia in data.get("dias", []):
-            fecha = dia.get("fecha", "")
-            boletin = str(dia.get("nro_boletin") or "") or raw_nums.get(fecha, "")
-            for h in dia.get("hallazgos", []):
-                clave = (fecha, h.get("doc_id"))
-                if clave in vistos:
-                    continue
-                vistos.add(clave)
-                kws = normalizar_keywords(h.get("keywords", {}))
-                archivos = h.get("archivos", [])
-                # URLs de anexos: del reporte nuevo si estan, si no del raw.
-                anexos_urls = (h.get("anexos_urls")
-                               or anexos_por_doc.get(h.get("doc_id"), []))
-                anexo_url = (anexos_urls[0] if anexos_urls else "")
-                if anexo_url.startswith("http://"):
-                    anexo_url = "https://" + anexo_url[len("http://"):]
-                tiene_anexo = (bool(anexos_urls)
-                               or any("_anexo" in a.lower() for a in archivos)
-                               or any(b.get("anexo") for b in kws.values()))
-                menciones = sum(len(b.get("cuerpo", [])) + len(b.get("anexo", []))
-                                for b in kws.values())
-                # Recalculamos SIEMPRE con la matriz de riesgo vigente (pisos
-                # por materia + reglas por tipo de norma): asi todo el historico
-                # queda clasificado con el mismo criterio, aunque el reporte
-                # traiga guardada una relevancia de una version anterior.
-                relevancia, score = mon.clasificar_relevancia(
-                    kws, h.get("descripcion", ""), h.get("cita", ""))
-                h = {**h, "relevancia": relevancia, "score": score}
-                try:
-                    fecha_dt = pd.to_datetime(fecha, format="%d/%m/%Y").date()
-                except Exception:
-                    fecha_dt = None
-                filas.append({
-                    "fecha": fecha,
-                    "fecha_dt": fecha_dt,
-                    "nro_boletin": str(boletin or ""),
-                    "doc_id": h.get("doc_id"),
-                    "cita": h.get("cita") or f"Doc {h.get('doc_id')}",
-                    "organismo": mon.nombre_organismo(h.get("cita", "")),
-                    "descripcion": h.get("descripcion", ""),
-                    "relevancia": relevancia or "BAJA",
-                    "score": score or 0,
-                    "etiquetas": list(kws.keys()),
-                    "menciones": menciones,
-                    "anexo": tiene_anexo,
-                    "anexo_url": anexo_url,
-                    "url": h.get("url", ""),
-                    "_raw": h,
-                    "_kws": kws,   # menciones ya normalizadas (para el detalle)
-                })
+    for fecha, dia in mon.dias_vigentes(informes).items():
+        boletin = str(dia.get("nro_boletin") or "") or raw_nums.get(fecha, "")
+        for h in dia.get("hallazgos", []):
+            kws = normalizar_keywords(h.get("keywords", {}))
+            archivos = h.get("archivos", [])
+            # URLs de anexos: del reporte nuevo si estan, si no del raw.
+            anexos_urls = (h.get("anexos_urls")
+                           or anexos_por_doc.get(h.get("doc_id"), []))
+            anexo_url = (anexos_urls[0] if anexos_urls else "")
+            if anexo_url.startswith("http://"):
+                anexo_url = "https://" + anexo_url[len("http://"):]
+            tiene_anexo = (bool(anexos_urls)
+                           or any("_anexo" in a.lower() for a in archivos)
+                           or any(b.get("anexo") for b in kws.values()))
+            menciones = sum(len(b.get("cuerpo", [])) + len(b.get("anexo", []))
+                            for b in kws.values())
+            # Recalculamos SIEMPRE con la matriz de riesgo vigente (pisos
+            # por materia + reglas por tipo de norma): asi todo el historico
+            # queda clasificado con el mismo criterio, aunque el reporte
+            # traiga guardada una relevancia de una version anterior.
+            relevancia, score = mon.clasificar_relevancia(
+                kws, h.get("descripcion", ""), h.get("cita", ""))
+            h = {**h, "relevancia": relevancia, "score": score}
+            try:
+                fecha_dt = pd.to_datetime(fecha, format="%d/%m/%Y").date()
+            except Exception:
+                fecha_dt = None
+            filas.append({
+                "fecha": fecha,
+                "fecha_dt": fecha_dt,
+                "nro_boletin": str(boletin or ""),
+                "doc_id": h.get("doc_id"),
+                "cita": h.get("cita") or f"Doc {h.get('doc_id')}",
+                "organismo": mon.nombre_organismo(h.get("cita", "")),
+                "descripcion": h.get("descripcion", ""),
+                "relevancia": relevancia or "BAJA",
+                "score": score or 0,
+                "etiquetas": list(kws.keys()),
+                "menciones": menciones,
+                "anexo": tiene_anexo,
+                "anexo_url": anexo_url,
+                "url": h.get("url", ""),
+                "_raw": h,
+                "_kws": kws,   # menciones ya normalizadas (para el detalle)
+            })
     df = pd.DataFrame(filas)
 
     # Unifica etiquetas que solo difieren por tildes (reportes viejos las
@@ -580,8 +578,12 @@ with st.sidebar:
 
     # ---------------- AUTOMATIZACIÓN (arriba, siempre a mano) ----------------
     with st.expander("Automatizar", icon=":material/smart_toy:", expanded=False):
-        activo, proxima = estado_automatizacion()
-        if activo:
+        programador = hay_programador()
+        estado, proxima = estado_automatizacion() if programador else ("", "")
+        if not programador:
+            st.info("La automatización solo está disponible en Windows: usa su "
+                    "Programador de tareas. El resto del tablero funciona igual.")
+        elif estado == "activa":
             st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
             st.caption("Todos los días corre el monitor sobre el boletín del día "
                        "y actualiza los reportes automáticamente.")
@@ -593,6 +595,9 @@ with st.sidebar:
                 else:
                     st.error(msg)
         else:
+            if estado == "deshabilitada":
+                st.warning("La tarea diaria existe, pero está deshabilitada en "
+                           "Windows: hoy no corre. Podés volver a activarla acá.")
             st.write("Programá una búsqueda **diaria** automática del BOCBA.")
             hora = st.time_input("Hora", value=dtime(7, 0), step=1800)
             if st.button("Activar automatización", type="primary",
@@ -603,8 +608,9 @@ with st.sidebar:
                     st.rerun()
                 else:
                     st.error(f"No se pudo activar:\n\n{msg}")
-        st.caption("Usa el Programador de tareas de Windows. No requiere que la "
-                   "app quede abierta.")
+        if programador:
+            st.caption("Usa el Programador de tareas de Windows. No requiere que la "
+                       "app quede abierta.")
 
     with st.expander("Cuándo", icon=":material/calendar_month:", expanded=True):
         rapida = st.segmented_control(
@@ -755,7 +761,7 @@ if palabra:
           | f["descripcion"].apply(lambda x: p in mon.norm(x or ""))
           | f["etiquetas"].apply(lambda lst: any(p in mon.norm(e) for e in lst))]
 if nro_bol.strip():
-    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False)]
+    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False, regex=False)]
 if anexo_f == "Con Anexo":
     f = f[f["anexo"]]
 elif anexo_f == "Sin Anexo":

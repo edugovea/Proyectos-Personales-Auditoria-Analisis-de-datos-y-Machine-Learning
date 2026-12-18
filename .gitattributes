@@ -2,3 +2,6 @@
 # GitHub clasifique el repo como "Jupyter Notebook". Se excluyen solo de las
 # estadisticas de lenguaje: siguen versionados y visibles como siempre.
 *.ipynb linguist-detectable=false
+
+# cmd.exe espera finales de línea de Windows, aunque se descargue desde Linux.
+*.bat text eol=crlf
