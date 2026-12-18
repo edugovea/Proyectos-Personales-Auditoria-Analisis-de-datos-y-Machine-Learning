@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 import requests
 
@@ -217,6 +217,21 @@ def log(msg: str):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}")
 
 
+def leer_fecha(texto):
+    """
+    Convierte una fecha a date, venga como dd/mm/aaaa, dd-mm-aaaa o ISO
+    (aaaa-mm-dd, con o sin hora). None si no se entiende.
+    """
+    texto = str(texto or "").strip()
+    for formato, parte in (("%d/%m/%Y", texto), ("%d-%m-%Y", texto),
+                           ("%Y-%m-%d", texto[:10])):
+        try:
+            return datetime.strptime(parte, formato).date()
+        except ValueError:
+            pass
+    return None
+
+
 def rango_fechas() -> list:
     args = [a.replace("/", "-") for a in sys.argv[1:]]
     if not args:
@@ -316,9 +331,10 @@ def resolver_fecha_boletin(session, numero, max_intentos=12):
         b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
         try:
             n_actual = int(b.get("numero") or 0)
-            f_actual = datetime.strptime(
-                str(b.get("fecha_publicacion") or ""), "%d/%m/%Y").date()
-        except (ValueError, AttributeError):
+        except ValueError:
+            return None
+        f_actual = leer_fecha(b.get("fecha_publicacion"))
+        if f_actual is None:
             return None
         if n_actual == numero:
             return f_actual
@@ -505,25 +521,44 @@ def _parrafos_avisos(informe, estilo):
             + [Spacer(1, 0.4 * cm)])
 
 
+def leer_reportes(carpeta):
+    """Los reportes guardados, de la corrida mas vieja a la mas nueva."""
+    informes = []
+    for ruta in sorted(carpeta.glob("reporte_*.json")):
+        try:
+            informes.append(json.loads(ruta.read_text(encoding="utf-8")))
+        except Exception:
+            continue
+    # ISO 8601 ordena bien como texto.
+    return sorted(informes, key=lambda i: i.get("ejecucion") or "")
+
+
+def dias_vigentes(informes):
+    """
+    {fecha: dia} con la corrida mas nueva de cada fecha. Una consulta fallida no
+    reemplaza a una que si funciono: de eso avisa cobertura_por_fecha().
+    """
+    vigentes = {}
+    for informe in informes:
+        for dia in informe.get("dias", []):
+            fecha = dia.get("fecha", "")
+            if not dia.get("error") or fecha not in vigentes:
+                vigentes[fecha] = dia
+    return vigentes
+
+
 def cobertura_por_fecha(carpeta):
     """{fecha: datos de cobertura} segun la corrida mas reciente de cada fecha."""
     ultimas = {}
-    for ruta in carpeta.glob("reporte_*.json"):
-        try:
-            informe = json.loads(ruta.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-        ejecucion = informe.get("ejecucion", "") or ""
+    for informe in leer_reportes(carpeta):
         for dia in informe.get("dias", []):
             fecha = dia.get("fecha", "")
             try:
                 datetime.strptime(fecha, "%d/%m/%Y")
             except (TypeError, ValueError):
                 continue
-            if fecha not in ultimas or ejecucion > ultimas[fecha][0]:
-                ultimas[fecha] = (ejecucion, {k: v for k, v in dia.items()
-                                              if k != "hallazgos"})
-    return {fecha: dia for fecha, (_, dia) in ultimas.items()}
+            ultimas[fecha] = {k: v for k, v in dia.items() if k != "hallazgos"}
+    return ultimas
 
 
 def _dias_con_error(ruta):
@@ -646,6 +681,8 @@ def generar_pdf(informe, ruta_pdf):
     estilo_sub = ParagraphStyle("sub", parent=styles["Heading2"], fontSize=12)
     estilo_normal = ParagraphStyle("nor", parent=styles["Normal"], fontSize=9, leading=12)
     estilo_celda = ParagraphStyle("cel", parent=styles["Normal"], fontSize=8, leading=10)
+    # El color va en el parrafo: el TEXTCOLOR de la tabla no lo alcanza.
+    estilo_cab = ParagraphStyle("cab", parent=estilo_celda, textColor=colors.white)
 
     story = []
     dias = informe.get("dias", [])
@@ -662,7 +699,7 @@ def generar_pdf(informe, ruta_pdf):
     story.append(Paragraph(
         f"Proyecto personal, no oficial - "
         f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')} - "
-        f"Etiquetas: {', '.join(informe.get('etiquetas', []) + informe.get('siglas', []))}",
+        f"Etiquetas: {escape(', '.join(informe.get('etiquetas', []) + informe.get('siglas', [])))}",
         estilo_normal))
     story.append(Spacer(1, 0.4 * cm))
 
@@ -703,13 +740,13 @@ def generar_pdf(informe, ruta_pdf):
         docs.sort(key=lambda d: -d.get("score", 0))
         story.append(Spacer(1, 0.2 * cm))
         story.append(Paragraph(f"Relevancia {nivel} ({len(docs)})", estilo_sub))
-        data = [[Paragraph("<b>Normativa</b>", estilo_celda),
-                 Paragraph("<b>Etiquetas detectadas</b>", estilo_celda),
-                 Paragraph("<b>Score</b>", estilo_celda)]]
+        data = [[Paragraph("<b>Normativa</b>", estilo_cab),
+                 Paragraph("<b>Etiquetas detectadas</b>", estilo_cab),
+                 Paragraph("<b>Score</b>", estilo_cab)]]
         for d in docs:
             cita = d.get("cita") or f"Doc {d['doc_id']}"
             fecha_doc = d.get("_fecha", "")
-            cita_full = f"{cita}<br/><font size=7 color='#666666'>{fecha_doc}</font>"
+            cita_full = f"{escape(cita)}<br/><font size=7 color='#666666'>{fecha_doc}</font>"
             etqs = []
             for k, b in d["keywords"].items():
                 nc, na = len(b["cuerpo"]), len(b["anexo"])
@@ -717,13 +754,12 @@ def generar_pdf(informe, ruta_pdf):
                 etqs.append(f"{k} ({detalle})")
             data.append([
                 Paragraph(cita_full, estilo_celda),
-                Paragraph(", ".join(etqs), estilo_celda),
+                Paragraph(escape(", ".join(etqs)), estilo_celda),
                 Paragraph(str(d.get("score", "")), estilo_celda),
             ])
         tabla = Table(data, colWidths=[5.5 * cm, 9 * cm, 1.5 * cm], repeatRows=1)
         tabla.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colores_nivel[nivel]),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("FONTSIZE", (0, 0), (-1, -1), 8),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cccccc")),
@@ -736,11 +772,15 @@ def generar_pdf(informe, ruta_pdf):
         story.append(tabla)
 
     story.append(Spacer(1, 0.5 * cm))
-    nota = ("Nota metodologica: la relevancia se calcula con una matriz de scoring que "
-            "pondera etiquetas de alto interes para auditoria TI, aparicion en el cuerpo "
-            "normativo vs. anexos, cantidad de menciones y ubicacion en las primeras "
-            "paginas. 'Nc' = menciones en cuerpo, 'Na' = en anexos. Proyecto personal: "
-            "no es una herramienta oficial del Gobierno de la Ciudad.")
+    nota = ("Nota metodológica: la relevancia sale de una matriz de riesgo por materia. "
+            "El tema más delicado de la norma define el nivel del que parte. Las leyes y "
+            "las designaciones o renuncias de Director General para arriba son siempre "
+            "ALTA. El score suma por materia sensible, aparición en el cuerpo, cantidad "
+            "de menciones, primeras páginas y más de un tema: con 6 puntos o más la norma "
+            "sube un nivel, nunca dos. Una mención débil solo en anexos baja de MEDIA a "
+            "BAJA. 'Nc' = menciones en cuerpo, 'Na' = en anexos. La clasificación es "
+            "automática y requiere validación profesional. Proyecto personal: no es una "
+            "herramienta oficial del Gobierno de la Ciudad.")
     story.append(Paragraph(nota, ParagraphStyle(
         "nota", parent=estilo_normal, fontSize=7, textColor=colors.HexColor("#888888"))))
 
@@ -1072,7 +1112,7 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
     for org, items in organismos_ordenados:
         items.sort(key=lambda d: (orden_rel.get(d.get("relevancia", "BAJA"), 3),
                                   -d.get("score", 0)))
-        head = Table([[Paragraph(org.upper(), st_org)]], colWidths=[18 * cm])
+        head = Table([[Paragraph(escape(org.upper()), st_org)]], colWidths=[18 * cm])
         head.setStyle(TableStyle([
             ("LINEBEFORE", (0, 0), (0, -1), 4, C["tertiary"]),
             ("LEFTPADDING", (0, 0), (-1, -1), 10),
@@ -1093,7 +1133,7 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
             # izquierdo+derecho (12pt + 12pt ~ 0.85 cm); si se pasa, el badge
             # de relevancia queda dibujado FUERA del recuadro.
             fila_top = Table(
-                [[Paragraph(cita, st_cita), badge(d.get("relevancia", "BAJA"))]],
+                [[Paragraph(escape(cita), st_cita), badge(d.get("relevancia", "BAJA"))]],
                 colWidths=[12.85 * cm, 2.7 * cm])
             fila_top.setStyle(TableStyle([
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -1104,13 +1144,13 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
             ]))
 
-            ver = (f'<a href="{url}"><font color="#336ACC">VER BOCBA &gt;</font></a>'
+            ver = (f'<a href={quoteattr(url)}><font color="#336ACC">VER BOCBA &gt;</font></a>'
                    if url else "")
             sep = "&nbsp;&nbsp;-&nbsp;&nbsp;" if ver else ""
             contenido = [
                 [fila_top],
                 [Paragraph(tipo.upper(), st_acto)],
-                [Paragraph(desc, st_desc)],
+                [Paragraph(escape(desc), st_desc)],
                 [Paragraph(f'{ver}<font color="#69788A" size="7.5">{sep}{meta}</font>',
                            st_ver)],
             ]
@@ -1295,14 +1335,14 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
             story.append(Spacer(1, 0.15 * cm))
 
             for org in sorted(grupos[sec]):
-                story.append(Paragraph(org, st_org))
+                story.append(Paragraph(escape(org), st_org))
                 items = sorted(grupos[sec][org],
                                key=lambda d: -d.get("score", 0))
                 for d in items:
-                    cita = d.get("cita") or f"Documento {d.get('doc_id')}"
+                    cita = escape(d.get("cita") or f"Documento {d.get('doc_id')}")
                     url = d.get("url", "")
                     if url:
-                        texto_cita = (f'<a href="{url}"><u>{cita}</u></a>'
+                        texto_cita = (f'<a href={quoteattr(url)}><u>{cita}</u></a>'
                                       f'<font color="#69788A" size="8">'
                                       f'&nbsp;&nbsp;(BOCBA '
                                       f'{d.get("_boletin") or "s/n"} - '
@@ -1311,7 +1351,7 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
                         texto_cita = cita
                     story.append(Paragraph(texto_cita, st_norma))
                     story.append(Paragraph(
-                        d.get("descripcion") or "Sin descripción disponible.",
+                        escape(d.get("descripcion") or "Sin descripción disponible."),
                         st_sumario))
 
     story.append(Spacer(1, 0.7 * cm))
@@ -1335,6 +1375,10 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
 # ----------------------------------------------------------------------
 
 def procesar_dia(session, fecha, keywords_norm):
+    pedida = leer_fecha(fecha)
+    if pedida:
+        # "6-7-2026" y "06-07-2026" son el mismo dia: se guardan igual.
+        fecha = pedida.strftime("%d-%m-%Y")
     fecha_disp = fecha.replace("-", "/")
     log("-" * 60)
     log(f"DIA {fecha_disp}")
@@ -1360,7 +1404,14 @@ def procesar_dia(session, fecha, keywords_norm):
     # mismo boletin se procesaria y contaria varias veces en un rango.
     # Se corta ANTES de escribir el raw: si no, queda en disco un JSON con
     # el boletin del viernes "disfrazado" de sabado/domingo.
-    if fecha_pub and fecha_pub != fecha_disp:
+    publicada = leer_fecha(fecha_pub)
+    if fecha_pub and not publicada:
+        # Sin entender la fecha no se sabe de que dia es el boletin: se avisa,
+        # en vez de informarlo como un dia sin publicacion.
+        log(f"  ERROR: no se entiende la fecha de publicacion '{fecha_pub}'")
+        return {"fecha": fecha_disp, "nro_boletin": "", "hallazgos": [],
+                "error": f"fecha de publicacion desconocida: {fecha_pub}"}
+    if publicada and publicada != pedida:
         log(f"  Sin boletin propio este dia (la API devolvio el del "
             f"{fecha_pub}). Dia omitido.")
         return {"fecha": fecha_disp, "nro_boletin": "", "docs_analizados": 0,
@@ -1374,8 +1425,12 @@ def procesar_dia(session, fecha, keywords_norm):
 
     try:
         secciones = api_get(session, f"/obtenerSeccionesBoletin/{fecha}")
-        (CARPETA / f"raw_secciones_{fecha}.json").write_text(
-            json.dumps(secciones, ensure_ascii=False, indent=2), encoding="utf-8")
+        # Igual que el boletin, una respuesta vacia o una pagina de error no pisa
+        # la buena. Aca no se exigen documentos: es solo el indice de secciones.
+        raw = CARPETA / f"raw_secciones_{fecha}.json"
+        if (secciones and isinstance(secciones, (list, dict))) or not raw.exists():
+            raw.write_text(json.dumps(secciones, ensure_ascii=False, indent=2),
+                           encoding="utf-8")
     except Exception as e:
         log(f"  (no se pudo obtener secciones: {e})")
         secciones = {}
