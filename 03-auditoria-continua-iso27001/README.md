@@ -269,6 +269,10 @@ Permite trabajar el hallazgo caso por caso: tabla de detalle con la evidencia de
 
 ![Dashboard operativo](docs/img/dashboard_operativo.png)
 
+La columna de evidencia, al final de la tabla, dice qué pasó en cada caso con un dato concreto. Ahí se ve la diferencia entre un incumplimiento consumado ("cambio a rol admin SIN ticket") y un intento que el sistema frenó ("INTENTO pasar a rol admin SIN ticket…; el sistema lo rechazo").
+
+![Dashboard operativo: columna de evidencia](docs/img/dashboard_operativo_evidencia.png)
+
 > El archivo `.pbix` se incluye en `powerbi/`. Como se conecta a la base local por las dos vistas, es reproducible: basta reconstruir la base (ver Reproducibilidad) y refrescar la conexión con el rol `auditor`.
 
 ---
