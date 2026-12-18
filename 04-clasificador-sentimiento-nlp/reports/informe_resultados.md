@@ -3,7 +3,7 @@
 **Proyecto 4** · Continuación del Proyecto 2 sobre el dataset Olist
 **Modelo base:** TF-IDF (unigramas y bigramas, `min_df=5`) + Regresión logística (`class_weight='balanced'`)
 **Modelo de comparación:** BERTimbau base (`neuralmind/bert-base-portuguese-cased`) con fine-tuning de 2 épocas
-**Fecha:** julio 2026
+**Fecha:** julio 2026 (BERTimbau re-ejecutado en diciembre 2026)
 
 ---
 
@@ -104,7 +104,12 @@ transformer (BERTimbau), que sí modela contexto.
 Para cuantificar el límite estructural del modelo lineal (sección 3.2), se realizó
 fine-tuning de **BERTimbau** — un BERT pre-entrenado en portugués brasileño — sobre el
 mismo split de entrenamiento (mismo `random_state`, comparación directa sobre el mismo
-conjunto de test).
+conjunto de test). El código y sus salidas están en
+[`notebooks/02_bertimbau.ipynb`](../notebooks/02_bertimbau.ipynb).
+
+El entrenamiento en GPU no es 100% determinista: la primera ejecución (julio 2026) dio
+366 errores y la que está en el notebook (diciembre 2026), 365. Las cifras de esta sección
+son las del notebook; los porcentajes y las métricas coinciden en las dos ejecuciones.
 
 | Métrica | Lineal (TF-IDF + RL) | BERTimbau | Diferencia |
 |---|---|---|---|
@@ -112,24 +117,24 @@ conjunto de test).
 | F1 macro | 0.91 | **0.94** | +3 pts |
 | Precision negativo | 0.83 | **0.91** | +8 pts |
 | **Recall negativo** | **0.94** | 0.92 | **-2 pts** |
-| Errores totales en test | 556 | 366 | -34% |
+| Errores totales en test | 556 | 365 | -34% |
 
 ### 4.1 Qué resuelve el contexto (y qué no)
 
 Sobre los 556 errores del modelo lineal:
 
-- **BERTimbau resuelve 298 (54%)** — concentrados en las reseñas mixtas/concesivas,
+- **BERTimbau resuelve 303 (54%)** — concentrados en las reseñas mixtas/concesivas,
   donde entender que "porém" invierte lo que sigue requiere procesar la estructura de
   la frase, no solo contar palabras.
-- **258 errores (46%) persisten en ambos modelos.** Al revisarlos, dominan las
+- **253 errores (46%) persisten en ambos modelos.** Al revisarlos, dominan las
   categorías de *etiqueta ruidosa* y *texto no informativo*: "Recebi a máscara com
   trincas, como faço para reclamar?" con puntaje alto, "Sem comentários" etiquetado
   positivo, texto basura. Cuando el texto y la etiqueta se contradicen, un modelo que
   lee el texto no puede acertar la etiqueta. Estos casos son una **estimación del piso
   de ruido** del dataset (~3,4% del test): una cota observada con dos modelos, no un
   límite demostrado.
-- **BERTimbau comete además 108 errores nuevos**, en reseñas que el modelo lineal
-  acertaba. Por eso su total es 366 (258 que persisten + 108 nuevos) y no 258: mejorar
+- **BERTimbau comete además 112 errores nuevos**, en reseñas que el modelo lineal
+  acertaba. Por eso su total es 365 (253 que persisten + 112 nuevos) y no 253: mejorar
   en un tipo de reseña no garantiza no empeorar en otro.
 
 ### 4.2 El "mejor" modelo depende de la métrica de negocio
@@ -140,7 +145,7 @@ superior (0.94 vs 0.92). BERTimbau gana en todo lo demás, especialmente en redu
 falsas alarmas (+8 pts de precision negativa).
 
 A eso se suma el costo operativo: la regresión logística entrena en segundos en CPU;
-BERTimbau requirió ~20 minutos en GPU (T4) y su inferencia es órdenes de magnitud más
+BERTimbau requirió unos 5 minutos de entrenamiento en GPU (T4) y su inferencia es órdenes de magnitud más
 lenta. Para un tablero de alertas de reclamos donde el recall negativo manda y el
 volumen es alto, el modelo lineal es defendible; para clasificación de propósito
 general con menos falsas alarmas, el transformer justifica su costo.

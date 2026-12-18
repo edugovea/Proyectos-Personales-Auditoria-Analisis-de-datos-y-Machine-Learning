@@ -8,7 +8,7 @@ Cada cifra se imprime como OK o DIFIERE. Si alguna difiere, el script termina
 con error (código 1). Tarda uno o dos minutos: entrena el modelo 11 veces
 (la partición original y 10 particiones agrupadas por texto).
 
-No cubre las cifras de BERTimbau: ese experimento se corrió aparte, en Colab.
+No cubre las cifras de BERTimbau: salen de notebooks/02_bertimbau.ipynb, que necesita GPU.
 """
 import math
 import os
