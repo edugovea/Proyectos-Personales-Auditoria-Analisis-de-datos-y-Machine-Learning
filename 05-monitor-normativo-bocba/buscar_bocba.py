@@ -19,9 +19,7 @@ Uso (desde la terminal, parado en esta carpeta):
   py buscar_bocba.py 7394 "obra publica"   -> una frase (va entre comillas)
 """
 
-import json
 import sys
-from datetime import datetime
 
 import requests
 import monitor_bocba_v2 as m   # <- reutiliza las funciones que ya funcionan
@@ -47,8 +45,6 @@ def main():
     numero = int(sys.argv[1])
     palabra = sys.argv[2] if len(sys.argv) > 2 else None
 
-    m.CARPETA.mkdir(exist_ok=True)
-    m.CACHE_PDF.mkdir(parents=True, exist_ok=True)
     session = requests.Session()
 
     print(f"Resolviendo la fecha del Boletin N {numero}...")
@@ -109,18 +105,15 @@ def main():
               f"(detalle completo en la gacetilla PDF y en la app).")
 
     print()
-    informe = {"ejecucion": datetime.now().isoformat(),
-               "etiquetas": ([palabra] if palabra else m.KEYWORDS),
-               "siglas": ([] if palabra else m.SIGLAS),
-               "dias": [res]}
+    informe = m.armar_informe([res])
+    if palabra:
+        informe.update(etiquetas=[palabra], siglas=[], sinonimos={})
 
     # Analisis completo -> se guarda como reporte para que la APP lo muestre
     # (con palabra libre no, para no ensuciar las etiquetas del tablero).
     if not palabra:
-        salida = m.CARPETA / f"reporte_{fecha.strftime('%d-%m-%Y')}.json"
-        salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2),
-                          encoding="utf-8")
-        print(f"Reporte guardado: {salida}")
+        tag = m.guardar_reporte(informe, fecha.strftime("%d-%m-%Y"))
+        print(f"Reporte guardado: {m.CARPETA / f'reporte_{tag}.json'}")
         print("  -> Abri la app y toca 'Actualizar datos' para explorarlo "
               "con filtros y tabla.")
 

@@ -72,7 +72,7 @@ La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
 ## Control de cobertura
 
-"No pude revisar" y "revisé y no hay novedades" son resultados distintos, y el monitor los informa por separado. Cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. Si la API no responde, los PDF dicen que no se pudo consultar, el programa termina con código de error y no se pisa un reporte anterior que sí había funcionado.
+"No pude revisar" y "revisé y no hay novedades" son resultados distintos, y el monitor los informa por separado. Cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. Si la API no responde, los PDF dicen que no se pudo consultar, el programa termina con código de error y no se pisa un reporte anterior que sí había funcionado. Si una corrida nueva lee menos que la anterior (por ejemplo, porque fallaron descargas), se guarda en un archivo aparte, con la hora en el nombre, y el tablero sigue mostrando la mejor de cada fecha.
 
 Las pruebas simulan esas fallas sin usar internet. También comprueban que el fragmento mostrado contenga el término detectado, que la regla de cargos altos acierte sobre 17 sumarios reales, que el tablero llegue al mismo nivel que el motor, que los PDF se generen con cualquier texto del Boletín y que el tablero abra sin el Programador de tareas:
 

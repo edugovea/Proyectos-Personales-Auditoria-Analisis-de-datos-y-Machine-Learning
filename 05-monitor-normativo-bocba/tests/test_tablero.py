@@ -5,20 +5,27 @@ carpeta temporal con reportes inventados. No toca reportes_bocba/ ni internet.
 Uso (parado en 05-monitor-normativo-bocba):
   py -m unittest discover tests -v
 """
+import contextlib
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
+import fitz
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 PROYECTO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROYECTO))
+import buscar_bocba
+import monitor_bocba_v2 as mon
 
 
 def hallazgo(doc_id, cita):
@@ -32,7 +39,8 @@ class TableroTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
-        (self.dir / "reportes_bocba").mkdir()
+        self.reportes = self.dir / "reportes_bocba"
+        self.reportes.mkdir()
         shutil.copy(PROYECTO / "app.py", self.dir)
         st.cache_data.clear()
         # Ninguna prueba consulta ni cambia las tareas programadas de la PC.
@@ -40,12 +48,17 @@ class TableroTest(unittest.TestCase):
             returncode=1, stdout="", stderr=""))
         self.schtasks = "schtasks.exe"
         for p in (mock.patch.object(subprocess, "run", self.run_mock),
-                  mock.patch.object(shutil, "which", lambda *a, **k: self.schtasks)):
+                  mock.patch.object(shutil, "which", lambda *a, **k: self.schtasks),
+                  # Sin crear el cache: es el estado de una instalacion nueva.
+                  mock.patch.multiple(mon, CARPETA=self.reportes,
+                                      CACHE_PDF=self.reportes / "cache_pdf",
+                                      NORMATIVAS=self.reportes / "normativas",
+                                      GUARDAR_NORMATIVAS=False)):
             p.start()
             self.addCleanup(p.stop)
 
     def reporte(self, nombre, ejecucion, hallazgos=(), etiquetas=("auditoria",), **dia):
-        (self.dir / "reportes_bocba" / f"reporte_{nombre}.json").write_text(
+        (self.reportes / f"reporte_{nombre}.json").write_text(
             json.dumps({"ejecucion": ejecucion, "etiquetas": list(etiquetas), "siglas": [],
                         "dias": [{"fecha": "06/07/2026", "nro_boletin": "7403",
                                   "hallazgos": list(hallazgos), **dia}]}),
@@ -160,13 +173,82 @@ class TableroTest(unittest.TestCase):
         self.assertEqual([w.value for w in at.warning], [])
 
     def test_los_terminos_salen_de_la_corrida_mas_nueva(self):
-        import monitor_bocba_v2 as mon
         self.reporte("a", "2026-12-18T10:00:00", [hallazgo(1, "R 1")], ["nuevos"])
         self.reporte("b", "2026-07-06T10:00:00", [hallazgo(1, "R 1")], ["viejos"])
         with mock.patch.object(mon, "generar_pdf_gacetilla",
                                side_effect=lambda inf, ruta: ruta.write_bytes(b"x")) as g:
             self.abrir()
         self.assertEqual(g.call_args.args[0]["etiquetas"], ["nuevos"])
+
+    def test_las_fechas_del_pdf_van_en_orden(self):
+        # La Ley (ALTA) encabeza la tabla, pero no tiene que encabezar el periodo.
+        for nombre, fecha, cita in (("a", "03/07/2026", "Ley 1"), ("b", "01/07/2026", "R 1"),
+                                    ("c", "30/06/2026", "R 2"), ("d", "06/07/2026", "R 3")):
+            self.reporte(nombre, "2026-07-06T10:00:00", [hallazgo(1, cita)], fecha=fecha)
+        with mock.patch.object(mon, "generar_pdf_gacetilla",
+                               side_effect=lambda inf, ruta: ruta.write_bytes(b"x")) as g:
+            self.abrir()
+        self.assertEqual([d["fecha"] for d in g.call_args.args[0]["dias"]],
+                         ["30/06/2026", "01/07/2026", "03/07/2026", "06/07/2026"])
+
+    # --- traer un boletin por numero ----------------------------------------
+    def simular_boletin(self, falla=()):
+        """La API devuelve el N° 7500, con dos normas."""
+        with fitz.open() as doc:
+            doc.new_page().insert_text((72, 72), "plan de ciberseguridad")
+            contenido = doc.tobytes()
+        crudo = {"boletin": {"numero": 7500, "fecha_publicacion": "10/12/2026"},
+                 "normas": [{"id_norma": i, "nombre": f"R {i}", "sumario": "Prueba",
+                             "url_norma": f"https://x/{i}", "anexos": []}
+                            for i in (900001, 900002)]}
+
+        def http(_session, url, **_):
+            if any(url.endswith(str(i)) for i in falla):
+                raise IOError("timeout")
+            return mock.Mock(content=contenido)
+        return mock.patch.multiple(
+            mon, resolver_fecha_boletin=lambda *a, **k: date(2026, 12, 10),
+            api_get=lambda *a: crudo, _http_get=http)
+
+    def guardado(self):
+        ruta = self.reportes / "reporte_10-12-2026.json"
+        return json.loads(ruta.read_text(encoding="utf-8"))
+
+    def traer_desde_el_tablero(self):
+        at = self.abrir(boletin="7500")
+        next(b for b in at.button if b.label.startswith("Buscar el Boletín")).click()
+        with contextlib.redirect_stdout(io.StringIO()):
+            at.run()
+        self.assertEqual([e.value for e in at.exception], [])
+
+    def traer_desde_la_consola(self):
+        with mock.patch.object(sys, "argv", ["buscar_bocba", "7500"]), \
+                mock.patch.object(os, "startfile", create=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            buscar_bocba.main()
+
+    def test_traer_un_boletin_en_una_instalacion_nueva(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        for traer in (self.traer_desde_el_tablero, self.traer_desde_la_consola):
+            with self.subTest(traer.__name__), self.simular_boletin():
+                traer()
+                self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 2)
+                self.assertEqual(self.guardado()["sinonimos"], mon.SINONIMOS)
+                (self.reportes / "reporte_10-12-2026.json").unlink()
+                shutil.rmtree(self.reportes / "cache_pdf")
+
+    def test_traer_un_boletin_a_medias_no_pisa_el_completo(self):
+        completa = [hallazgo(1, "R 1"), hallazgo(2, "R 2"), hallazgo(3, "R 3")]
+        for traer in (self.traer_desde_la_consola, self.traer_desde_el_tablero):
+            with self.subTest(traer.__name__):
+                # En el reporte viejo el N° figura vacio: por eso se lo pide.
+                self.reporte("10-12-2026", "2026-12-10T10:00:00", completa,
+                             fecha="10/12/2026", nro_boletin="", docs_fallidos=[])
+                with self.simular_boletin(falla=[900002]):
+                    traer()
+                self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 3)
+                for p in self.reportes.glob("raw_*.json"):
+                    p.unlink()
 
     # --- filtro por numero de boletin --------------------------------------
     def test_el_numero_de_boletin_se_busca_literal(self):
