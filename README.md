@@ -141,4 +141,5 @@ Tres capas incrementales, cada una construible y defendible por separado:
 ## 👤 Autor
 
 Eduardo Govea — Auditoría · Análisis de Datos · Machine Learning
-🔗 [Tableau Public](https://public.tableau.com/app/profile/eduardo.govea)
+
+🔗 [LinkedIn](https://www.linkedin.com/in/eduardo-luis-govea) · [Tableau Public](https://public.tableau.com/app/profile/eduardo.govea)
