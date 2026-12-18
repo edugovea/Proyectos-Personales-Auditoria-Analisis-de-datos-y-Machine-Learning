@@ -119,6 +119,10 @@ son las del notebook; los porcentajes y las métricas coinciden en las dos ejecu
 | **Recall negativo** | **0.94** | 0.92 | **-2 pts** |
 | Errores totales en test | 556 | 365 | -34% |
 
+La comparación tiene una asimetría: el modelo lineal se entrenó con
+`class_weight='balanced'`, que le da más peso a la clase negativa (minoritaria), y
+BERTimbau se entrenó sin pesos. Cuánto influye en el recall está medido en la sección 4.2.
+
 ### 4.1 Qué resuelve el contexto (y qué no)
 
 Sobre los 556 errores del modelo lineal:
@@ -143,9 +147,23 @@ Sobre los 556 errores del modelo lineal:
 ### 4.2 El "mejor" modelo depende de la métrica de negocio
 
 Un matiz central para la decisión: en la métrica que este proyecto prioriza — el
-**recall de la clase negativa** (no perderse quejas) — el modelo lineal es levemente
-superior (0.94 vs 0.92). BERTimbau gana en todo lo demás, especialmente en reducir
-falsas alarmas (+8 pts de precision negativa).
+**recall de la clase negativa** (no perderse quejas) — el modelo lineal, tal como se
+entrenó, es levemente superior (0.94 vs 0.92). BERTimbau gana en todo lo demás,
+especialmente en reducir falsas alarmas (+8 pts de precision negativa).
+
+Esa ventaja **viene de la ponderación de clases, no del tipo de modelo**. Se midió
+entrenando el mismo modelo lineal sin pesos:
+
+| Modelo | Recall negativo | Precision negativo | Errores en test |
+|---|---|---|---|
+| Lineal con pesos (modelo base) | 0.94 | 0.83 | 556 |
+| Lineal sin pesos | 0.87 | 0.88 | 542 |
+| BERTimbau sin pesos | 0.92 | 0.91 | 365 |
+
+Sin pesos en ninguno de los dos, BERTimbau supera al lineal también en recall. La
+ponderación cambia falsas alarmas por quejas detectadas, que es lo que este proyecto
+busca. **No se midió** BERTimbau con pesos: es posible que así también supere al modelo
+base en recall.
 
 A eso se suma el costo operativo: la regresión logística entrena en segundos en CPU;
 BERTimbau requirió unos 5 minutos de entrenamiento en GPU (T4) y su inferencia es órdenes de magnitud más
@@ -184,8 +202,9 @@ general con menos falsas alarmas, el transformer justifica su costo.
    dos modelos probados. Entre los que persisten hay etiquetas ruidosas, pero también
    reseñas mixtas que ninguno resuelve.
 4. La elección de modelo depende de la métrica de negocio: para maximizar detección de
-   quejas a bajo costo, el lineal es defendible; para minimizar falsas alarmas, el
-   transformer justifica su costo computacional.
+   quejas a bajo costo, el lineal con clases ponderadas es defendible; para minimizar
+   falsas alarmas, el transformer justifica su costo computacional. En igualdad de
+   condiciones (los dos sin pesos), BERTimbau es superior en todas las métricas medidas.
 
 **Extensión posible:** re-etiquetar a mano una muestra para medir la concordancia
 texto-estrellas y estimar con precisión la tasa de ruido de etiquetado.

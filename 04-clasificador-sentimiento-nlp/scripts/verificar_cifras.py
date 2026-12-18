@@ -6,8 +6,8 @@ Uso, desde la carpeta del proyecto:
 
 Cada cifra se imprime como OK o DIFIERE. Si alguna difiere, el script termina
 con error (código 1). Tarda unos segundos (unos 10 en una notebook común):
-entrena el modelo 11 veces (la partición original y 10 particiones agrupadas
-por texto).
+entrena el modelo 12 veces (la partición original, la misma sin pesos de clase y
+10 particiones agrupadas por texto).
 
 No cubre las cifras de BERTimbau: salen de notebooks/02_bertimbau.ipynb, que necesita GPU.
 """
@@ -18,7 +18,7 @@ import sys
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, confusion_matrix
+from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
 
@@ -36,11 +36,14 @@ def controlar(nombre, obtenido, publicado):
         fallas.append(nombre)
 
 
-def nuevo_modelo():
-    """El mismo pipeline del notebook (celda del modelo base)."""
+def nuevo_modelo(pesos="balanced"):
+    """El mismo pipeline del notebook (celda del modelo base).
+
+    pesos=None lo entrena sin ponderar las clases, como se entrenó BERTimbau.
+    """
     return Pipeline([
         ("tfidf", TfidfVectorizer(min_df=5, ngram_range=(1, 2))),
-        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
+        ("clf", LogisticRegression(max_iter=1000, class_weight=pesos)),
     ])
 
 
@@ -72,6 +75,14 @@ def main():
     controlar("Matriz de confusión", confusion_matrix(y_test, y_pred).tolist(),
               [[2058, 120], [436, 4870]])
     controlar("Errores en test", int((y_test != y_pred).sum()), 556)
+
+    # Sin pesos de clase, para comparar con BERTimbau en igualdad de condiciones
+    y_sin = nuevo_modelo(pesos=None).fit(X_train, y_train).predict(X_test)
+    controlar("Sin pesos: recall, precision (clase negativa) y errores",
+              (round(recall_score(y_test, y_sin, pos_label=0), 2),
+               round(precision_score(y_test, y_sin, pos_label=0), 2),
+               int((y_test != y_sin).sum())),
+              (0.87, 0.88, 542))
 
     # 2) Ruido de etiqueta verificable: el mismo texto exacto con estrellas opuestas
     por_texto = txt.groupby("review_comment_message")["sentimiento"].agg(["nunique", "size", "sum"])
