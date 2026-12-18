@@ -64,8 +64,8 @@ una IA para la lectura en portugués (ver limitaciones en la sección 5):
 
 ### 3.1 Hallazgo principal: la etiqueta es la fuente de ruido más subestimada
 
-Sumando etiquetas ruidosas, neutrales y texto basura, **~30-40% de los "errores" del
-modelo no son errores de modelado sino límites del dato**: la etiqueta (estrellas)
+Sumando etiquetas ruidosas, neutrales y texto basura (9 de los 30 casos), **el 30% de los
+"errores" del modelo no son errores de modelado sino límites del dato**: la etiqueta (estrellas)
 mide la satisfacción global de la transacción, mientras el texto puede referirse solo
 a un aspecto (el envío, el vendedor, una parte faltante). En varios casos el modelo
 leyó el texto *mejor que la etiqueta*.

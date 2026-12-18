@@ -14,11 +14,11 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 | :--- | :---: | :--- | :--- |
 | **Registros Duplicados** | 34.335 filas | Eliminación con `.drop_duplicates()` | Remoción de transacciones idénticas repetidas por el sistema. |
 | **Clientes Anónimos** | 243.007 filas | Exclusión con `.dropna(subset=['Customer ID'])` | Registros sin ID que impiden trazar el historial del usuario. |
-| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C' que alteran las ventas netas. |
+| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. Se excluyen las líneas de anulación, pero la venta original queda sumada: los montos del análisis son brutos (las anulaciones equivalen al 6,2% del total). |
 | **Cantidades Inválidas**| 22.950 filas | Filtrado de valores menores o iguales a cero | Registros correspondientes a ajustes de stock o errores de carga. |
 | **Precios Inválidos** | 6.207 filas | Filtrado de valores menores o iguales a cero | Registros huérfanos o artículos sin valor comercial. |
 
-* **Resultado del proceso:** El dataset se depuró a un volumen de **779.425 transacciones válidas**, excluyendo de forma justificada el 27% del total original.
+* **Resultado del proceso:** El dataset se depuró a un volumen de **779.425 líneas de factura válidas**, excluyendo de forma justificada el 27% del total original.
 
 > *Nota: los conteos por anomalía no son aditivos. Una misma fila puede caer en
 > varias categorías (p. ej., una factura cancelada con cantidad negativa) y los
@@ -44,7 +44,7 @@ El análisis de cohortes demostró que la cohorte inicial de diciembre de 2009 r
 ![Matriz de retención por cohortes](reports/heatmap_cohortes.png)
 
 ### 3. Contraste de Modelos: Reglas de Negocio vs. K-Means
-Para determinar el número óptimo de clusters ($K$), se evaluó la inercia del modelo mediante el método del codo, identificando un punto de quiebre claro en $K=4$.
+Para elegir el número de clusters ($K$), se evaluó la inercia del modelo mediante el método del codo. La curva desciende de forma gradual y no muestra un quiebre marcado, por lo que se eligió $K=4$ por interpretabilidad de negocio: cuatro grupos que se pueden describir y accionar.
 
 ![Método del codo](reports/metodo_del_codo.png)
 
