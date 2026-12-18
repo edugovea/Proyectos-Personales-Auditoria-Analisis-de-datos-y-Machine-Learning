@@ -127,6 +127,20 @@ def test_bitacora_no_se_puede_borrar_ni_editar(motor):
         assert len(tx.historial(fid)) == 1   # el registro sigue intacto
 
 
+def test_bitacora_no_acepta_registros_a_mano(motor):
+    # Un registro falso (otro usuario, otra fecha) ensuciaria la evidencia:
+    # las filas solo pueden venir de un cambio de estado real.
+    fid = motor.un_finding_id()
+    with motor.transaccion_descartable() as tx:
+        assert tx.bloqueada(
+            "INSERT INTO findings_historial "
+            "(finding_id, estado_anterior, estado_nuevo, cambiado_por, cambiado_en) "
+            "VALUES (%s, 'abierto', 'cerrado', 'otra_persona', '2020-01-01');", (fid,))
+        assert tx.historial(fid) == []
+        tx.cambiar_estado(fid, "cerrado")    # el cambio real si se registra
+        assert len(tx.historial(fid)) == 1
+
+
 # --- eventos fallidos: un intento rechazado no es una violacion consumada ---
 # Cada caso va con su control positivo (el mismo evento, exitoso) para probar
 # que la regla distingue los dos casos y no "pasa" porque no detecta nada.

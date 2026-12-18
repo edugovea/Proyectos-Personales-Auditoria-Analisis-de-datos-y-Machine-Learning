@@ -10,6 +10,7 @@
 -- Esta bitacora REGISTRA cada cambio de estado: quien lo hizo (usuario de la
 -- base), cuando, el estado anterior y el nuevo. La bitacora tambien es
 -- inmutable: no se pueden borrar ni editar sus filas, ni vaciar la tabla.
+-- Tampoco se pueden agregar filas a mano: solo las escribe el trigger.
 --
 -- Idempotente: se puede volver a ejecutar sin efectos secundarios.
 -- ============================================================
@@ -69,3 +70,26 @@ CREATE TRIGGER historial_no_truncate
     BEFORE TRUNCATE ON findings_historial
     FOR EACH STATEMENT
     EXECUTE FUNCTION trg_historial_inmutable();
+
+-- ------------------------------------------------------------
+-- 4) Sin registros a mano: una fila solo entra por un cambio de estado real
+--    pg_trigger_depth() cuenta los triggers anidados. Vale 1 cuando alguien
+--    hace un INSERT directo (solo corre este trigger) y 2 cuando la fila la
+--    escribe findings_registrar_estado (un trigger dentro de otro).
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_historial_solo_automatico()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF pg_trigger_depth() < 2 THEN
+        RAISE EXCEPTION
+            'Bitacora automatica: no se pueden agregar registros a mano en findings_historial.';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS historial_solo_automatico ON findings_historial;
+CREATE TRIGGER historial_solo_automatico
+    BEFORE INSERT ON findings_historial
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_historial_solo_automatico();
