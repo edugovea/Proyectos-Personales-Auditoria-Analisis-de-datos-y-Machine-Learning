@@ -1,7 +1,7 @@
 # Monitor Normativo BOCBA - dependencias
 # Instalar con:  py -m pip install -r requirements.txt
 
-streamlit>=1.40      # st.segmented_control, st.pills, column_config, tema nativo
+streamlit>=1.46      # accept_new_options (1.45), st.context.theme y [theme.light/dark] (1.46)
 streamlit-aggrid>=1.0  # tabla tipo Excel con filtros por columna (AgGrid)
 pandas>=2.0
 requests>=2.31
