@@ -5,8 +5,9 @@ Uso, desde la carpeta del proyecto:
     python scripts/verificar_cifras.py
 
 Cada cifra se imprime como OK o DIFIERE. Si alguna difiere, el script termina
-con error (código 1). Tarda uno o dos minutos: entrena el modelo 11 veces
-(la partición original y 10 particiones agrupadas por texto).
+con error (código 1). Tarda unos segundos (unos 10 en una notebook común):
+entrena el modelo 11 veces (la partición original y 10 particiones agrupadas
+por texto).
 
 No cubre las cifras de BERTimbau: salen de notebooks/02_bertimbau.ipynb, que necesita GPU.
 """

@@ -123,16 +123,19 @@ son las del notebook; los porcentajes y las métricas coinciden en las dos ejecu
 
 Sobre los 556 errores del modelo lineal:
 
-- **BERTimbau resuelve 303 (54%)** — concentrados en las reseñas mixtas/concesivas,
-  donde entender que "porém" invierte lo que sigue requiere procesar la estructura de
-  la frase, no solo contar palabras.
-- **253 errores (46%) persisten en ambos modelos.** Al revisarlos, dominan las
-  categorías de *etiqueta ruidosa* y *texto no informativo*: "Recebi a máscara com
-  trincas, como faço para reclamar?" con puntaje alto, "Sem comentários" etiquetado
-  positivo, texto basura. Cuando el texto y la etiqueta se contradicen, un modelo que
-  lee el texto no puede acertar la etiqueta. Estos casos son una **estimación del piso
-  de ruido** del dataset (~3,4% del test): una cota observada con dos modelos, no un
-  límite demostrado.
+- **BERTimbau resuelve 303 (54%).** La hipótesis es que el contexto ayuda sobre todo
+  con las reseñas mixtas/concesivas, donde entender que "porém" invierte lo que sigue
+  requiere procesar la estructura de la frase. **No se midió** qué tipo de reseñas
+  resuelve: es una hipótesis, no un resultado.
+- **253 errores (46%) persisten en ambos modelos.** Entre los 20 que muestra el notebook
+  (sección 8; no es una muestra aleatoria) hay de todo: quejas con puntaje alto
+  ("Recebi a máscara com trincas, como faço para reclamar?"), texto no informativo
+  ("Sem comentários" etiquetado positivo) o basura, pero también reseñas mixtas que
+  ninguno de los dos modelos resuelve ("Chegou no prazo estipulado. Porém veio
+  faltando umas peças…", etiquetada negativa). Cuando el texto y la etiqueta se
+  contradicen, un modelo que lee el texto no puede acertar la etiqueta; pero no todo lo
+  que persiste es ruido. Por eso estos casos (~3,4% del test) son un **techo
+  aproximado** del ruido de etiquetado, observado con dos modelos, no una medición.
 - **BERTimbau comete además 112 errores nuevos**, en reseñas que el modelo lineal
   acertaba. Por eso su total es 365 (253 que persisten + 112 nuevos) y no 253: mejorar
   en un tipo de reseña no garantiza no empeorar en otro.
@@ -176,9 +179,10 @@ general con menos falsas alarmas, el transformer justifica su costo.
 2. El análisis de errores revela que **una parte sustancial de los "errores" es
    ruido de etiquetado**, no falla de modelado: las estrellas miden satisfacción global,
    el texto puede referirse a un solo aspecto.
-3. La comparación con BERTimbau es consistente con ambas hipótesis: el contexto resuelve el 54% de
-   los errores (las reseñas mixtas), y el 46% restante — dominado por etiquetas
-   ruidosas — persiste en los dos modelos probados.
+3. La comparación con BERTimbau es consistente con ambas hipótesis, aunque no las
+   prueba: el contexto resuelve el 54% de los errores y el 46% restante persiste en los
+   dos modelos probados. Entre los que persisten hay etiquetas ruidosas, pero también
+   reseñas mixtas que ninguno resuelve.
 4. La elección de modelo depende de la métrica de negocio: para maximizar detección de
    quejas a bajo costo, el lineal es defendible; para minimizar falsas alarmas, el
    transformer justifica su costo computacional.
