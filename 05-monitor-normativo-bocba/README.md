@@ -28,7 +28,7 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 La decisión de diseño central del proyecto. En vez de depender solo del volumen de menciones (que convierte cualquier tanda de designaciones en falsa alarma), la clasificación parte del **piso de riesgo de la materia** — el tema define de dónde nace cada norma — y se ajusta con reglas y agravantes:
 
 1. **Piso por materia** (editable en `PISOS`): datos personales, ciberseguridad, control interno, auditoría o transparencia *nacen* en ALTA; contrataciones, IA o sistemas en MEDIA; designaciones y ceses de rutina en BAJA.
-2. **Reglas por tipo de norma:** en el tablero, si la norma fue detectada por algún término, las Leyes y las designaciones o renuncias de Director General "para arriba" pasan a ALTA. El motor todavía no aplica esta regla en sus reportes y PDF.
+2. **Reglas por tipo de norma:** si la norma fue detectada por algún término, las Leyes y las designaciones o renuncias de Director General "para arriba" pasan a ALTA. La regla mira el **cargo** y no el organismo: designar a una psicóloga *en* una Subsecretaría no es designar a un Subsecretario.
 3. **Anti-boilerplate:** una materia de piso ALTA solo lo activa con mención *sustantiva* (el tema está en el sumario o se repite en el cuerpo) — una mención suelta suele ser cláusula estándar de contrato, no una norma *sobre* el tema. Hoy la regla no logra su objetivo, porque el puntaje suele devolver esas normas a ALTA.
 4. **Agravantes acotados:** el score (materia sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) puede subir la norma **un solo nivel**: de BAJA a MEDIA, y también de MEDIA a ALTA. Por eso hay normas que llegan a ALTA por puntaje y no por materia (ver [Limitaciones conocidas](#limitaciones-conocidas)). El score además ordena los resultados dentro de cada nivel.
 
@@ -74,7 +74,7 @@ La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
 "No pude revisar" y "revisé y no hay novedades" son resultados distintos, y el monitor los informa por separado. Cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. Si la API no responde, los PDF dicen que no se pudo consultar, el programa termina con código de error y no se pisa un reporte anterior que sí había funcionado.
 
-Las pruebas simulan esas fallas sin usar internet, y también comprueban que el fragmento mostrado contenga el término detectado:
+Las pruebas simulan esas fallas sin usar internet. También comprueban que el fragmento mostrado contenga el término detectado, que la regla de cargos altos acierte sobre 17 sumarios reales y que el tablero llegue al mismo nivel que el motor:
 
 ```powershell
 py -m unittest discover tests -v
@@ -105,9 +105,9 @@ Lo observado corresponde a los boletines del 24/06 al 06/07/2026.
 
 * **La regla anti-boilerplate no alcanza:** baja el piso de la norma, pero el puntaje suma por la misma materia y la vuelve a subir. Todas las normas con una única mención de "datos personales" en el cuerpo quedaron en ALTA, casi siempre por una cláusula de contrato.
 * **Exceso de ALTA por puntaje:** una norma de materia MEDIA sube a ALTA cuando llega a 6 puntos, aunque el tema sea de rutina. La mayoría de las ALTA llega por esta vía.
-* **Cargos altos:** la regla busca palabras como "Subsecretaría" en el sumario y se activa por el nombre del organismo. Se activó pocas veces y ninguna correspondía a un cargo alto.
+* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 3.717 normas guardadas se activa 3 veces y las 3 son correctas, pero una redacción distinta podría no detectarse.
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
-* **Motor y tablero pueden diferir:** el tablero usa el sumario y la cita de la norma, y el motor no. Además, el reporte guarda hasta tres menciones por término y sección, y el tablero puntúa sobre esas.
+* **Reportes anteriores al 18/12/2026:** motor y tablero pueden mostrar niveles distintos para la misma norma, porque esos reportes guardaban menos menciones de las que usaba el puntaje. Se corrige al volver a procesar cada fecha.
 
 **Qué puede mostrarse mal**
 
