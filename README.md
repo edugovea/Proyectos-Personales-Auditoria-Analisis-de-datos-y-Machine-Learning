@@ -29,7 +29,7 @@ La ruta del portfolio avanza desde análisis descriptivo y visualización ejecut
 
 ### 1 · Ecommerce Customer Analytics ✅ Completado
 
-Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ transacciones, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y validación del modelo no supervisado contra reglas de negocio.
+Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de factura, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y validación del modelo no supervisado contra reglas de negocio.
 
 **Insight destacado:** el K-Means separó a 650 de los 1.364 clientes "leales" que se estaban enfriando: suman £1,39M en compras históricas (sin descontar devoluciones) y llevaban en promedio unos 3,6 meses sin comprar — un segmento para reactivar que las reglas tradicionales no distinguían.
 

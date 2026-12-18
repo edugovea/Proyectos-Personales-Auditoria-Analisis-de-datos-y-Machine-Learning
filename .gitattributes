@@ -1,0 +1,4 @@
+# Los notebooks pesan mucho por sus salidas (imagenes y tablas) y hacen que
+# GitHub clasifique el repo como "Jupyter Notebook". Se excluyen solo de las
+# estadisticas de lenguaje: siguen versionados y visibles como siempre.
+*.ipynb linguist-detectable=false
