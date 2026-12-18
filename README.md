@@ -29,7 +29,7 @@ La ruta del portfolio avanza desde análisis descriptivo y visualización ejecut
 
 ### 1 · [Ecommerce Customer Analytics](01-ecommerce-customer-analytics/README.md) ✅ Completado
 
-Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de factura, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y validación del modelo no supervisado contra reglas de negocio.
+Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de factura, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y comparación del modelo no supervisado con las reglas de negocio.
 
 **Insight destacado:** el K-Means separó a 650 de los 1.364 clientes "leales" que se estaban enfriando: suman £1,39M en compras históricas (sin descontar devoluciones) y llevaban en promedio unos 3,6 meses sin comprar — un segmento para reactivar que las reglas tradicionales no distinguían.
 
@@ -76,7 +76,7 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
 
 **Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
 
-El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en los dos modelos probados, lo que sugiere un piso de ruido de etiquetado en el dataset.
+El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau es consistente con esa lectura: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en los dos modelos probados, lo que sugiere un piso de ruido de etiquetado en el dataset.
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 
