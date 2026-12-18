@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS findings (
     finding_id   BIGSERIAL PRIMARY KEY,
     event_id     BIGINT      NOT NULL REFERENCES access_events(event_id),
     anomaly_code CHAR(2)     NOT NULL
-                   CHECK (anomaly_code IN ('A1','A2','A3','A4')),
+                   CHECK (anomaly_code IN ('A1','A2','A3','A4','A5','A6')),
     control_iso  VARCHAR(10) NOT NULL,           -- ej: A.5.18 (snapshot al detectar)
     severidad    VARCHAR(10) NOT NULL
                    CHECK (severidad IN ('Baja','Media','Alta','Critica')),
@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS findings (
 CREATE INDEX IF NOT EXISTS idx_findings_anomaly  ON findings(anomaly_code);
 CREATE INDEX IF NOT EXISTS idx_findings_severidad ON findings(severidad);
 CREATE INDEX IF NOT EXISTS idx_findings_estado    ON findings(estado);
+
+-- ------------------------------------------------------------
+-- Codigos A5/A6 (intentos rechazados), agregados en diciembre 2026.
+-- CREATE TABLE IF NOT EXISTS no modifica una tabla que ya existe: estas dos
+-- lineas actualizan la restriccion en bases creadas con la version anterior.
+-- ------------------------------------------------------------
+ALTER TABLE findings DROP CONSTRAINT IF EXISTS findings_anomaly_code_check;
+ALTER TABLE findings ADD CONSTRAINT findings_anomaly_code_check
+    CHECK (anomaly_code IN ('A1','A2','A3','A4','A5','A6'));
 
 -- ------------------------------------------------------------
 -- 2) Trigger de inmutabilidad a nivel FILA (UPDATE / DELETE)

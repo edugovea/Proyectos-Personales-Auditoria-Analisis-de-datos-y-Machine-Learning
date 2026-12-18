@@ -57,6 +57,8 @@ N_VIOL_A1 = 4   # acceso post-baja
 N_VIOL_A2 = 5   # horario anomalo (usuario de negocio)
 N_VIOL_A3 = 3   # escalamiento a admin sin ticket
 N_VIOL_A4 = 4   # mismo usuario crea y aprueba la misma transaccion
+N_VIOL_A5 = 3   # intento RECHAZADO de pasar a admin sin ticket
+N_VIOL_A6 = 3   # intento RECHAZADO de login de un usuario dado de baja
 
 # --- Conteos de RUIDO (casos legitimos/ambiguos -> NO van a expected) --------
 N_RUIDO_A1_ULTIMO_DIA = 2   # login el mismo dia de la baja (ultimo dia valido)
@@ -66,6 +68,11 @@ N_RUIDO_A2_IT_24X7    = 3   # usuario IT accediendo fin de semana / de noche
 N_RUIDO_A3_CON_TICKET = 3   # role_change a admin CON ticket valido
 N_RUIDO_A3_SUPERVISOR = 2   # role_change a supervisor sin ticket (no es escalamiento a admin)
 N_RUIDO_A4_DIST_TX    = 3   # mismo usuario crea y aprueba TRANSACCIONES DISTINTAS
+N_RUIDO_A5_CON_TICKET = 2   # intento a admin CON ticket que falla (falla tecnica, no intento indebido)
+N_RUIDO_A5_SUPERVISOR = 2   # intento a supervisor que falla (fuera de la regla, igual que A3)
+N_RUIDO_A6_CLAVE      = 3   # empleado ACTIVO que escribe mal la clave (error comun)
+N_RUIDO_A6_ULTIMO_DIA = 2   # usuario dado de baja que falla el login el MISMO dia de la baja
+N_RUIDO_A6_BATCH      = 2   # proceso de servicio (IP batch) con credencial vieja, post-baja
 
 # ============================================================
 # CONTRATO DE DETECCION
@@ -113,6 +120,31 @@ REGLAS_DETECCION = {
             "create_record y approve_record exitosos para el MISMO transaction_id. "
             "El hallazgo se marca sobre el evento approve_record. Que un usuario "
             "cree y apruebe TRANSACCIONES DISTINTAS es legitimo."
+        ),
+    },
+    # --- Intentos rechazados: el control funciono, pero alguien intento algo
+    #     que no le corresponde. Se registran aparte del incumplimiento
+    #     consumado (A3/A1) porque la evidencia es distinta: no ocurrio.
+    "A5": {
+        "control_iso": "A.8.2",
+        "severidad": "Alta",
+        "descripcion": (
+            "Intento de escalamiento rechazado: evento role_change FALLIDO hacia "
+            "'admin' sin approval_ticket_id (un ticket en blanco cuenta como "
+            "ausente). El sistema lo freno, pero alguien intento obtener "
+            "privilegios sin autorizacion. Con ticket, el fallo se toma como "
+            "tecnico; hacia supervisor queda fuera de la regla, igual que en A3."
+        ),
+    },
+    "A6": {
+        "control_iso": "A.5.18",
+        "severidad": "Alta",
+        "descripcion": (
+            "Intento de acceso de un usuario dado de baja: login FALLIDO cuya "
+            "FECHA es posterior a users.termination_date. Alguien intenta usar "
+            "la cuenta de una persona que ya no trabaja. Se EXCLUYE el rango de "
+            "IP batch (10.10.0.0/24), igual que en A1. Un login fallido de un "
+            "empleado activo (clave mal escrita) NO es hallazgo."
         ),
     },
 }

@@ -99,20 +99,28 @@ class MotorAuditoria:
             conn.rollback()
             conn.close()
 
-    def detectar_con_eventos(self, funcion, eventos):
+    def detectar_con_eventos(self, funcion, eventos, usuario="activo"):
         """Inserta `eventos` (dicts) de un mismo usuario y transaccion, corre la
-        funcion detectora y devuelve cuantos hallazgos sumo (sin dejar rastro)."""
-        assert funcion in ("detectar_a3", "detectar_a4")
+        funcion detectora y devuelve cuantos hallazgos sumo (sin dejar rastro).
+
+        usuario="activo": un empleado en funciones; los eventos van a una fecha fija.
+        usuario="baja": un usuario dado de baja; los eventos van al dia siguiente
+        de su baja (despues de que dejo de trabajar)."""
+        assert funcion in ("detectar_a3", "detectar_a4", "detectar_a5", "detectar_a6")
+        assert usuario in ("activo", "baja")
         with self.transaccion_descartable() as tx:
-            user_id = tx.scalar("SELECT user_id FROM users WHERE status='activo' "
-                                "ORDER BY user_id LIMIT 1;")
+            tx.cur.execute(
+                "SELECT user_id, coalesce(termination_date + 1, '2026-01-15')::timestamp "
+                "       + interval '10 hours' "
+                "FROM users WHERE status=%s ORDER BY user_id LIMIT 1;", (usuario,))
+            user_id, ts = tx.cur.fetchone()
             tx_id = tx.scalar("SELECT coalesce(max(transaction_id), 0) + 1000 FROM access_events;")
             for e in eventos:
                 tx.cur.execute(
                     "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
-                    "transaction_id, role_at_event, approval_ticket_id, success) "
-                    "VALUES (%s, '2026-01-15 10:00', %s, 'erp_finanzas', %s, %s, %s, %s);",
-                    (user_id, e["event_type"], tx_id, e.get("role_at_event", "supervisor"),
+                    "transaction_id, role_at_event, approval_ticket_id, source_ip, success) "
+                    "VALUES (%s, %s, %s, 'erp_finanzas', %s, %s, %s, '192.168.10.50', %s);",
+                    (user_id, ts, e["event_type"], tx_id, e.get("role_at_event", "supervisor"),
                      e.get("approval_ticket_id"), e["success"]))
             return tx.scalar(f"SELECT {funcion}();")
 

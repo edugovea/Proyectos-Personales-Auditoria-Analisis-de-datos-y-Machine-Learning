@@ -1,7 +1,7 @@
 -- ============================================================
 -- Motor de deteccion - Orquestadora (EPIC 3 / ISO-17)
 -- ------------------------------------------------------------
--- Corre las 4 funciones de deteccion en orden y devuelve, por anomalia,
+-- Corre las 6 funciones de deteccion en orden y devuelve, por anomalia,
 -- cuantos hallazgos NUEVOS sumo cada una en esta corrida.
 --
 -- Se implementa como FUNCTION que devuelve una tabla (en vez de un
@@ -18,5 +18,7 @@ BEGIN
     RETURN QUERY SELECT 'A2'::text, 'A.8.16'::text, detectar_a2();
     RETURN QUERY SELECT 'A3'::text, 'A.8.2'::text,  detectar_a3();
     RETURN QUERY SELECT 'A4'::text, 'A.5.3'::text,  detectar_a4();
+    RETURN QUERY SELECT 'A5'::text, 'A.8.2'::text,  detectar_a5();
+    RETURN QUERY SELECT 'A6'::text, 'A.5.18'::text, detectar_a6();
 END;
 $$ LANGUAGE plpgsql;

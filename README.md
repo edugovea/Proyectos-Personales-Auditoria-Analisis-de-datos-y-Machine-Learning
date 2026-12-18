@@ -53,7 +53,7 @@ Arquitectura de dos capas: **Python prepara los datos, Tableau los presenta**. E
 
 Sistema de auditoría continua sobre logs de acceso sintéticos, orientado a detectar posibles no conformidades vinculadas a controles de ISO 27001:2022. El proyecto combina generación de eventos, motor de detección en PostgreSQL, trazabilidad de hallazgos y validación automatizada con `pytest`.
 
-El generador produce logs realistas con ruido operativo y casos ambiguos, no anomalías limpias. Sobre esos eventos se inyectan cuatro tipos de incumplimiento: acceso post-baja, horario anómalo, escalamiento de privilegios y violación de segregación de funciones. Cada anomalía queda mapeada a un control del Anexo A de ISO 27001:2022 (A.5.18, A.8.16, A.8.2, A.5.3).
+El generador produce logs realistas con ruido operativo y casos ambiguos, no anomalías limpias. Sobre esos eventos se inyectan cuatro tipos de incumplimiento (acceso post-baja, horario anómalo, escalamiento de privilegios y violación de segregación de funciones) y dos tipos de intento rechazado (escalamiento y acceso de un usuario dado de baja). El motor los registra por separado: un intento que el sistema frenó no es un incumplimiento consumado, pero se investiga. Cada anomalía queda mapeada a un control del Anexo A de ISO 27001:2022 (A.5.18, A.8.16, A.8.2, A.5.3).
 
 El núcleo del proyecto es el criterio de auditoría aplicado a datos:
 

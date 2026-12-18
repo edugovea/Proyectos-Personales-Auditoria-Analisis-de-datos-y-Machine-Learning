@@ -56,7 +56,7 @@ El proyecto busca transformar eventos técnicos en hallazgos con sentido de audi
 │
 ├── db/
 │   ├── init/            # esquema base: tablas, findings inmutable y bitácora de estados
-│   └── motor/           # funciones de detección (A1–A4), orquestadora y vistas Power BI
+│   └── motor/           # funciones de detección (A1–A6), orquestadora y vistas Power BI
 │
 ├── generador/           # generación de logs sintéticos con ruido y ground truth
 │
@@ -154,16 +154,27 @@ La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado
 
 ## 🧩 Tipos de anomalías detectadas
 
-El motor trabaja sobre cuatro escenarios principales:
+El motor distingue dos tipos de hallazgo: el **incumplimiento consumado**, cuando la acción indebida ocurrió, y el **intento rechazado**, cuando el sistema la frenó.
 
-| Anomalía                              | Descripción                                                 | Control ISO 27001:2022 |
-| ------------------------------------- | ----------------------------------------------------------- | ---------------------- |
-| Acceso post-baja                      | Usuario con fecha de baja registra accesos posteriores      | A.5.18                 |
-| Horario anómalo                       | Accesos fuera de horarios esperados                         | A.8.16                 |
-| Escalamiento de privilegios           | Cambio a rol administrador sin ticket de aprobación         | A.8.2                  |
-| Violación de segregación de funciones | Usuario concentra acciones incompatibles dentro del proceso | A.5.3                  |
+**Incumplimientos consumados** (A1 a A4)
 
-Los eventos fallidos (`success = false`) no generan hallazgos: un intento rechazado por el sistema no es un incumplimiento consumado. En el escalamiento, un ticket en blanco cuenta como ausente.
+| Código | Anomalía                              | Descripción                                                 | Control ISO 27001:2022 | Severidad |
+| ------ | ------------------------------------- | ----------------------------------------------------------- | ---------------------- | --------- |
+| A1     | Acceso post-baja                      | Usuario con fecha de baja registra accesos posteriores      | A.5.18                 | Alta      |
+| A2     | Horario anómalo                       | Accesos fuera de horarios esperados                         | A.8.16                 | Media     |
+| A3     | Escalamiento de privilegios           | Cambio a rol administrador sin ticket de aprobación         | A.8.2                  | Crítica   |
+| A4     | Violación de segregación de funciones | Usuario concentra acciones incompatibles dentro del proceso | A.5.3                  | Alta      |
+
+**Intentos rechazados** (A5 y A6)
+
+| Código | Anomalía                                 | Descripción                                                          | Control ISO 27001:2022 | Severidad |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------- | ---------------------- | --------- |
+| A5     | Intento de escalamiento                  | Alguien intentó pasar a administrador sin ticket y el sistema lo rechazó | A.8.2              | Alta      |
+| A6     | Intento de acceso de un usuario dado de baja | Alguien intentó ingresar con la cuenta de una persona que ya no trabaja | A.5.18          | Alta      |
+
+Por qué se separan: si un intento rechazado se registrara como A3, la evidencia diría que el cambio a administrador ocurrió, y no es cierto. En el intento, el control funcionó, pero alguien intentó algo que no le corresponde y hay que investigar quién y por qué.
+
+No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket en blanco cuenta como ausente.
 
 El objetivo no es detectar “eventos raros” sin contexto, sino transformar eventos técnicos en hallazgos con sentido de auditoría y cumplimiento.
 
@@ -213,6 +224,8 @@ psql -U auditor -d iso27001 -f db/motor/10_fn_detectar_a1.sql
 psql -U auditor -d iso27001 -f db/motor/11_fn_detectar_a2.sql
 psql -U auditor -d iso27001 -f db/motor/12_fn_detectar_a3.sql
 psql -U auditor -d iso27001 -f db/motor/13_fn_detectar_a4.sql
+psql -U auditor -d iso27001 -f db/motor/14_fn_detectar_a5.sql
+psql -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
 psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
 psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
 
@@ -226,17 +239,17 @@ pytest
 Resultado esperado:
 
 ```text
-16 passed
+23 passed
 ```
 
 | Los tests verifican | Los tests todavía no verifican |
 | --- | --- |
-| Que el motor detecte los 16 incumplimientos inyectados | Que cada hallazgo tenga el control ISO correcto |
+| Que el motor detecte los 22 casos inyectados (16 incumplimientos y 6 intentos) | Que cada hallazgo tenga el control ISO correcto |
 | Que no marque los casos de ruido legítimo | Que la severidad asignada sea la correcta |
 | Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
 | Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar ni vaciar | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
-| Que en A3 y A4 un evento fallido no genere hallazgo, con su control positivo (el mismo evento exitoso sí lo genera) | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
+| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ---
 

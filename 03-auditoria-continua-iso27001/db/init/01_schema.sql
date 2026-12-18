@@ -61,8 +61,17 @@ CREATE TABLE IF NOT EXISTS expected_findings (
     id           SERIAL PRIMARY KEY,
     event_id     BIGINT NOT NULL REFERENCES access_events(event_id),
     anomaly_code CHAR(2) NOT NULL
-                   CHECK (anomaly_code IN ('A1','A2','A3','A4')),
+                   CHECK (anomaly_code IN ('A1','A2','A3','A4','A5','A6')),
     note         TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_expected_anomaly ON expected_findings(anomaly_code);
+
+-- ------------------------------------------------------------
+-- Codigos A5/A6 (intentos rechazados), agregados en diciembre 2026.
+-- CREATE TABLE IF NOT EXISTS no modifica una tabla que ya existe: estas dos
+-- lineas actualizan la restriccion en bases creadas con la version anterior.
+-- ------------------------------------------------------------
+ALTER TABLE expected_findings DROP CONSTRAINT IF EXISTS expected_findings_anomaly_code_check;
+ALTER TABLE expected_findings ADD CONSTRAINT expected_findings_anomaly_code_check
+    CHECK (anomaly_code IN ('A1','A2','A3','A4','A5','A6'));

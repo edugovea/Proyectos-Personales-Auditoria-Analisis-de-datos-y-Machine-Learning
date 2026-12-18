@@ -5,7 +5,8 @@
 #   1) el motor detecta TODAS las violaciones reales (sin falsos negativos),
 #   2) y NO marca el ruido legitimo (sin falsos positivos).
 # Ademas: conteos por anomalia, idempotencia, inmutabilidad de findings,
-# bitacora de cambios de estado y tratamiento de eventos fallidos (A3/A4).
+# bitacora de cambios de estado, eventos fallidos (A3/A4) e intentos
+# rechazados (A5/A6).
 #
 # Como correrlos (desde la carpeta del proyecto, con el venv activo):
 #       .venv\Scripts\python.exe -m pytest -v
@@ -21,29 +22,35 @@ from motor_auditoria import MotorAuditoria
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MOTOR_SQL = PROJECT_ROOT / "db" / "motor"
 INIT_SQL = PROJECT_ROOT / "db" / "init"
-ESPERADO_POR_CODIGO = {"A1": 4, "A2": 5, "A3": 3, "A4": 4}
+ESPERADO_POR_CODIGO = {"A1": 4, "A2": 5, "A3": 3, "A4": 4, "A5": 3, "A6": 3}
 
 
 @pytest.fixture(scope="session")
 def motor():
     """Prepara un escenario limpio una sola vez para todos los tests:
-    1) regenera los datos sinteticos (el generador deja findings vacia),
-    2) asegura las funciones del motor cargadas,
-    3) corre la auditoria completa una vez.
+    1) actualiza el esquema (scripts idempotentes de db/init),
+    2) regenera los datos sinteticos (el generador deja findings vacia),
+    3) asegura las funciones del motor cargadas,
+    4) corre la auditoria completa una vez.
     """
-    # 1) datos frescos y reproducibles (semilla fija dentro del generador)
-    subprocess.run([sys.executable, "-m", "generador"], cwd=PROJECT_ROOT, check=True)
-
     m = MotorAuditoria()
 
-    # 2) bitacora de estados (idempotente) + las 4 funciones + la orquestadora
-    m.cargar_sql(INIT_SQL / "03_findings_historial.sql")
+    # 1) esquema al dia: una base creada con una version anterior recibe
+    #    los cambios (por ejemplo, los codigos A5/A6) antes de generar datos
+    for archivo in ("01_schema", "02_findings", "03_findings_historial"):
+        m.cargar_sql(INIT_SQL / f"{archivo}.sql")
+
+    # 2) datos frescos y reproducibles (semilla fija dentro del generador)
+    subprocess.run([sys.executable, "-m", "generador"], cwd=PROJECT_ROOT, check=True)
+
+    # 3) las 6 funciones de deteccion + la orquestadora (CREATE OR REPLACE)
     for archivo in ("10_fn_detectar_a1", "11_fn_detectar_a2",
                     "12_fn_detectar_a3", "13_fn_detectar_a4",
+                    "14_fn_detectar_a5", "15_fn_detectar_a6",
                     "20_sp_ejecutar_auditoria"):
         m.cargar_sql(MOTOR_SQL / f"{archivo}.sql")
 
-    # 3) correr el motor
+    # 4) correr el motor
     m.ejecutar()
 
     yield m
@@ -65,14 +72,14 @@ def test_conteo_por_anomalia(motor):
 
 
 def test_total_coincide_con_ground_truth(motor):
-    assert motor.total_findings() == 16
-    assert motor.total_expected() == 16
+    assert motor.total_findings() == 22
+    assert motor.total_expected() == 22
 
 
 def test_motor_es_idempotente(motor):
     # Correr la auditoria de nuevo no debe sumar hallazgos
     nuevos = motor.ejecutar()
-    assert nuevos == {"A1": 0, "A2": 0, "A3": 0, "A4": 0}
+    assert nuevos == {codigo: 0 for codigo in ESPERADO_POR_CODIGO}
 
 
 def test_finding_no_se_puede_borrar(motor):
@@ -150,3 +157,34 @@ def test_a3_eventos_fallidos_y_ticket_en_blanco(motor, descripcion, eventos, esp
 ])
 def test_a4_eventos_fallidos(motor, descripcion, eventos, esperado):
     assert motor.detectar_con_eventos("detectar_a4", eventos) == esperado, descripcion
+
+
+# --- intentos rechazados: el control funciono, pero se registra el intento --
+# Cada intento se prueba contra las dos reglas: no es un incumplimiento
+# consumado (A3/A1) pero si un intento a investigar (A5/A6).
+INTENTO_ADMIN = {"event_type": "role_change", "role_at_event": "admin"}
+
+
+@pytest.mark.parametrize("descripcion, evento, a3, a5", [
+    ("intento rechazado de pasar a admin sin ticket",
+     {**INTENTO_ADMIN, "success": False}, 0, 1),
+    ("intento rechazado con ticket en blanco",
+     {**INTENTO_ADMIN, "approval_ticket_id": " ", "success": False}, 0, 1),
+    ("intento rechazado CON ticket: falla tecnica, no intento indebido",
+     {**INTENTO_ADMIN, "approval_ticket_id": "TCK-1234", "success": False}, 0, 0),
+    ("cambio a admin sin ticket que SI ocurrio: es A3, no A5",
+     {**INTENTO_ADMIN, "success": True}, 1, 0),
+])
+def test_a5_separa_intento_de_incumplimiento(motor, descripcion, evento, a3, a5):
+    assert motor.detectar_con_eventos("detectar_a3", [evento]) == a3, descripcion
+    assert motor.detectar_con_eventos("detectar_a5", [evento]) == a5, descripcion
+
+
+@pytest.mark.parametrize("descripcion, usuario, success, esperado", [
+    ("usuario dado de baja intenta ingresar y es rechazado", "baja", False, 1),
+    ("empleado activo escribe mal la clave: no es hallazgo", "activo", False, 0),
+    ("usuario dado de baja que SI ingreso: es A1, no A6", "baja", True, 0),
+])
+def test_a6_intento_de_usuario_dado_de_baja(motor, descripcion, usuario, success, esperado):
+    login = [{"event_type": "login", "role_at_event": "empleado", "success": success}]
+    assert motor.detectar_con_eventos("detectar_a6", login, usuario) == esperado, descripcion

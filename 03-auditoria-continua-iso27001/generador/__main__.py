@@ -5,6 +5,7 @@
 #   1) limpia las tablas        4) inyecta A1..A4 con ruido
 #   2) genera usuarios          5) inserta todo en PostgreSQL
 #   3) genera trafico normal    6) carga expected_findings (ground truth)
+#   (4 incluye A5/A6: intentos rechazados)
 # Uso:
 #   python -m generador            -> genera e inserta en la base (.env)
 #   python -m generador --resumen  -> ademas imprime el desglose por anomalia
@@ -33,7 +34,7 @@ def construir_dataset():
 
 
 def generar_eventos(rng, usuarios):
-    """Eventos normales + las 4 anomalias con ruido. tx_seq compartido."""
+    """Eventos normales + las 6 anomalias con ruido. tx_seq compartido."""
     tx_seq = itertools.count(1)
     eventos = []
     eventos += mod_eventos.generar_eventos_normales(rng, usuarios, tx_seq)
@@ -41,6 +42,10 @@ def generar_eventos(rng, usuarios):
     eventos += anomalias.inyectar_a2(rng, usuarios)
     eventos += anomalias.inyectar_a3(rng, usuarios)
     eventos += anomalias.inyectar_a4(rng, usuarios, tx_seq)
+    # A5 y A6 van al final: asi no alteran la secuencia aleatoria de A1-A4
+    # y los hallazgos anteriores salen identicos.
+    eventos += anomalias.inyectar_a5(rng, usuarios)
+    eventos += anomalias.inyectar_a6(rng, usuarios)
     eventos.sort(key=lambda e: e["event_ts"])  # orden cronologico realista
     return eventos
 
@@ -71,7 +76,7 @@ def main():
 
     if resumen:
         print("\nDesglose de violaciones por anomalia (ground truth):")
-        for code in ("A1", "A2", "A3", "A4"):
+        for code in config.REGLAS_DETECCION:
             n = sum(1 for e in eventos if e.get("anomaly_code") == code)
             regla = config.REGLAS_DETECCION[code]
             print(f"  {code} [{regla['control_iso']} / {regla['severidad']}]: {n}")
