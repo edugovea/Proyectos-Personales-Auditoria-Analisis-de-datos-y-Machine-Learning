@@ -43,7 +43,8 @@ Se midieron accuracy, precision, recall, F1-score y matriz de confusión. La mé
 ```text
 04-clasificador-sentimiento-nlp/
 ├── notebooks/
-│   └── 01_eda_modelo_base.ipynb   # datos, modelo base y errores
+│   ├── 01_eda_modelo_base.ipynb   # datos, modelo base y errores
+│   └── 02_bertimbau.ipynb         # comparación con BERTimbau (requiere GPU)
 ├── reports/
 │   └── informe_resultados.md      # resultados, análisis y limitaciones
 ├── scripts/
@@ -63,7 +64,9 @@ El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) rep
 1. Instalar las dependencias: `pip install -r requirements.txt`
 2. Descargar el [dataset de Olist en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) y guardar `olist_order_reviews_dataset.csv` en `data/raw/`. Los datos no se versionan en el repositorio.
 3. Abrir el notebook: `jupyter notebook notebooks/01_eda_modelo_base.ipynb`
-4. Verificar las cifras del informe: `python scripts/verificar_cifras.py`. Recalcula cada cifra (matriz de confusión, textos con estrellas opuestas, control de *leakage*, intervalo de confianza de la muestra) y la compara con la publicada. Si alguna no coincide, termina con error. Las cifras de BERTimbau quedan fuera: ese experimento se corrió aparte, en Colab.
+4. Verificar las cifras del informe: `python scripts/verificar_cifras.py`. Recalcula cada cifra (matriz de confusión, textos con estrellas opuestas, control de *leakage*, intervalo de confianza de la muestra) y la compara con la publicada. Si alguna no coincide, termina con error. Las cifras de BERTimbau quedan fuera: salen del notebook 02.
+
+**Comparación con BERTimbau:** el notebook [`02_bertimbau.ipynb`](notebooks/02_bertimbau.ipynb) necesita GPU, así que conviene correrlo en Colab ([abrir en Colab](https://colab.research.google.com/github/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/blob/main/04-clasificador-sentimiento-nlp/notebooks/02_bertimbau.ipynb)) con *Entorno de ejecución → Cambiar tipo de entorno de ejecución → T4 GPU*. Antes de entrenar, el notebook controla que la partición sea la misma que la del notebook 01 (37.420 reseñas, 7.484 de prueba y 556 errores del modelo lineal). El entrenamiento tarda unos 5 minutos. El entrenamiento en GPU no es 100% determinista, así que una nueva ejecución puede diferir en unos pocos casos.
 
 ## Resultados principales
 

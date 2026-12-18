@@ -5,6 +5,7 @@ matplotlib
 seaborn
 jupyter
 kagglehub  # descarga el dataset si no está el CSV en data/raw/ (en Colab ya viene)
-# Opcional (fase de comparación con transformer):
+# Solo para notebooks/02_bertimbau.ipynb (necesita GPU; en Colab ya vienen instalados):
 # transformers
 # torch
+# accelerate
