@@ -46,6 +46,8 @@ Se midieron accuracy, precision, recall, F1-score y matriz de confusión. La mé
 │   └── 01_eda_modelo_base.ipynb   # datos, modelo base y errores
 ├── reports/
 │   └── informe_resultados.md      # resultados, análisis y limitaciones
+├── scripts/
+│   └── verificar_cifras.py        # recalcula las cifras del informe y las compara
 ├── README.md
 └── requirements.txt
 ```
@@ -61,10 +63,12 @@ El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) rep
 1. Instalar las dependencias: `pip install -r requirements.txt`
 2. Descargar el [dataset de Olist en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) y guardar `olist_order_reviews_dataset.csv` en `data/raw/`. Los datos no se versionan en el repositorio.
 3. Abrir el notebook: `jupyter notebook notebooks/01_eda_modelo_base.ipynb`
+4. Verificar las cifras del informe: `python scripts/verificar_cifras.py`. Recalcula cada cifra (matriz de confusión, textos con estrellas opuestas, control de *leakage*, intervalo de confianza de la muestra) y la compara con la publicada. Si alguna no coincide, termina con error. Las cifras de BERTimbau quedan fuera: ese experimento se corrió aparte, en Colab.
 
 ## Resultados principales
 
 * **Modelo base (TF-IDF + regresión logística):** accuracy 0.93 (baseline: 0.71), con recall de 0.94 en la clase negativa — detecta el 94% de las quejas.
+* **Control de *leakage*:** el 13,8% de los textos del test aparece idéntico en entrenamiento. Con una partición agrupada por texto, el accuracy queda entre 0,921 y 0,935 (10 semillas), igual que el 0,926 de la original: los textos repetidos no inflan el resultado.
 * **Análisis de errores (556 casos, muestra aleatoria de 30 categorizada con ayuda de una IA):** el patrón dominante son las reseñas mixtas (33%), seguidas por etiquetas ruidosas donde el texto contradice al puntaje (20%). Hallazgo central: una parte sustancial de los "errores" es ruido de etiquetado, no falla del modelo. Limitación: el autor no habla portugués y la muestra es chica, así que los porcentajes por patrón son indicativos (detalle en la sección 5 del informe).
 * **Comparación con BERTimbau (fine-tuning):** el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas) y llega a accuracy 0.95, pero el 46% restante — dominado por etiquetas ruidosas — persiste en ambos modelos, lo que sugiere un piso de ruido de etiquetado en el dataset. En recall negativo, la métrica prioritaria del proyecto, el modelo lineal incluso conserva una leve ventaja (0.94 vs 0.92) a una fracción del costo computacional.
 
