@@ -14,7 +14,7 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 | :--- | :---: | :--- | :--- |
 | **Registros Duplicados** | 34.335 filas | Eliminación con `.drop_duplicates()` | Remoción de transacciones idénticas repetidas por el sistema. |
 | **Clientes Anónimos** | 243.007 filas | Exclusión con `.dropna(subset=['Customer ID'])` | Registros sin ID que impiden trazar el historial del usuario. |
-| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. Se excluyen las líneas de anulación, pero la venta original queda sumada: los montos del análisis son brutos (las anulaciones equivalen al 6,2% del total). |
+| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. Se excluyen las líneas de anulación, pero la venta original queda sumada: los montos del análisis son brutos. |
 | **Cantidades Inválidas**| 22.950 filas | Filtrado de valores menores o iguales a cero | Registros correspondientes a ajustes de stock o errores de carga. |
 | **Precios Inválidos** | 6.207 filas | Filtrado de valores menores o iguales a cero | Registros huérfanos o artículos sin valor comercial. |
 

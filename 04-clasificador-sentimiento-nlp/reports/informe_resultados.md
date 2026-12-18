@@ -107,9 +107,10 @@ Sobre los 556 errores del modelo lineal:
 - **258 errores (46%) persisten en ambos modelos.** Al revisarlos, dominan las
   categorías de *etiqueta ruidosa* y *texto no informativo*: "Recebi a máscara com
   trincas, como faço para reclamar?" con puntaje alto, "Sem comentários" etiquetado
-  positivo, texto basura. Ninguna arquitectura puede corregir un dato donde el texto y
-  la etiqueta se contradicen — este es el **piso de ruido irreducible** del dataset,
-  ahora medido empíricamente (~3,4% del test).
+  positivo, texto basura. Cuando el texto y la etiqueta se contradicen, un modelo que
+  lee el texto no puede acertar la etiqueta. Estos casos son una **estimación del piso
+  de ruido** del dataset (~3,4% del test): una cota observada con dos modelos, no un
+  límite demostrado.
 
 ### 4.2 El "mejor" modelo depende de la métrica de negocio
 
@@ -150,7 +151,7 @@ general con menos falsas alarmas, el transformer justifica su costo.
 2. El análisis de errores revela que **una parte sustancial de los "errores" es
    ruido de etiquetado**, no falla de modelado: las estrellas miden satisfacción global,
    el texto puede referirse a un solo aspecto.
-3. La comparación con BERTimbau valida ambas hipótesis: el contexto resuelve el 54% de
+3. La comparación con BERTimbau es consistente con ambas hipótesis: el contexto resuelve el 54% de
    los errores (las reseñas mixtas), y el 46% restante — dominado por etiquetas
    ruidosas — persiste en los dos modelos probados.
 4. La elección de modelo depende de la métrica de negocio: para maximizar detección de

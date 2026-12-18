@@ -27,7 +27,7 @@ La ruta del portfolio avanza desde análisis descriptivo y visualización ejecut
 
 ## 📂 Proyectos
 
-### 1 · Ecommerce Customer Analytics ✅ Completado
+### 1 · [Ecommerce Customer Analytics](01-ecommerce-customer-analytics/README.md) ✅ Completado
 
 Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de factura, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y validación del modelo no supervisado contra reglas de negocio.
 
@@ -35,7 +35,7 @@ Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de fa
 
 `Python` · `Pandas` · `SQL (SQLite)` · `Scikit-Learn` · `Matplotlib/Seaborn`
 
-### 2 · Dashboard Logístico — Tableau ✅ Completado
+### 2 · [Dashboard Logístico — Tableau](02-dashboard-logistica-tableau/README.md) ✅ Completado
 
 Dashboard interactivo en Tableau Public para analizar la cadena de entrega de Olist (~100.000 pedidos, 9 tablas). El proyecto utiliza un pipeline reproducible en Python/Pandas (`data_preparation.py`) que consolida los datos logísticos y genera la tabla final utilizada por Tableau.
 
@@ -49,7 +49,7 @@ Arquitectura de dos capas: **Python prepara los datos, Tableau los presenta**. E
 
 `Python` · `Pandas` · `Tableau Public`
 
-### 3 · Auditoría Continua ISO 27001 ✅ Completado
+### 3 · [Auditoría Continua ISO 27001](03-auditoria-continua-iso27001/README.md) ✅ Completado
 
 Sistema de auditoría continua sobre logs de acceso sintéticos, orientado a detectar posibles no conformidades vinculadas a controles de ISO 27001:2022. El proyecto combina generación de eventos, motor de detección en PostgreSQL, trazabilidad de hallazgos y validación automatizada con `pytest`.
 
@@ -72,15 +72,15 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
 
 `Python` · `PostgreSQL` · `pytest` · `Power BI` · `Jira`
 
-### 4 · Clasificador de Sentimiento — PNL ✅ Completado
+### 4 · [Clasificador de Sentimiento — PNL](04-clasificador-sentimiento-nlp/README.md) ✅ Completado
 
 **Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
 
-El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en los dos modelos probados — es el piso de ruido irreducible del dataset.
+El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en los dos modelos probados, lo que sugiere un piso de ruido de etiquetado en el dataset.
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 
-### 5 · Monitor Normativo BOCBA ✅ Completado
+### 5 · [Monitor Normativo BOCBA](05-monitor-normativo-bocba/README.md) ✅ Completado
 
 Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de la Ciudad de Buenos Aires sobre **fuentes públicas** (API REST oficial), con criterio de relevancia explicable orientado a auditoría. Es la carta de automatización del portfolio.
 
@@ -102,7 +102,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 
 `Python` · `Requests` · `PyMuPDF` · `ReportLab` · `Streamlit` · `AgGrid` · `Git/GitHub` · *(evolución: `scikit-learn` · `embeddings`)*
 
-### 6 · Auditoría Continua de IA + Seguridad 🚧 En diseño · próximamente
+### 6 · [Auditoría Continua de IA + Seguridad](06-auditoria-continua-ia-seguridad/README.md) 🚧 En diseño · próximamente
 
 **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -118,7 +118,7 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 `Python` · `PostgreSQL` · `pytest` · `bandit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 42001 · NIST AI RMF)*
 
-### 7 · Auditoría Continua de Cambios con Agentes de IA 🚧 En diseño · próximamente
+### 7 · [Auditoría Continua de Cambios con Agentes de IA](07-auditoria-cambios-agentes-ia/README.md) 🚧 En diseño · próximamente
 
 **Continuación de los Proyectos 3 y 6.** Va a revisar todos los cambios de software de un período, en lugar de una muestra, sobre *pull requests* públicos de GitHub: si los aprobó alguien distinto del autor, si pasaron las pruebas y si la descripción coincide con lo que se cambió.
 
@@ -132,11 +132,11 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 ## 🛠️ Stack general
 
-**Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
-**Análisis y ML:** Pandas, NumPy, Scikit-Learn · *(próximamente: LLM / embeddings)*
-**Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn
-**Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previstos: GitHub Actions/CI en el P6 y n8n en el P7)*
-**Gestión:** Git, GitHub, Jira
+- **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
+- **Análisis y ML:** Pandas, NumPy, Scikit-Learn, Hugging Face Transformers · *(próximamente: LLM / embeddings)*
+- **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn, Streamlit
+- **Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previstos: GitHub Actions/CI en el P6 y n8n en el P7)*
+- **Gestión:** Git, GitHub, Jira
 
 ## 👤 Autor
 

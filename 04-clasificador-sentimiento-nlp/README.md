@@ -66,7 +66,7 @@ El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) rep
 
 * **Modelo base (TF-IDF + regresión logística):** accuracy 0.93 (baseline: 0.71), con recall de 0.94 en la clase negativa — detecta el 94% de las quejas.
 * **Análisis de errores (556 casos, muestra aleatoria de 30 categorizada con ayuda de una IA):** el patrón dominante son las reseñas mixtas (33%), seguidas por etiquetas ruidosas donde el texto contradice al puntaje (20%). Hallazgo central: una parte sustancial de los "errores" es ruido de etiquetado, no falla del modelo. Limitación: el autor no habla portugués y la muestra es chica, así que los porcentajes por patrón son indicativos (detalle en la sección 5 del informe).
-* **Comparación con BERTimbau (fine-tuning):** el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas) y llega a accuracy 0.95, pero el 46% restante — dominado por etiquetas ruidosas — persiste en ambas arquitecturas: es el piso de ruido irreducible del dataset. En recall negativo, la métrica prioritaria del proyecto, el modelo lineal incluso conserva una leve ventaja (0.94 vs 0.92) a una fracción del costo computacional.
+* **Comparación con BERTimbau (fine-tuning):** el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas) y llega a accuracy 0.95, pero el 46% restante — dominado por etiquetas ruidosas — persiste en ambos modelos, lo que sugiere un piso de ruido de etiquetado en el dataset. En recall negativo, la métrica prioritaria del proyecto, el modelo lineal incluso conserva una leve ventaja (0.94 vs 0.92) a una fracción del costo computacional.
 
 El detalle completo está en [`reports/informe_resultados.md`](reports/informe_resultados.md).
 

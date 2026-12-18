@@ -4,6 +4,7 @@ scikit-learn
 matplotlib
 seaborn
 jupyter
+kagglehub  # descarga el dataset si no está el CSV en data/raw/ (en Colab ya viene)
 # Opcional (fase de comparación con transformer):
 # transformers
 # torch

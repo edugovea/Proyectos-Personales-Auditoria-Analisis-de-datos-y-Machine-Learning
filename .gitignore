@@ -6,10 +6,8 @@
 
 # Carpetas completas de datos o archivos temporales de Python
 data/
-__pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
-data/
 
 # Carpeta de salida del monitor (reportes, cache, logs, debug)
 reportes_bocba/
