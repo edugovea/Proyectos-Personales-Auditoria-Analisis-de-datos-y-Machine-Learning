@@ -41,6 +41,16 @@ negativas — solo 120 quejas de 2.178 pasan desapercibidas. El costo es un 17% 
 alarmas" en la clase negativa (436 reseñas positivas marcadas como negativas), un
 trade-off aceptable cuando revisar una falsa alarma es más barato que perder un reclamo.
 
+### 2.1 Control de textos repetidos (*leakage*)
+
+Muchas reseñas son textos cortos que se repiten ("Ótimo", "Bom"): el 13,8% de los textos
+del test aparece idéntico en entrenamiento. Si eso inflara el resultado, el modelo estaría
+"recordando" textos en lugar de generalizar. Para descartarlo se repitió el entrenamiento
+con una **partición agrupada por texto** (ningún comentario, en minúsculas, queda a la vez
+en entrenamiento y en prueba): con 10 semillas, el accuracy va de 0,921 a 0,935 (media
+0,927), igual que el 0,926 de la partición original. Los textos repetidos no inflan el
+resultado.
+
 ## 3. Análisis de errores
 
 Total de errores en test: **556** (7,4% del conjunto).
@@ -68,7 +78,14 @@ Sumando etiquetas ruidosas, neutrales y texto basura (9 de los 30 casos), **el 3
 "errores" del modelo no son errores de modelado sino límites del dato**: la etiqueta (estrellas)
 mide la satisfacción global de la transacción, mientras el texto puede referirse solo
 a un aspecto (el envío, el vendedor, una parte faltante). En varios casos el modelo
-leyó el texto *mejor que la etiqueta*.
+leyó el texto *mejor que la etiqueta*. Es una estimación gruesa: con una muestra de 30, el
+intervalo de confianza del 95% va de 17% a 48% (Wilson).
+
+Hay además ruido de etiqueta que se puede verificar sin muestrear: **63 textos idénticos
+aparecen con estrellas opuestas** (por ejemplo, "Bom": 149 reseñas positivas y 7 negativas).
+Suman 1.284 reseñas, de las cuales 83 (0,22% del total) contradicen a la mayoría de su mismo
+texto. En el test, 14 de los 556 errores caen sobre esos textos: para ellos no existe una
+respuesta correcta que el modelo pueda aprender del texto.
 
 Implicancia de auditoría: cualquier métrica reportada sobre este dataset tiene un piso
 de error irreducible por ruido de etiquetado. Un accuracy de 100% no solo es imposible:
@@ -111,6 +128,9 @@ Sobre los 556 errores del modelo lineal:
   lee el texto no puede acertar la etiqueta. Estos casos son una **estimación del piso
   de ruido** del dataset (~3,4% del test): una cota observada con dos modelos, no un
   límite demostrado.
+- **BERTimbau comete además 108 errores nuevos**, en reseñas que el modelo lineal
+  acertaba. Por eso su total es 366 (258 que persisten + 108 nuevos) y no 258: mejorar
+  en un tipo de reseña no garantiza no empeorar en otro.
 
 ### 4.2 El "mejor" modelo depende de la métrica de negocio
 
