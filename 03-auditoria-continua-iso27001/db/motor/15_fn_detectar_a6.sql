@@ -1,0 +1,47 @@
+-- ============================================================
+-- Motor de deteccion - Function A6: intento de acceso de un usuario dado de baja
+-- Control ISO 27001:2022  A.5.18 (Derechos de acceso) | Severidad: Alta
+-- ------------------------------------------------------------
+-- Regla (contrato en generador/config.py -> REGLAS_DETECCION['A6']):
+--   login FALLIDO (success = false) cuya FECHA es posterior a la baja del
+--   usuario, EXCLUYENDO el rango de IP batch 10.10.0.0/24 (igual que A1).
+--   * Es la contracara de A1: en A1 el ex empleado ENTRO; en A6 el sistema
+--     lo rechazo, pero alguien intento usar una cuenta que ya no deberia
+--     usar nadie (credencial conocida, cuenta compartida o robada).
+--   * Login fallido de un empleado ACTIVO -> no es hallazgo: escribir mal
+--     la clave es un error comun.
+--   * Login fallido el MISMO dia de la baja -> no es hallazgo (ultimo dia).
+--
+-- Mismo patron que el resto: FUNCTION idempotente que devuelve los nuevos.
+-- ============================================================
+CREATE OR REPLACE FUNCTION detectar_a6()
+RETURNS INTEGER AS $$
+DECLARE
+    n_nuevos INTEGER;
+BEGIN
+    WITH nuevos AS (
+        INSERT INTO findings (event_id, anomaly_code, control_iso, severidad, evidencia)
+        SELECT
+            e.event_id,
+            'A6',
+            'A.5.18',
+            'Alta',
+            format(
+                'Usuario %s (baja el %s) INTENTO ingresar el %s desde %s; el sistema lo rechazo',
+                u.username, u.termination_date, e.event_ts, host(e.source_ip)
+            )
+        FROM access_events e
+        JOIN users u ON u.user_id = e.user_id
+        WHERE e.event_type = 'login'
+          AND NOT e.success
+          AND u.status = 'baja'
+          AND e.event_ts::date > u.termination_date
+          -- excluye el rango batch; COALESCE: si la IP es NULL, NO la excluye
+          AND NOT COALESCE(e.source_ip << inet '10.10.0.0/24', false)
+        ON CONFLICT (event_id, anomaly_code) DO NOTHING
+        RETURNING 1
+    )
+    SELECT count(*) INTO n_nuevos FROM nuevos;
+    RETURN n_nuevos;
+END;
+$$ LANGUAGE plpgsql;

@@ -3,7 +3,8 @@
 # ------------------------------------------------------------
 # Trafico legitimo: sesiones en dias habiles y horario laboral, y
 # transacciones create+approve hechas por usuarios DISTINTOS.
-# Disenado para NO disparar ninguna de las 4 reglas por accidente.
+# Disenado para NO disparar ninguna de las 6 reglas por accidente
+# (todos los eventos normales son exitosos).
 # ============================================================
 import random
 

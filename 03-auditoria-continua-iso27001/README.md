@@ -55,8 +55,8 @@ El proyecto busca transformar eventos técnicos en hallazgos con sentido de audi
 03-auditoria-continua-iso27001/
 │
 ├── db/
-│   ├── init/            # esquema base: tablas + findings con triggers de inmutabilidad
-│   └── motor/           # funciones de detección (A1–A4), orquestadora y vistas Power BI
+│   ├── init/            # esquema base: tablas, findings inmutable y bitácora de estados
+│   └── motor/           # funciones de detección (A1–A6), orquestadora y vistas Power BI
 │
 ├── generador/           # generación de logs sintéticos con ruido y ground truth
 │
@@ -148,20 +148,33 @@ Cada hallazgo conserva:
 * estado;
 * fecha de detección.
 
-La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y ese cambio hoy no deja historial. El alcance real de esta protección está en la sección "Limitaciones del análisis".
+La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y cada cambio queda registrado en la tabla `findings_historial`: quién lo hizo (usuario de la base), cuándo, el estado anterior y el nuevo. Así, marcar un hallazgo como falso positivo no lo esconde sin dejar rastro. Esa bitácora tampoco se puede borrar, editar ni vaciar. El alcance real de esta protección está en la sección "Limitaciones del análisis".
 
 ---
 
 ## 🧩 Tipos de anomalías detectadas
 
-El motor trabaja sobre cuatro escenarios principales:
+El motor distingue dos tipos de hallazgo: el **incumplimiento consumado**, cuando la acción indebida ocurrió, y el **intento rechazado**, cuando el sistema la frenó.
 
-| Anomalía                              | Descripción                                                 | Control ISO 27001:2022 |
-| ------------------------------------- | ----------------------------------------------------------- | ---------------------- |
-| Acceso post-baja                      | Usuario con fecha de baja registra accesos posteriores      | A.5.18                 |
-| Horario anómalo                       | Accesos fuera de horarios esperados                         | A.8.16                 |
-| Escalamiento de privilegios           | Cambio a rol administrador sin ticket de aprobación         | A.8.2                  |
-| Violación de segregación de funciones | Usuario concentra acciones incompatibles dentro del proceso | A.5.3                  |
+**Incumplimientos consumados** (A1 a A4)
+
+| Código | Anomalía                              | Descripción                                                 | Control ISO 27001:2022 | Severidad |
+| ------ | ------------------------------------- | ----------------------------------------------------------- | ---------------------- | --------- |
+| A1     | Acceso post-baja                      | Usuario con fecha de baja registra accesos posteriores      | A.5.18                 | Alta      |
+| A2     | Horario anómalo                       | Accesos fuera de horarios esperados                         | A.8.16                 | Media     |
+| A3     | Escalamiento de privilegios           | Cambio a rol administrador sin ticket de aprobación         | A.8.2                  | Crítica   |
+| A4     | Violación de segregación de funciones | Usuario concentra acciones incompatibles dentro del proceso | A.5.3                  | Alta      |
+
+**Intentos rechazados** (A5 y A6)
+
+| Código | Anomalía                                 | Descripción                                                          | Control ISO 27001:2022 | Severidad |
+| ------ | ---------------------------------------- | -------------------------------------------------------------------- | ---------------------- | --------- |
+| A5     | Intento de escalamiento                  | Alguien intentó pasar a administrador sin ticket y el sistema lo rechazó | A.8.2              | Alta      |
+| A6     | Intento de acceso de un usuario dado de baja | Alguien intentó ingresar con la cuenta de una persona que ya no trabaja | A.5.18          | Alta      |
+
+Por qué se separan: si un intento rechazado se registrara como A3, la evidencia diría que el cambio a administrador ocurrió, y no es cierto. En el intento, el control funcionó, pero alguien intentó algo que no le corresponde y hay que investigar quién y por qué.
+
+No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket en blanco cuenta como ausente.
 
 El objetivo no es detectar “eventos raros” sin contexto, sino transformar eventos técnicos en hallazgos con sentido de auditoría y cumplimiento.
 
@@ -204,12 +217,15 @@ psql -U postgres -c "CREATE DATABASE iso27001 OWNER auditor;"
 # esquema base (db/init)
 psql -U auditor -d iso27001 -f db/init/01_schema.sql
 psql -U auditor -d iso27001 -f db/init/02_findings.sql
+psql -U auditor -d iso27001 -f db/init/03_findings_historial.sql
 
 # motor de detección y vistas (db/motor)
 psql -U auditor -d iso27001 -f db/motor/10_fn_detectar_a1.sql
 psql -U auditor -d iso27001 -f db/motor/11_fn_detectar_a2.sql
 psql -U auditor -d iso27001 -f db/motor/12_fn_detectar_a3.sql
 psql -U auditor -d iso27001 -f db/motor/13_fn_detectar_a4.sql
+psql -U auditor -d iso27001 -f db/motor/14_fn_detectar_a5.sql
+psql -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
 psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
 psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
 
@@ -223,16 +239,17 @@ pytest
 Resultado esperado:
 
 ```text
-7 passed
+23 passed
 ```
 
 | Los tests verifican | Los tests todavía no verifican |
 | --- | --- |
-| Que el motor detecte los 16 incumplimientos inyectados | Que cada hallazgo tenga el control ISO correcto |
+| Que el motor detecte los 22 casos inyectados (16 incumplimientos y 6 intentos) | Que cada hallazgo tenga el control ISO correcto |
 | Que no marque los casos de ruido legítimo | Que la severidad asignada sea la correcta |
-| Que volver a ejecutarlo no duplique hallazgos | El tratamiento de accesos fallidos (el generador no los produce) |
+| Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
-| | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
+| Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar ni vaciar | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
+| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ---
 
@@ -252,6 +269,10 @@ Permite trabajar el hallazgo caso por caso: tabla de detalle con la evidencia de
 
 ![Dashboard operativo](docs/img/dashboard_operativo.png)
 
+La columna de evidencia, al final de la tabla, dice qué pasó en cada caso con un dato concreto. Ahí se ve la diferencia entre un incumplimiento consumado ("cambio a rol admin SIN ticket") y un intento que el sistema frenó ("INTENTO pasar a rol admin SIN ticket…; el sistema lo rechazo").
+
+![Dashboard operativo: columna de evidencia](docs/img/dashboard_operativo_evidencia.png)
+
 > El archivo `.pbix` se incluye en `powerbi/`. Como se conecta a la base local por las dos vistas, es reproducible: basta reconstruir la base (ver Reproducibilidad) y refrescar la conexión con el rol `auditor`.
 
 ---
@@ -267,6 +288,7 @@ Con mirada de auditoría, el proyecto no se limita a detectar eventos aislados. 
 | Mapeo anomalía → control ISO     | Da sentido de cumplimiento a la detección               |
 | Tabla `findings`                 | Centraliza los hallazgos detectados                     |
 | Triggers de inmutabilidad        | Impiden borrar hallazgos o editar su evidencia          |
+| Bitácora de cambios de estado    | Registra quién cambió cada estado, cuándo y de qué a qué |
 | Tests automatizados              | Verifican detección y ausencia de falsos positivos      |
 
 Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es necesario documentar evidencia, criterio, severidad, control afectado y trazabilidad del hallazgo.
@@ -277,7 +299,7 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 
 * **Auditoría continua:** el proyecto simula un proceso de detección recurrente sobre eventos de acceso.
 * **Trazabilidad:** cada hallazgo queda asociado a evidencia y control ISO.
-* **Integridad de los hallazgos:** los triggers impiden borrar un hallazgo o editar su evidencia; el estado de tratamiento sí cambia.
+* **Integridad de los hallazgos:** los triggers impiden borrar un hallazgo o editar su evidencia; el estado de tratamiento sí cambia, y cada cambio queda en una bitácora que tampoco se puede alterar.
 * **Validación automatizada:** los tests verifican la detección contra casos sintéticos conocidos.
 * **Criterio de cumplimiento:** las anomalías se interpretan en relación con controles ISO 27001:2022, no como simples eventos técnicos.
 
@@ -289,9 +311,9 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 * El proyecto no reemplaza una auditoría formal ni una herramienta SIEM.
 * La detección se basa en reglas definidas para el MVP.
 * **Validación circular:** el generador, las reglas y los tests salen del mismo diseño. Que todo pase demuestra que el motor hace lo que se diseñó, no que detectaría incumplimientos en logs reales.
-* **Inmutabilidad parcial:** los triggers protegen la tabla `findings`, pero no los eventos de origen (`access_events`), que se pueden modificar. El cambio de estado de un hallazgo no deja historial.
+* **Inmutabilidad parcial:** los triggers protegen la tabla `findings`, pero no los eventos de origen (`access_events`), que se pueden modificar.
 * **Reglas simples de evadir:** el escalamiento se detecta cuando falta el ticket de aprobación, pero no se comprueba que el ticket informado exista.
-* **Sin separación de roles en la base:** el rol `auditor` es dueño de todos los objetos, así que puede desactivar los triggers. El propio generador lo hace al reiniciar los datos. En producción, quien opera el motor no debería ser dueño de las tablas.
+* **Sin separación de roles en la base:** el rol `auditor` es dueño de todos los objetos, así que puede desactivar los triggers. El propio generador lo hace al reiniciar los datos. Por la misma razón, la bitácora registra el usuario de la base y no la persona: mientras todos operen con el rol `auditor`, muestra cuándo y qué cambió, pero no quién fue. En producción, quien opera el motor no debería ser dueño de las tablas, y cada persona debería tener su propio usuario.
 * Las conclusiones deben interpretarse dentro del alcance del dataset sintético y las reglas implementadas.
 
 ---
@@ -305,6 +327,7 @@ Estado actual:
 * Motor SQL finalizado.
 * Generador de logs implementado.
 * Tabla `findings` y triggers de inmutabilidad implementados.
+* Bitácora de cambios de estado implementada.
 * Tests automatizados implementados.
 * Dashboards Power BI ejecutivo y operativo construidos y documentados.
 

@@ -6,6 +6,8 @@
 #   - RUIDO legitimo/ambiguo -> anomaly_code=None (NO va a expected_findings).
 # El motor de deteccion (EPIC 3) debe encontrar TODAS las violaciones y
 # NINGUN caso de ruido. Las reglas estan en config.REGLAS_DETECCION.
+# A5 y A6 son INTENTOS RECHAZADOS (success=False): el control funciono, pero
+# alguien intento algo que no le corresponde.
 # ============================================================
 import random
 from datetime import timedelta
@@ -200,5 +202,93 @@ def inyectar_a4(rng: random.Random, usuarios, tx_seq):
         _par(u, o, "erp_finanzas", dia, None)
         # o crea tx2, u la aprueba   -> u aprueba una tx distinta a la que creo
         _par(o, u, "app_compras", dia, None)
+
+    return eventos
+
+
+# ------------------------------------------------------------------
+# A5 - Intento de escalamiento rechazado (control A.8.2)
+# ------------------------------------------------------------------
+def inyectar_a5(rng: random.Random, usuarios):
+    eventos = []
+    activos = [u for u in usuarios if u["status"] == "activo"]
+    elegibles = [u for u in activos if u["role"] != "admin"]
+    habiles = util.dias_habiles(config.PERIODO_INICIO, config.PERIODO_FIN)
+
+    def _intento(u, role_destino, ticket_id, code, nota=None):
+        # role_at_event = rol SOLICITADO (el cambio no se concreto)
+        return {
+            "user_id": u["user_id"],
+            "event_ts": util.hora_laboral(rng, rng.choice(habiles)),
+            "event_type": "role_change", "resource": "panel_admin",
+            "role_at_event": role_destino, "approval_ticket_id": ticket_id,
+            "source_ip": util.ip_oficina(rng), "success": False,
+            "anomaly_code": code, "note": nota,
+        }
+
+    # VIOLACIONES: intento rechazado de pasar a admin SIN ticket.
+    for u in rng.sample(elegibles, min(config.N_VIOL_A5, len(elegibles))):
+        eventos.append(_intento(u, "admin", None, "A5",
+                                "Intento rechazado de pasar a admin sin ticket"))
+
+    # RUIDO 1: intento a admin CON ticket que falla (falla tecnica, autorizado).
+    for u in rng.sample(elegibles, min(config.N_RUIDO_A5_CON_TICKET, len(elegibles))):
+        eventos.append(_intento(u, "admin", util.ticket(rng), None))
+
+    # RUIDO 2: intento a supervisor que falla (fuera de la regla, igual que A3).
+    for u in rng.sample(elegibles, min(config.N_RUIDO_A5_SUPERVISOR, len(elegibles))):
+        eventos.append(_intento(u, "supervisor", None, None))
+
+    return eventos
+
+
+# ------------------------------------------------------------------
+# A6 - Intento de acceso de un usuario dado de baja (control A.5.18)
+# ------------------------------------------------------------------
+def inyectar_a6(rng: random.Random, usuarios):
+    eventos = []
+    bajas = [u for u in usuarios if u["status"] == "baja"]
+    activos = [u for u in usuarios if u["status"] == "activo"]
+    habiles = util.dias_habiles(config.PERIODO_INICIO, config.PERIODO_FIN)
+
+    def _dia_habil_post_baja(u):
+        candidatos = util.dias_habiles(
+            u["termination_date"] + timedelta(days=1), config.PERIODO_FIN
+        )
+        return rng.choice(candidatos) if candidatos else None
+
+    def _login_fallido(u, ts, ip, code, nota=None):
+        return {
+            "user_id": u["user_id"], "event_ts": ts, "event_type": "login",
+            "resource": rng.choice(config.RECURSOS), "role_at_event": u["role"],
+            "source_ip": ip, "success": False, "anomaly_code": code, "note": nota,
+        }
+
+    # VIOLACIONES: login fallido con fecha > termination_date, desde IP humana.
+    for u in rng.sample(bajas, min(config.N_VIOL_A6, len(bajas))):
+        dia = _dia_habil_post_baja(u)
+        if dia is None:
+            continue
+        eventos.append(_login_fallido(
+            u, util.hora_laboral(rng, dia), util.ip_oficina(rng), "A6",
+            "Intento de login de un usuario dado de baja (rechazado)"))
+
+    # RUIDO 1: empleado ACTIVO que escribe mal la clave (error comun).
+    for u in rng.sample(activos, min(config.N_RUIDO_A6_CLAVE, len(activos))):
+        eventos.append(_login_fallido(
+            u, util.hora_laboral(rng, rng.choice(habiles)), util.ip_oficina(rng), None))
+
+    # RUIDO 2: usuario dado de baja que falla el login el MISMO dia de la baja.
+    for u in rng.sample(bajas, min(config.N_RUIDO_A6_ULTIMO_DIA, len(bajas))):
+        eventos.append(_login_fallido(
+            u, util.hora_laboral(rng, u["termination_date"]), util.ip_oficina(rng), None))
+
+    # RUIDO 3: proceso de servicio (IP batch) con la credencial vieja, post-baja.
+    for u in rng.sample(bajas, min(config.N_RUIDO_A6_BATCH, len(bajas))):
+        dia = _dia_habil_post_baja(u)
+        if dia is None:
+            continue
+        eventos.append(_login_fallido(
+            u, util.hora_laboral(rng, dia), util.ip_batch(rng), None))
 
     return eventos
