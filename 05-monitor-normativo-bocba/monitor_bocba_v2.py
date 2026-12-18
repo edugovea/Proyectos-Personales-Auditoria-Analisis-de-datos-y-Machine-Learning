@@ -485,6 +485,9 @@ def avisos_cobertura(informe):
             avisos.append(f"NO SE PUDO CONSULTAR el boletín del {fecha}. No significa "
                           "que no haya novedades: hay que volver a procesar esa fecha.")
             continue
+        if dia.get("ultima_incompleta"):
+            avisos.append(f"Boletín del {fecha}: la última corrida no trajo el boletín "
+                          "completo; se muestra una anterior, que leyó más.")
         total = dia.get("docs_detectados", 0)
         fallidos = dia.get("docs_fallidos", [])
         if fallidos:
@@ -533,32 +536,51 @@ def leer_reportes(carpeta):
     return sorted(informes, key=lambda i: i.get("ejecucion") or "")
 
 
+def _calidad(dia):
+    """
+    Para comparar corridas de una fecha: con error < sin boletin < incompleta
+    (mejor cuantos menos documentos fallaron) < completa. Los reportes viejos no
+    registran fallos: cuentan como completos, para no ocultar lo que tienen.
+    """
+    fallidos = len(dia.get("docs_fallidos") or [])
+    nivel = (0 if dia.get("error") else 1 if dia.get("sin_boletin")
+             else 2 if fallidos else 3)
+    return nivel, -fallidos
+
+
 def dias_vigentes(informes):
     """
-    {fecha: dia} con la corrida mas nueva de cada fecha. Una consulta fallida no
-    reemplaza a una que si funciono: de eso avisa cobertura_por_fecha().
+    {fecha: dia} con la corrida mas nueva de cada fecha, salvo que haya leido
+    menos que una anterior: de eso avisa cobertura_por_fecha().
     """
     vigentes = {}
     for informe in informes:
         for dia in informe.get("dias", []):
             fecha = dia.get("fecha", "")
-            if not dia.get("error") or fecha not in vigentes:
+            if fecha not in vigentes or _calidad(dia) >= _calidad(vigentes[fecha]):
                 vigentes[fecha] = dia
     return vigentes
 
 
 def cobertura_por_fecha(carpeta):
-    """{fecha: datos de cobertura} segun la corrida mas reciente de cada fecha."""
-    ultimas = {}
-    for informe in leer_reportes(carpeta):
+    """
+    {fecha: datos de cobertura} de la corrida que se muestra. Si la mas nueva
+    leyo menos, lo indica; si no pudo consultar, informa ese error.
+    """
+    informes = leer_reportes(carpeta)
+    vigentes = dias_vigentes(informes)
+    cobertura = {}
+    for informe in informes:
         for dia in informe.get("dias", []):
             fecha = dia.get("fecha", "")
             try:
                 datetime.strptime(fecha, "%d/%m/%Y")
             except (TypeError, ValueError):
                 continue
-            ultimas[fecha] = {k: v for k, v in dia.items() if k != "hallazgos"}
-    return ultimas
+            mostrada = dia if dia.get("error") else vigentes[fecha]
+            cobertura[fecha] = {k: v for k, v in mostrada.items() if k != "hallazgos"}
+            cobertura[fecha]["ultima_incompleta"] = mostrada is not dia
+    return cobertura
 
 
 def _dias_con_error(ruta):

@@ -81,6 +81,28 @@ class TableroTest(unittest.TestCase):
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
         self.assertIn("Activar automatización", [b.label for b in self.abrir().button])
 
+    def tarea(self, habilitada, proxima):
+        """Simula la tarea diaria ya creada en Windows."""
+        xml = ("<Task><Settings><Enabled>" + str(habilitada).lower()
+               + "</Enabled></Settings></Task>")
+        csv = f'"\\MonitorBOCBA_Diario","{proxima}","Estado en cualquier idioma"'
+        self.run_mock.side_effect = lambda args, **_: mock.Mock(
+            returncode=0, stdout=xml if "/XML" in args else csv, stderr="")
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        return self.abrir()
+
+    def test_una_tarea_deshabilitada_no_figura_como_activada(self):
+        at = self.tarea(False, "N/A")
+        self.assertFalse(any("Activada" in x.value for x in at.success))
+        self.assertTrue(any("deshabilitada" in w.value for w in at.warning))
+        self.assertIn("Activar automatización", [b.label for b in at.button])
+
+    def test_una_tarea_habilitada_figura_activada_con_su_horario(self):
+        at = self.tarea(True, "19/12/2026 07:00:00")
+        self.assertTrue(any("Activada" in x.value and "19/12/2026 07:00:00" in x.value
+                            for x in at.success))
+        self.assertFalse(any("deshabilitada" in w.value for w in at.warning))
+
     # --- una fecha en varios reportes ------------------------------------
     def test_gana_la_corrida_mas_nueva_y_no_el_primer_nombre(self):
         self.reporte("a", "2026-07-06T10:00:00",
@@ -99,6 +121,43 @@ class TableroTest(unittest.TestCase):
         at = self.abrir()
         self.assertEqual(self.normas(at), ["Resolución 1"])
         self.assertTrue(any("NO SE PUDO CONSULTAR" in w.value for w in at.warning))
+
+    COMPLETA = [hallazgo(1, "R 1"), hallazgo(2, "R 2"), hallazgo(3, "R 3")]
+
+    def fallidos(self, n):
+        return {"docs_detectados": 9, "docs_fallidos": [
+            {"doc_id": 90 + i, "cita": f"Fallida {i}"} for i in range(n)]}
+
+    def test_una_corrida_peor_no_tapa_a_una_completa(self):
+        for nombre, hallazgos, dia in (
+                ("incompleta", self.COMPLETA[:1], self.fallidos(2)),
+                ("sin boletin", [], {"sin_boletin": True})):
+            # Los reportes viejos no registran fallos: tampoco se tapan.
+            for control in ({"docs_fallidos": []}, {}):
+                with self.subTest(nombre, control=control):
+                    st.cache_data.clear()
+                    self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA, **control)
+                    self.reporte("b", "2026-12-18T10:00:00", hallazgos, **dia)
+                    at = self.abrir()
+                    self.assertEqual(self.normas(at), ["R 1", "R 2", "R 3"])
+                    avisos = " ".join(w.value for w in at.warning)
+                    self.assertIn("se muestra una anterior", avisos)
+                    # Lo que fallo en la otra corrida no falta en lo que se ve.
+                    self.assertNotIn("Fallida", avisos)
+
+    def test_entre_incompletas_gana_la_que_leyo_mas(self):
+        self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA, **self.fallidos(1))
+        self.reporte("b", "2026-12-18T10:00:00", self.COMPLETA[:1], **self.fallidos(5))
+        at = self.abrir()
+        self.assertEqual(self.normas(at), ["R 1", "R 2", "R 3"])
+        self.assertTrue(any("1 de 9 documentos" in w.value for w in at.warning))
+
+    def test_una_corrida_completa_reemplaza_a_una_incompleta(self):
+        self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA[:1], **self.fallidos(2))
+        self.reporte("b", "2026-12-18T10:00:00", self.COMPLETA, docs_fallidos=[])
+        at = self.abrir()
+        self.assertEqual(self.normas(at), ["R 1", "R 2", "R 3"])
+        self.assertEqual([w.value for w in at.warning], [])
 
     def test_los_terminos_salen_de_la_corrida_mas_nueva(self):
         import monitor_bocba_v2 as mon

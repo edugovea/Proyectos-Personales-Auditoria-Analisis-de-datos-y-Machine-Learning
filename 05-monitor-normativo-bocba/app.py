@@ -50,12 +50,18 @@ def _schtasks(args):
 
 
 def estado_automatizacion():
-    """Devuelve (activo, proxima_ejecucion) de la tarea diaria del monitor."""
-    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
+    """Devuelve (estado, proxima_ejecucion) de la tarea diaria del monitor. El
+    estado es "activa", "deshabilitada" o "" si la tarea no existe."""
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/XML"])
     if r.returncode != 0:
-        return False, ""
+        return "", ""
+    # Que exista no alcanza. Se mira el XML porque el estado que muestra
+    # schtasks ("Deshabilitado") cambia con el idioma de Windows.
+    if "<Enabled>false</Enabled>" in r.stdout:
+        return "deshabilitada", ""
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
     campos = [c.strip('"') for c in r.stdout.strip().split('","')]
-    return True, (campos[1] if len(campos) > 1 else "")
+    return "activa", (campos[1] if len(campos) > 1 else "")
 
 
 def activar_automatizacion(hhmm):
@@ -573,11 +579,11 @@ with st.sidebar:
     # ---------------- AUTOMATIZACIÓN (arriba, siempre a mano) ----------------
     with st.expander("Automatizar", icon=":material/smart_toy:", expanded=False):
         programador = hay_programador()
-        activo, proxima = estado_automatizacion() if programador else (False, "")
+        estado, proxima = estado_automatizacion() if programador else ("", "")
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
                     "Programador de tareas. El resto del tablero funciona igual.")
-        elif activo:
+        elif estado == "activa":
             st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
             st.caption("Todos los días corre el monitor sobre el boletín del día "
                        "y actualiza los reportes automáticamente.")
@@ -589,6 +595,9 @@ with st.sidebar:
                 else:
                     st.error(msg)
         else:
+            if estado == "deshabilitada":
+                st.warning("La tarea diaria existe, pero está deshabilitada en "
+                           "Windows: hoy no corre. Podés volver a activarla acá.")
             st.write("Programá una búsqueda **diaria** automática del BOCBA.")
             hora = st.time_input("Hora", value=dtime(7, 0), step=1800)
             if st.button("Activar automatización", type="primary",
