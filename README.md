@@ -76,7 +76,7 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
 
 **Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
 
-El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en cualquier arquitectura — es el piso de ruido irreducible del dataset.
+El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores profundo**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau lo confirmó: el transformer resuelve el 54% de los errores del modelo lineal (las reseñas mixtas), pero el resto persiste en los dos modelos probados — es el piso de ruido irreducible del dataset.
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 

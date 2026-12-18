@@ -152,7 +152,7 @@ general con menos falsas alarmas, el transformer justifica su costo.
    el texto puede referirse a un solo aspecto.
 3. La comparación con BERTimbau valida ambas hipótesis: el contexto resuelve el 54% de
    los errores (las reseñas mixtas), y el 46% restante — dominado por etiquetas
-   ruidosas — persiste en cualquier arquitectura.
+   ruidosas — persiste en los dos modelos probados.
 4. La elección de modelo depende de la métrica de negocio: para maximizar detección de
    quejas a bajo costo, el lineal es defendible; para minimizar falsas alarmas, el
    transformer justifica su costo computacional.
