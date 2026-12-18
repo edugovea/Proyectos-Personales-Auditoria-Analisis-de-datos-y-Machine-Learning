@@ -78,6 +78,15 @@ def preparar_pedidos(orders: pd.DataFrame) -> pd.DataFrame:
         & (orders["order_delivered_customer_date"].notna())
     ].copy()
 
+    # Control: sin fecha prometida, "entrega_a_tiempo" daría False y el pedido
+    # contaría como tardío sin serlo. Se frena en vez de distorsionar el KPI.
+    sin_fecha_prometida = entregados["order_estimated_delivery_date"].isna().sum()
+    if sin_fecha_prometida:
+        raise ValueError(
+            f"{sin_fecha_prometida} pedidos entregados no tienen fecha prometida: "
+            "se contarían como entregas tardías. Revisar los datos antes de exportar."
+        )
+
     entregados["dias_entrega"] = (
         entregados["order_delivered_customer_date"]
         - entregados["order_purchase_timestamp"]
@@ -102,7 +111,8 @@ def agregar_cliente(entregados: pd.DataFrame, customers: pd.DataFrame) -> pd.Dat
     """Add customer geographic information."""
     clientes = customers[["customer_id", "customer_city", "customer_state"]].copy()
 
-    return entregados.merge(clientes, on="customer_id", how="left")
+    # validate: frena si un pedido se cruzara con más de un cliente (duplicaría filas)
+    return entregados.merge(clientes, on="customer_id", how="left", validate="one_to_one")
 
 
 def agregar_flete(entregados: pd.DataFrame, order_items: pd.DataFrame) -> pd.DataFrame:
@@ -117,7 +127,8 @@ def agregar_flete(entregados: pd.DataFrame, order_items: pd.DataFrame) -> pd.Dat
         .reset_index()
     )
 
-    return entregados.merge(flete, on="order_id", how="left")
+    # validate: el flete ya está agregado por pedido, así que la relación es 1 a 1
+    return entregados.merge(flete, on="order_id", how="left", validate="one_to_one")
 
 
 def construir_tabla_final(entregados: pd.DataFrame) -> pd.DataFrame:
@@ -152,7 +163,7 @@ def construir_tabla_final(entregados: pd.DataFrame) -> pd.DataFrame:
 
     tabla["segmento_entrega"] = pd.cut(
         tabla["dias_entrega"],
-        bins=[-1, 7, 15, 30, 999],
+        bins=[-1, 7, 15, 30, float("inf")],  # último tramo abierto: ningún pedido queda sin segmento
         labels=["Rápida (0-7)", "Normal (8-15)", "Lenta (16-30)", "Crítica (>30)"],
     )
 
