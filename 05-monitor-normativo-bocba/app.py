@@ -107,8 +107,9 @@ def normalizar_keywords(kws):
 st.set_page_config(page_title="Monitor Normativo BOCBA",
                    page_icon="📑", layout="wide")
 
-# Identidad visual OBELISCO V2 (GCBA): tipografia Archivo + Open Sans, paleta
-# oficial, expanders con aspecto de boton y KPIs tipo tarjeta.
+# Estilo visual basado en Obelisco V2 (sistema de diseno publico del GCBA):
+# tipografia Archivo + Open Sans, expanders con aspecto de boton y KPIs tipo
+# tarjeta. El tablero NO es oficial: cabecera y pie lo dicen a la vista.
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Open+Sans:wght@400;600;700&display=swap');
@@ -200,7 +201,7 @@ section[data-testid="stSidebar"] details summary svg {
 
 
 def masthead():
-    """Cabecera institucional estilo Obelisco (banda oscura + borde primary)."""
+    """Cabecera: banda oscura + borde primary, con el aviso de no oficial."""
     st.markdown("""
     <div style="background:#002733;border-radius:0.6rem;
                 border-bottom:4px solid #336ACC;padding:1.1rem 1.4rem;
@@ -211,15 +212,15 @@ def masthead():
         Monitor Normativo BOCBA</div>
       <div style="font-family:'Open Sans',sans-serif;font-size:13.5px;
                   color:#CCE0FF;margin-top:0.3rem;">
-        Gobierno de la Ciudad de Buenos Aires · Vigilancia del Boletín Oficial
-        — auditoría, tecnología, datos y control interno
+        Proyecto personal, no oficial · Vigilancia del Boletín Oficial de la
+        Ciudad de Buenos Aires — auditoría, tecnología, datos y control interno
       </div>
     </div>
     """, unsafe_allow_html=True)
 
 
 def footer():
-    """Pie institucional estilo Obelisco: banda oscura espejo del masthead."""
+    """Pie: banda oscura espejo del masthead."""
     st.markdown("""
     <div style="background:#002733;border-radius:0.6rem;
                 border-top:4px solid #336ACC;padding:1.1rem 1.4rem;
@@ -231,8 +232,9 @@ def footer():
       <div style="font-family:'Open Sans',sans-serif;font-size:11.5px;
                   color:#CCE0FF;margin-top:0.35rem;line-height:1.55;">
         Fuente: Boletín Oficial de la Ciudad Autónoma de Buenos Aires
-        (información pública). La relevancia y el tipo de acto son inferidos
-        automáticamente por la herramienta y requieren validación profesional.
+        (información pública). Proyecto personal y educativo: no es una
+        herramienta oficial del Gobierno de la Ciudad. La relevancia y el tipo
+        de acto son inferidos automáticamente y requieren validación profesional.
       </div>
     </div>
     """, unsafe_allow_html=True)
@@ -362,7 +364,7 @@ def cargar_datos():
                 menciones = sum(len(b.get("cuerpo", [])) + len(b.get("anexo", []))
                                 for b in kws.values())
                 # Recalculamos SIEMPRE con la matriz de riesgo vigente (pisos
-                # por materia + reglas del area legal): asi todo el historico
+                # por materia + reglas por tipo de norma): asi todo el historico
                 # queda clasificado con el mismo criterio, aunque el reporte
                 # traiga guardada una relevancia de una version anterior.
                 relevancia, score = mon.clasificar_relevancia(
@@ -498,11 +500,11 @@ def traer_boletin(numero):
 
 
 @st.cache_data(show_spinner=False)
-def generar_institucional_bytes(informe):
-    """Edicion institucional (solo ALTA), lista para circular por mail."""
+def generar_reducida_bytes(informe):
+    """Edicion reducida: solo las normas ALTA."""
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         ruta = Path(tmp.name)
-    mon.generar_pdf_gacetilla_institucional(informe, ruta)
+    mon.generar_pdf_gacetilla_reducida(informe, ruta)
     datos = ruta.read_bytes()
     try:
         ruta.unlink()
@@ -788,7 +790,7 @@ los agravantes ajustan como máximo un nivel.
 | **MEDIA** | inteligencia artificial, sistemas informáticos, digitalización, Análisis y Datos, contrataciones, mesa de entradas, Ley de Modernización |
 | **BAJA** | designaciones y renuncias/ceses de rutina |
 
-**2 · Reglas del área legal** — son siempre **ALTA**: las **Leyes** y las
+**2 · Reglas por tipo de norma** — son siempre **ALTA**: las **Leyes** y las
 designaciones/renuncias de **Director General "para arriba"** (DG,
 subsecretarios, secretarios, ministros, autoridades fuera de nivel).
 
@@ -982,13 +984,13 @@ else:
                            mime="application/pdf", use_container_width=True,
                            help="Todas las normas filtradas, agrupadas por "
                                 "organismo (estilo Obelisco).")
-    inst_bytes = generar_institucional_bytes(informe_f)
-    c_inst.download_button("Edición institucional", icon=":material/download:",
+    inst_bytes = generar_reducida_bytes(informe_f)
+    c_inst.download_button("Edición reducida", icon=":material/download:",
                            data=inst_bytes,
-                           file_name="gacetilla_institucional.pdf",
+                           file_name="gacetilla_reducida.pdf",
                            mime="application/pdf", use_container_width=True,
-                           help="Solo las normas ALTA, en formato curado "
-                                "listo para circular por mail.")
+                           help="Solo las normas ALTA. Requiere revisión "
+                                "antes de circular.")
 
     # ---------------- GRAFICO: HALLAZGOS POR DIA ----------------
     with st.expander("Hallazgos por día", icon=":material/bar_chart:"):

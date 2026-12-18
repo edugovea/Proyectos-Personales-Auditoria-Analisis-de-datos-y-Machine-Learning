@@ -74,7 +74,7 @@ KEYWORDS = [
     "seguridad informatica",
     "Sindicatura General",
     "auditoria",
-    # Temas pedidos por el area legal (gacetilla semanal SGCBA)
+    # Control interno y transparencia
     "control interno",
     "acceso a la informacion",
     "transparencia activa",
@@ -108,7 +108,7 @@ SINONIMOS = {
         "contratacion", "licitacion", "adjudica", "locacion de servicios",
         "compra directa", "orden de compra",
     ],
-    # Conceptos pedidos por el area legal (gacetilla semanal SGCBA)
+    # Organizacion del Estado y cierre de gestion
     "Cambio de estructura": [
         "estructura organizativa", "estructura organica",
         "misiones y funciones", "modifica la estructura",
@@ -122,7 +122,7 @@ SINONIMOS = {
 }
 
 # ----------------------------------------------------------------------
-# MATRIZ DE RIESGO POR MATERIA (criterio de auditoria + pedido del area legal)
+# MATRIZ DE RIESGO POR MATERIA (criterio de auditoria)
 # ----------------------------------------------------------------------
 # El TEMA define el piso del que "nace" cada norma; los agravantes del score
 # pueden subirla UN nivel, pero el volumen de menciones nunca fabrica una
@@ -134,7 +134,7 @@ PISOS = {
         "Sindicatura General", "SGCBA", "auditoria", "DGAYD",
         "control interno", "OFIP", "acceso a la informacion",
         "transparencia activa", "DGAIGA",
-        # Items que el area legal incluye SIEMPRE en su gacetilla
+        # Cambios en la organizacion y cierres de gestion
         "Informe Final de Gestion", "Cambio de estructura",
     ],
     "MEDIA": [
@@ -151,9 +151,8 @@ PISOS = {
 API = "https://api-restboletinoficial.buenosaires.gob.ar"
 
 HEADERS = {
-    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                   "AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/126.0.0.0 Safari/537.36"),
+    # Se identifica como lo que es, en vez de simular un navegador.
+    "User-Agent": "MonitorNormativoBOCBA/2.0 (proyecto educativo no oficial)",
     "Accept": "application/json, text/plain, */*",
 }
 
@@ -195,7 +194,7 @@ def posiciones_originales(s: str) -> list:
 # Materia (normalizada) -> piso. Se arma aca porque necesita norm().
 PISO_MATERIA = {norm(m): nivel for nivel, ms in PISOS.items() for m in ms}
 
-# Reglas especiales del area legal (se evaluan sobre el sumario/cita):
+# Reglas especiales por tipo de norma (se evaluan sobre el sumario/cita):
 #  - Designaciones y renuncias importan de Director General "para arriba"
 #    (DG, subsecretarios, secretarios, ministros, autoridades fuera de nivel).
 RE_ACTO_PERSONAL = re.compile(r"\b(design|renunci|cesa|cese)")
@@ -565,7 +564,7 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
     """
     Clasificacion por MATRIZ DE RIESGO POR MATERIA:
       1. El tema de mayor piso define de donde nace la norma (PISOS).
-      2. Reglas del area legal: las Leyes y las designaciones/renuncias de
+      2. Reglas por tipo de norma: las Leyes y las designaciones/renuncias de
          Director General "para arriba" son siempre ALTA.
       3. Los agravantes (score) suben UN nivel como maximo (nunca fabrican
          ALTA desde rutina); una mencion debil solo en anexos baja MEDIA->BAJA.
@@ -611,7 +610,7 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
                 p = "MEDIA"
         piso = max(piso, orden.index(p))
 
-    # 2) Reglas del area legal
+    # 2) Reglas por tipo de norma
     if norm(cita or "").lstrip().startswith("ley"):
         piso = 2   # Leyes: siempre ALTA
     if RE_ACTO_PERSONAL.search(d) and RE_CARGO_ALTO.search(d):
@@ -651,6 +650,7 @@ def generar_pdf(informe, ruta_pdf):
     story.append(Paragraph("Monitoreo Normativo BOCBA", estilo_titulo))
     story.append(Paragraph(sub, estilo_sub))
     story.append(Paragraph(
+        f"Proyecto personal, no oficial - "
         f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')} - "
         f"Etiquetas: {', '.join(informe.get('etiquetas', []) + informe.get('siglas', []))}",
         estilo_normal))
@@ -729,7 +729,8 @@ def generar_pdf(informe, ruta_pdf):
     nota = ("Nota metodologica: la relevancia se calcula con una matriz de scoring que "
             "pondera etiquetas de alto interes para auditoria TI, aparicion en el cuerpo "
             "normativo vs. anexos, cantidad de menciones y ubicacion en las primeras "
-            "paginas. 'Nc' = menciones en cuerpo, 'Na' = en anexos.")
+            "paginas. 'Nc' = menciones en cuerpo, 'Na' = en anexos. Proyecto personal: "
+            "no es una herramienta oficial del Gobierno de la Ciudad.")
     story.append(Paragraph(nota, ParagraphStyle(
         "nota", parent=estilo_normal, fontSize=7, textColor=colors.HexColor("#888888"))))
 
@@ -740,7 +741,7 @@ def generar_pdf(informe, ruta_pdf):
 
 
 # ----------------------------------------------------------------------
-# GACETILLA - PDF con identidad visual Obelisco V2 (GCBA)
+# GACETILLA - PDF con estilo visual basado en Obelisco V2 (GCBA)
 # ----------------------------------------------------------------------
 # Paleta y tipografia tomadas del sistema de diseno oficial Obelisco V2
 # (https://gcba.github.io/Obelisco-V2).
@@ -990,8 +991,8 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
 
     cab = Table(
         [[Paragraph("Gacetilla Normativa", st_masthead)],
-         [Paragraph("Gobierno de la Ciudad Autonoma de Buenos Aires - "
-                    "Monitoreo del Boletin Oficial", st_masthead_sub)]],
+         [Paragraph("Monitoreo del Boletin Oficial de la Ciudad de Buenos "
+                    "Aires - Proyecto personal, no oficial", st_masthead_sub)]],
         colWidths=[18 * cm])
     cab.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), C["dark"]),
@@ -1126,8 +1127,9 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
     story.append(Paragraph(
         "Gacetilla generada automaticamente a partir de fuentes publicas del Boletin "
         "Oficial de la Ciudad de Buenos Aires. El tipo de acto y la relevancia son "
-        "inferidos por la herramienta y requieren validacion. Identidad visual basada "
-        "en el sistema de diseno Obelisco V2 (GCBA).",
+        "inferidos por la herramienta y requieren validacion. Proyecto personal: no es "
+        "una herramienta oficial del Gobierno de la Ciudad. Estilo visual basado en el "
+        "sistema de diseno publico Obelisco V2 (GCBA).",
         st_pie))
 
     SimpleDocTemplate(str(ruta_pdf), pagesize=A4,
@@ -1137,11 +1139,10 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
 
 
 # ----------------------------------------------------------------------
-# GACETILLA "EDICION INSTITUCIONAL" - solo ALTA, lista para circular
+# GACETILLA "EDICION REDUCIDA" - solo ALTA
 # ----------------------------------------------------------------------
-# Version curada inspirada en la gacetilla semanal institucional de la
-# SGCBA: encabezado tipo tarjeta, fecha en espanol, bandas de color por
-# seccion y cada norma con su numero linkeado + sumario.
+# Encabezado tipo tarjeta, fecha en espanol, bandas de color por seccion y
+# cada norma con su numero linkeado + sumario.
 
 _DIAS_ES = ["lunes", "martes", "miércoles", "jueves", "viernes",
             "sábado", "domingo"]
@@ -1170,11 +1171,10 @@ def _seccion_de_cita(cita):
     return "PODER EJECUTIVO"
 
 
-def generar_pdf_gacetilla_institucional(informe, ruta_pdf):
+def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
     """
-    Edicion institucional: SOLO las normas de relevancia ALTA (la seleccion
-    curada), agrupadas por seccion y organismo. Pensada para circular por
-    mail. Complementa a la gacetilla completa (estilo Obelisco).
+    Edicion reducida: SOLO las normas de relevancia ALTA, agrupadas por
+    seccion y organismo. Complementa a la gacetilla completa.
     """
     if not REPORTLAB_OK:
         log("  (reportlab no instalado)")
@@ -1222,7 +1222,7 @@ def generar_pdf_gacetilla_institucional(informe, ruta_pdf):
     else:
         sub = "Edición"
 
-    # Solo ALTA (la seleccion curada; las reglas del area legal ya caen aca)
+    # Solo ALTA
     altas = []
     for dia in informe.get("dias", []):
         for h in dia.get("hallazgos", []):
@@ -1241,7 +1241,8 @@ def generar_pdf_gacetilla_institucional(informe, ruta_pdf):
          [Paragraph("Selección de las novedades de mayor relevancia "
                     "publicadas en el Boletín Oficial de la Ciudad de "
                     "Buenos Aires, según los criterios de auditoría, "
-                    "tecnología, datos y control interno.", st_intro)]],
+                    "tecnología, datos y control interno. Proyecto "
+                    "personal, no oficial.", st_intro)]],
         colWidths=[17 * cm])
     cab.setStyle(TableStyle([
         ("BOX", (0, 0), (-1, -1), 1.6, AZUL),
@@ -1646,9 +1647,9 @@ def main():
              "Informe PDF ejecutivo"),
             (generar_pdf_gacetilla, CARPETA / f"gacetilla_{tag}.pdf",
              "Gacetilla PDF"),
-            (generar_pdf_gacetilla_institucional,
-             CARPETA / f"gacetilla_institucional_{tag}.pdf",
-             "Gacetilla institucional (solo ALTA)")):
+            (generar_pdf_gacetilla_reducida,
+             CARPETA / f"gacetilla_reducida_{tag}.pdf",
+             "Gacetilla reducida (solo ALTA)")):
         try:
             if generador(informe, ruta):
                 print(f"{etiqueta}: {ruta.resolve()}")

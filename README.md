@@ -86,7 +86,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 
 - **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** con foco en auditoría y control interno.
 - **Tablero Streamlit**: filtros por fecha, tema y palabra sobre los resultados detectados, y búsqueda por número de boletín (con descarga en vivo de boletines anteriores), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
-- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición institucional reducida (solo relevancia ALTA, filtrada automáticamente; requiere revisión).
+- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición reducida (solo relevancia ALTA, filtrada automáticamente; requiere revisión).
 - *Alcance:* probado con boletines de junio y julio de 2026; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#limitaciones-conocidas).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
@@ -95,7 +95,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 - **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Hoy no lo logra del todo: el puntaje suele volver a subirlas (ver limitaciones).
 - **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
 - **Automatización diaria** con el Programador de tareas de Windows, que omite fines de semana y feriados sin boletín propio.
-- **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa con identidad Obelisco y edición institucional reducida (solo relevancia ALTA).
+- **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa por organismo y edición reducida (solo relevancia ALTA).
 - **UX de buscador**: pantalla de bienvenida, filtros neutros que decide el usuario, tabla tipo Excel con badges y selección de filas, y capturas reales en el README del proyecto.
 
 > Proyecto personal y educativo, basado en información pública. No es una herramienta oficial del Gobierno de la Ciudad. Interfaz desarrollada con asistencia de IA (detalle en el README del proyecto).
