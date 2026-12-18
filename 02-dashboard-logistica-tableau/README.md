@@ -201,7 +201,7 @@ Con mirada de auditoría de datos, antes de visualizar se verificó la consisten
 |---|----------|-------------|
 | 1 | 8 pedidos en estado `delivered` sin fecha de entrega | Excluidos de las métricas de tiempo |
 | 2 | 6 pedidos `canceled` con fecha de entrega | Permanecen como cancelados: prevalece el estado final del negocio |
-| 3 | 7 de los 10 pedidos más demorados fueron registrados como entregados el mismo día, con compras de meses anteriores | Se conservan y documentan como outliers relevantes |
+| 3 | 8 de los 10 pedidos más demorados fueron registrados como entregados el mismo día (19/09/2017), con compras de meses anteriores | Se conservan y documentan como outliers relevantes |
 | 4 | Los meses de 2016 tienen volumen bajo y pueden distorsionar promedios | 2016 se excluye de la serie temporal principal |
 
 Lección general: el estado declarado y los timestamps pueden contradecirse. Por eso el pipeline combina estado del pedido y existencia de fecha real de entrega en lugar de confiar en un único campo.

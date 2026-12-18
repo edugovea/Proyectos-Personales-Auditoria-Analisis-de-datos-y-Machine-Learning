@@ -196,8 +196,9 @@ pip install -r requirements.txt
 
 # 7. Preparar la base de datos
 #    Se crea el rol y la base, y se cargan los scripts CONECTADO COMO 'auditor'
-#    para que los objetos queden a su nombre (evita problemas de permisos):
-psql -U postgres -c "CREATE ROLE auditor LOGIN PASSWORD 'tu_clave';"
+#    para que los objetos queden a su nombre (evita problemas de permisos).
+#    Usar la misma clave que figura en DATABASE_URL del .env:
+psql -U postgres -c "CREATE ROLE auditor LOGIN PASSWORD 'cambia_esta_clave';"
 psql -U postgres -c "CREATE DATABASE iso27001 OWNER auditor;"
 
 # esquema base (db/init)
