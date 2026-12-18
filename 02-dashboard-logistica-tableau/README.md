@@ -102,13 +102,13 @@ El script `data_preparation.py` ejecuta el proceso completo de preparación de d
 1. Verifica que existan los CSVs requeridos.
 2. Carga las tablas crudas desde la carpeta `data/`.
 3. Convierte columnas de fecha a formato `datetime`.
-4. Filtra pedidos con estado `delivered` y fecha real de entrega válida.
+4. Filtra pedidos con estado `delivered` y fecha real de entrega válida. Si alguno no tuviera fecha prometida, el script se detiene: si siguiera, ese pedido contaría como entrega tardía.
 5. Calcula métricas logísticas:
    - `dias_entrega`
    - `dias_prometidos`
    - `dias_vs_promesa`
    - `entrega_a_tiempo`
-6. Incorpora la dimensión geográfica del cliente:
+6. Incorpora la dimensión geográfica del cliente (los cruces usan `validate="one_to_one"`: si un pedido se duplicara, el script se detiene en vez de inflar los promedios):
    - `estado`
    - `ciudad`
 7. Agrega información económica y operativa por pedido:
