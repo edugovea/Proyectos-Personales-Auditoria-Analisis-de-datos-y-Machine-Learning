@@ -98,8 +98,9 @@ REGLAS_DETECCION = {
         "control_iso": "A.8.2",
         "severidad": "Critica",
         "descripcion": (
-            "Escalamiento de privilegios: evento role_change cuyo rol resultante "
-            "(role_at_event) es 'admin' y NO tiene approval_ticket_id. "
+            "Escalamiento de privilegios: evento role_change exitoso cuyo rol "
+            "resultante (role_at_event) es 'admin' y NO tiene approval_ticket_id "
+            "(un ticket en blanco cuenta como ausente). "
             "Los cambios a admin CON ticket son legitimos; los cambios a "
             "supervisor quedan fuera de esta regla."
         ),
@@ -109,7 +110,7 @@ REGLAS_DETECCION = {
         "severidad": "Alta",
         "descripcion": (
             "Segregacion de funciones (SoD): un mismo user_id registra "
-            "create_record y approve_record para el MISMO transaction_id. "
+            "create_record y approve_record exitosos para el MISMO transaction_id. "
             "El hallazgo se marca sobre el evento approve_record. Que un usuario "
             "cree y apruebe TRANSACCIONES DISTINTAS es legitimo."
         ),

@@ -7,6 +7,10 @@
 --   y que NO tiene approval_ticket_id.
 --   * role_change a admin CON ticket  -> legitimo (no se marca).
 --   * role_change a supervisor         -> fuera de esta regla (no es admin).
+--   * role_change FALLIDO (success = false) -> no se marca: el cambio no
+--     ocurrio. Mismo criterio que A1 y A2.
+--   * ticket en blanco ('', '   ')     -> cuenta como SIN ticket: un campo
+--     vacio no es una aprobacion.
 --
 -- Mismo patron que A1/A2: FUNCTION que devuelve los hallazgos nuevos,
 -- idempotente via ON CONFLICT, sin leer expected_findings.
@@ -31,7 +35,8 @@ BEGIN
         JOIN users u ON u.user_id = e.user_id
         WHERE e.event_type = 'role_change'
           AND e.role_at_event = 'admin'
-          AND e.approval_ticket_id IS NULL
+          AND e.success
+          AND NULLIF(BTRIM(e.approval_ticket_id), '') IS NULL
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )

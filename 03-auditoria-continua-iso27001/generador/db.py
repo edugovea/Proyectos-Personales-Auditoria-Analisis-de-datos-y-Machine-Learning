@@ -29,19 +29,27 @@ def limpiar_tablas(cur):
     findings es inmutable (triggers que bloquean UPDATE/DELETE/TRUNCATE). Pero
     un reseed COMPLETO del entorno sintetico es una operacion de SETUP, no del
     sistema de auditoria en marcha: aca levantamos el guardia solo durante el
-    reset y lo restauramos enseguida. Si findings aun no existe (no se corrio
+    reset y lo restauramos enseguida. Lo mismo con la bitacora de cambios de
+    estado (findings_historial), que tambien es inmutable. Todo ocurre dentro
+    de la transaccion del generador: si algo falla, PostgreSQL deshace tambien
+    la desactivacion de los triggers. Si findings aun no existe (no se corrio
     02_findings.sql), se limpian solo las 3 tablas de datos.
     """
     cur.execute("SELECT to_regclass('public.findings');")
     hay_findings = cur.fetchone()[0] is not None
+    cur.execute("SELECT to_regclass('public.findings_historial');")
+    hay_historial = cur.fetchone()[0] is not None
 
     if hay_findings:
-        cur.execute("ALTER TABLE findings DISABLE TRIGGER USER;")
+        protegidas = ["findings"] + (["findings_historial"] if hay_historial else [])
+        for tabla in protegidas:
+            cur.execute(f"ALTER TABLE {tabla} DISABLE TRIGGER USER;")
         cur.execute(
-            "TRUNCATE findings, expected_findings, access_events, users "
+            f"TRUNCATE {', '.join(protegidas)}, expected_findings, access_events, users "
             "RESTART IDENTITY CASCADE;"
         )
-        cur.execute("ALTER TABLE findings ENABLE TRIGGER USER;")
+        for tabla in protegidas:
+            cur.execute(f"ALTER TABLE {tabla} ENABLE TRIGGER USER;")
     else:
         cur.execute(
             "TRUNCATE expected_findings, access_events, users "

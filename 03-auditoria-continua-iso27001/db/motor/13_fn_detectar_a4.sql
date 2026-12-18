@@ -8,6 +8,8 @@
 --   (el momento en que la persona aprueba lo que ella misma creo).
 --   * Crear y aprobar TRANSACCIONES DISTINTAS es legitimo (no se marca).
 --   * Creador y aprobador distintos en la misma tx es lo normal (no se marca).
+--   * Si la creacion o la aprobacion FALLARON (success = false), la
+--     operacion no se concreto: no se marca. Mismo criterio que A1 y A2.
 --
 -- Mismo patron que el resto: FUNCTION idempotente que devuelve los nuevos.
 -- ============================================================
@@ -21,12 +23,14 @@ BEGIN
         SELECT ap.event_id, ap.user_id, ap.transaction_id, ap.event_ts
         FROM access_events ap
         WHERE ap.event_type = 'approve_record'
+          AND ap.success                      -- la aprobacion se concreto
           AND EXISTS (
               SELECT 1
               FROM access_events cr
               WHERE cr.transaction_id = ap.transaction_id
                 AND cr.event_type = 'create_record'
                 AND cr.user_id = ap.user_id
+                AND cr.success                -- y la creacion tambien
           )
     ),
     nuevos AS (
