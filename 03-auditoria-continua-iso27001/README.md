@@ -148,7 +148,7 @@ Cada hallazgo conserva:
 * estado;
 * fecha de detección.
 
-La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y cada cambio queda registrado en la tabla `findings_historial`: quién lo hizo (usuario de la base), cuándo, el estado anterior y el nuevo. Así, marcar un hallazgo como falso positivo no lo esconde sin dejar rastro. Esa bitácora tampoco se puede borrar, editar ni vaciar. El alcance real de esta protección está en la sección "Limitaciones del análisis".
+La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y cada cambio queda registrado en la tabla `findings_historial`: quién lo hizo (usuario de la base), cuándo, el estado anterior y el nuevo. Así, marcar un hallazgo como falso positivo no lo esconde sin dejar rastro. Esa bitácora tampoco se puede borrar, editar ni vaciar, y no acepta registros agregados a mano: cada fila viene de un cambio de estado real. El alcance real de esta protección está en la sección "Limitaciones del análisis".
 
 ---
 
@@ -239,7 +239,7 @@ pytest
 Resultado esperado:
 
 ```text
-23 passed
+24 passed
 ```
 
 | Los tests verifican | Los tests todavía no verifican |
@@ -248,7 +248,7 @@ Resultado esperado:
 | Que no marque los casos de ruido legítimo | Que la severidad asignada sea la correcta |
 | Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
-| Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar ni vaciar | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
+| Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
 | Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ---
