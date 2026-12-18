@@ -1014,8 +1014,8 @@ else:
     with st.expander("Ver menciones de una norma",
                      icon=":material/manage_search:"):
         st.caption("Extractos del texto donde aparece cada término, con fuente "
-                   "(norma o anexo) y página. El monitor guarda hasta 3 "
-                   "menciones por fuente.")
+                   "(norma o anexo) y página. El monitor guarda hasta "
+                   f"{mon.MAX_MENCIONES} menciones por término y sección.")
         opciones = {}
         for idx, r in f.iterrows():
             clave = f"{r.cita} · {r.fecha}"

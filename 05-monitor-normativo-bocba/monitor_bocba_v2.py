@@ -197,10 +197,20 @@ PISO_MATERIA = {norm(m): nivel for nivel, ms in PISOS.items() for m in ms}
 # Reglas especiales por tipo de norma (se evaluan sobre el sumario/cita):
 #  - Designaciones y renuncias importan de Director General "para arriba"
 #    (DG, subsecretarios, secretarios, ministros, autoridades fuera de nivel).
+#  - Importa el CARGO, no el organismo: "designa como psicologa en la
+#    Subsecretaria de..." no es un cargo alto. Por eso el cargo tiene que venir
+#    justo despues de "como", "cargo de" o "designa", o ser "titular de" un
+#    organismo de ese rango.
 RE_ACTO_PERSONAL = re.compile(r"\b(design|renunci|cesa|cese)")
 RE_CARGO_ALTO = re.compile(
-    r"\b(director\w* general\w*|subsecretari\w+|secretari[oa]s?\b"
-    r"|ministr\w+|fuera de nivel)")
+    r"\b(?:como|cargo de|design\w*)\s+(?:"
+    r"(?:director\w* general\w*|subsecretari[oa]s?|secretari[oa]s?|ministr[oa]s?)\b"
+    r"|titular(?:es)? de(?:l| la)? (?:direccion general|subsecretaria|secretaria"
+    r"|ministerio|organismo fuera de nivel)\b)")
+
+# Menciones que se guardan por termino y seccion. Son 5 porque el puntaje suma
+# a partir de 5: asi el tablero llega al mismo resultado que el monitor.
+MAX_MENCIONES = 5
 
 
 def log(msg: str):
@@ -1409,7 +1419,12 @@ def procesar_dia(session, fecha, keywords_norm):
             return ("analizado", None, fallos)
 
         etiqueta_doc = cita if cita else (desc[:60] if desc else f"Doc {doc_id}")
-        relevancia, score = clasificar_relevancia(hits)
+        # Se puntua sobre lo mismo que se guarda: el tablero recalcula con el
+        # reporte y tiene que dar igual.
+        guardadas = {k: {"cuerpo": v["cuerpo"][:MAX_MENCIONES],
+                         "anexo": v["anexo"][:MAX_MENCIONES]}
+                     for k, v in hits.items()}
+        relevancia, score = clasificar_relevancia(guardadas, desc, cita)
         partes_log = []
         for k, b in hits.items():
             nc, na = len(b["cuerpo"]), len(b["anexo"])
@@ -1431,8 +1446,7 @@ def procesar_dia(session, fecha, keywords_norm):
             "url": info.get("url_norma") or f"{API}/getUrlDocument/{doc_id}/4",
             "anexos_urls": list(info.get("anexos", [])),
             "archivos": [str(a) for a in archivos],
-            "keywords": {k: {"cuerpo": v["cuerpo"][:3], "anexo": v["anexo"][:3]}
-                         for k, v in hits.items()},
+            "keywords": guardadas,
         }
         if fallos:
             hallazgo["incompleto"] = fallos
