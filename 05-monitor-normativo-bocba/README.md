@@ -37,7 +37,7 @@ El resultado es un criterio **explicable**: cada nivel se puede reconstruir a pa
 ## Stack técnico
 
 * **Python** — requests, PyMuPDF (`fitz`), ReportLab, pandas
-* **Streamlit** + **streamlit-aggrid** para el tablero (identidad visual basada en el sistema de diseño Obelisco V2 del GCBA)
+* **Streamlit** + **streamlit-aggrid** para el tablero (estilo visual basado en Obelisco V2, el sistema de diseño público del GCBA)
 * Persistencia en **JSON + caché de texto** (decisión deliberada: simple, portable y auditable a esta escala; migrar a PostgreSQL es evolución posible, no necesidad actual)
 * Automatización con el **Programador de tareas de Windows**
 
@@ -82,11 +82,11 @@ py -m unittest discover tests -v
 
 ## Salidas en PDF
 
-Tres productos por corrida del motor — la **edición institucional** (reducida: solo relevancia ALTA, filtrada automáticamente; requiere revisión antes de circular), la **gacetilla completa** agrupada por organismo con identidad Obelisco, y el **informe ejecutivo** con tablas por nivel:
+Tres productos por corrida del motor — la **edición reducida** (solo relevancia ALTA, filtrada automáticamente; requiere revisión antes de circular), la **gacetilla completa** agrupada por organismo, y el **informe ejecutivo** con tablas por nivel:
 
 <p align="center">
-  <img src="docs/gacetilla_institucional.png" width="32%" alt="Edición institucional (solo ALTA)">
-  <img src="docs/gacetilla_completa.png" width="32%" alt="Gacetilla completa estilo Obelisco">
+  <img src="docs/gacetilla_institucional.png" width="32%" alt="Edición reducida (solo ALTA)">
+  <img src="docs/gacetilla_completa.png" width="32%" alt="Gacetilla completa agrupada por organismo">
   <img src="docs/informe_ejecutivo.png" width="32%" alt="Informe ejecutivo por nivel de relevancia">
 </p>
 
