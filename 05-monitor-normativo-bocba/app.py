@@ -155,7 +155,10 @@ button[kind="primary"]:hover {
 section[data-testid="stSidebar"] details {
     border: none !important;
     background: transparent !important;
-    margin-bottom: 0.5rem;
+}
+/* Solapas mas juntas: con una abierta, las cuatro entran sin desplazarse. */
+[data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"]:has(> [data-testid="stLayoutWrapper"] > .st-key-acciones) {
+    gap: 0.55rem;
 }
 section[data-testid="stSidebar"] details summary {
     background: #336ACC;
@@ -177,6 +180,16 @@ section[data-testid="stSidebar"] details summary p {
 section[data-testid="stSidebar"] details summary svg {
     fill: #FFFFFF !important;
     color: #FFFFFF !important;
+}
+
+/* Buscar, Actualizar y Reiniciar quedan fijos al pie del panel: la solapa
+   abierta se desplaza por detras. Se fija la caja que los envuelve, porque
+   adentro de ella no tendrian lugar para moverse. */
+section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"]:has(> .st-key-acciones) {
+    position: sticky; bottom: 0; z-index: 10;
+}
+.st-key-acciones {
+    gap: 0.5rem; padding: 0.8rem 0; border-top: 1px solid rgba(127, 140, 160, 0.35);
 }
 
 /* KPIs (st.metric) como tarjetas Obelisco */
@@ -208,6 +221,11 @@ section[data-testid="stSidebar"] details summary svg {
 </style>
 """, unsafe_allow_html=True)
 st.markdown(robot.css_icono_de_actividad(), unsafe_allow_html=True)
+# Los botones fijos necesitan el fondo del panel, que cambia con el modo.
+_MODO = "dark" if st.context.theme.type == "dark" else "light"
+_FONDO = st.get_option(f"theme.{_MODO}.sidebar.backgroundColor")
+st.markdown(f"<style>.st-key-acciones {{background: {_FONDO};}}</style>",
+            unsafe_allow_html=True)
 
 
 def masthead():
@@ -279,7 +297,7 @@ def bienvenida(rango_txt, ultima):
         (abre el calendario para elegir las fechas que quieras).
         <br>&bull; <b>Qué</b>: filtrá por relevancia, temas o cualquier
         palabra clave — o buscá directo por <b>número de boletín</b> (si no
-        está en la biblioteca, la app te ofrece traerlo del BOCBA al momento).
+        está en la biblioteca, la app lo trae del BOCBA).
         <br>&bull; Cuando estés listo, tocá <b>Buscar</b>.
       </div>
       <div style="margin-top:1rem;padding:0.65rem 0.95rem;background:#ECF0F9;
@@ -593,6 +611,7 @@ fecha_min, fecha_max = min(FECHAS), max(FECHAS)
 # confiable. (Borrar las keys a mano no alcanza: el navegador a veces
 # "resucita" los valores viejos en la siguiente interaccion.)
 GEN = st.session_state.setdefault("filtros_gen", 0)
+SOLAPAS = ("Automatizar", "Cuándo", "Qué", "Cómo")
 
 
 def K(nombre):
@@ -603,6 +622,22 @@ def K(nombre):
 def _activar_busqueda():
     """Cualquier interaccion con un filtro saca la pantalla de bienvenida."""
     st.session_state["busqueda_activa"] = True
+
+
+def _una_sola_solapa(abierta):
+    """Al abrir una solapa del panel se cierran las demas."""
+    if st.session_state[K(f"solapa_{abierta}")]:
+        for otra in SOLAPAS:
+            if otra != abierta:
+                st.session_state[K(f"solapa_{otra}")] = False
+
+
+def solapa(nombre, icono):
+    """Una seccion plegable del panel. La app arranca con "Cuándo" abierta."""
+    clave = K(f"solapa_{nombre}")
+    st.session_state.setdefault(clave, nombre == "Cuándo")
+    return st.expander(nombre, icon=icono, key=clave,
+                       on_change=_una_sola_solapa, args=(nombre,))
 
 
 def _aplicar_rapida():
@@ -637,7 +672,7 @@ with st.sidebar:
     st.header("Filtros")
 
     # ---------------- AUTOMATIZACIÓN (arriba, siempre a mano) ----------------
-    with st.expander("Automatizar", icon=":material/smart_toy:", expanded=False):
+    with solapa("Automatizar", ":material/smart_toy:"):
         programador = hay_programador()
         estado, proxima = estado_automatizacion() if programador else ("", "")
         if not programador:
@@ -672,7 +707,7 @@ with st.sidebar:
             st.caption("Usa el Programador de tareas de Windows. No requiere que la "
                        "app quede abierta.")
 
-    with st.expander("Cuándo", icon=":material/calendar_month:", expanded=True):
+    with solapa("Cuándo", ":material/calendar_month:"):
         rapida = st.segmented_control(
             "Búsqueda rápida", ["Hoy", "Esta semana", "Rango completo"],
             default=None, key=K("f_rapida"), on_change=_aplicar_rapida,
@@ -703,7 +738,7 @@ with st.sidebar:
                 if desde > hasta:
                     desde, hasta = hasta, desde
 
-    with st.expander("Qué", icon=":material/search:", expanded=False):
+    with solapa("Qué", ":material/search:"):
         # Sin seleccion por defecto: el usuario decide si filtra o no.
         # Nada elegido (o 'TODAS') = se muestran los tres niveles.
         sel_rel = st.pills(
@@ -736,20 +771,24 @@ with st.sidebar:
                                 key=K("f_boletin"),
                                 on_change=_activar_busqueda)
 
-    with st.expander("Cómo", icon=":material/tune:", expanded=False):
+    with solapa("Cómo", ":material/tune:"):
         anexo_f = st.segmented_control("Anexos", ["Todas", "Con Anexo", "Sin Anexo"],
                                        default="Todas", key=K("f_anexos"),
                                        on_change=_activar_busqueda)
 
-    st.divider()
-    # Buscar siempre a la vista, coherente con la guia de la bienvenida.
-    # Desde la bienvenida muestra los resultados; con la busqueda ya activa
-    # es inocuo (los filtros se aplican solos), pero da la confirmacion
-    # explicita que el usuario espera.
-    if st.button("Buscar", icon=":material/search:", type="primary",
-                 use_container_width=True,
-                 help="Muestra los resultados con los filtros elegidos "
-                      "(sin filtros, muestra todo)."):
+    acciones = st.container(key="acciones")
+
+with acciones:
+    # Desde la bienvenida muestra los resultados. Con la busqueda ya activa los
+    # filtros se aplican solos, pero un boletin que no esta en la biblioteca se
+    # descarga recien al tocar este boton: tarda minutos y escribe en disco.
+    buscar = st.button("Buscar", icon=":material/search:", type="primary",
+                       use_container_width=True,
+                       help="Muestra los resultados con los filtros elegidos "
+                            "(sin filtros, muestra todo). Si pedís un N° de "
+                            "boletín que no está en la biblioteca, lo trae "
+                            "del BOCBA.")
+    if buscar:
         st.session_state["busqueda_activa"] = True
 
     # Los filtros se aplican solos al tocarlos (Streamlit re-ejecuta). Este
@@ -877,16 +916,19 @@ st.subheader(
 
 if f.empty:
     nro_txt = nro_bol.strip()
-    if nro_txt.isdigit():
-        # Busqueda por numero de boletin sin resultados: probablemente ese
-        # boletin nunca fue procesado -> ofrecer traerlo EN VIVO del BOCBA.
-        callout(f"El Boletín N° {nro_txt} no está en la biblioteca local "
-                "(todavía no fue procesado por el monitor). Podés traerlo "
-                "ahora mismo del BOCBA.", icono="cloud_download")
-        st.write("")
-        if st.button(f"Buscar el Boletín N° {nro_txt} en el BOCBA",
-                     icon=":material/cloud_download:", type="primary"):
+    # Un boletin sin normas detectadas no tiene filas, pero ya fue procesado.
+    procesados = set(df["nro_boletin"]) | {
+        str(dia.get("nro_boletin") or "") for dia in _cobertura.values()}
+    if nro_txt.isdigit() and nro_txt not in procesados:
+        if buscar:
             traer_boletin(int(nro_txt))
+        else:
+            callout(f"El Boletín N° {nro_txt} todavía no está en tu biblioteca. "
+                    "Tocá <b>Buscar</b> y lo traigo del BOCBA: la primera vez "
+                    "tarda unos minutos.", icono="cloud_download")
+    elif nro_txt and nro_txt in procesados:
+        callout(f"El Boletín N° {nro_txt} ya está en tu biblioteca, pero ninguna "
+                "de sus normas cumple con los demás filtros.", icono="search_off")
     else:
         callout("No se encontraron normas con estos filtros. "
                 "Probá ampliar el rango de fechas o quitar alguna condición.",
@@ -1048,16 +1090,20 @@ else:
     c_csv.download_button("CSV (Excel)", icon=":material/download:",
                           data=csv_bytes, file_name="resultados_bocba.csv",
                           mime="text/csv", use_container_width=True)
-    informe_f = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS)
-    pdf_bytes = generar_gacetilla_bytes(informe_f)
+    # Los PDF se arman recien al tocar el boton: con un mes de boletines tardan
+    # mas de 10 segundos, y antes se rehacian con cada cambio de filtro.
+    def informe_f():
+        return informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS)
+
     c_gace.download_button("Gacetilla completa", icon=":material/download:",
-                           data=pdf_bytes, file_name="gacetilla_bocba.pdf",
+                           data=lambda: generar_gacetilla_bytes(informe_f()),
+                           file_name="gacetilla_bocba.pdf",
                            mime="application/pdf", use_container_width=True,
                            help="Todas las normas filtradas, agrupadas por "
-                                "organismo (estilo Obelisco).")
-    inst_bytes = generar_reducida_bytes(informe_f)
+                                "organismo (estilo Obelisco). Se arma al "
+                                "tocarla: con muchos boletines puede tardar.")
     c_inst.download_button("Edición reducida", icon=":material/download:",
-                           data=inst_bytes,
+                           data=lambda: generar_reducida_bytes(informe_f()),
                            file_name="gacetilla_reducida.pdf",
                            mime="application/pdf", use_container_width=True,
                            help="Solo las normas ALTA. Requiere revisión "
