@@ -1,0 +1,66 @@
+# Corre los tests en cada pull request y en cada cambio de main.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor-bocba:
+    name: P5 Monitor BOCBA (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: 05-monitor-normativo-bocba
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: 05-monitor-normativo-bocba/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -X utf8 -m unittest discover tests -v
+
+  auditoria-iso27001:
+    name: P3 Auditoría ISO 27001 (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: auditor
+          POSTGRES_PASSWORD: solo_para_tests   # base descartable: se borra al terminar
+          POSTGRES_DB: iso27001
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U auditor -d iso27001"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://auditor:solo_para_tests@localhost:5432/iso27001
+    defaults:
+      run:
+        working-directory: 03-auditoria-continua-iso27001
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: 03-auditoria-continua-iso27001/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest

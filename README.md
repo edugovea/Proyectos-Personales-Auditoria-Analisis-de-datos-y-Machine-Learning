@@ -1,5 +1,7 @@
 # Proyectos Personales — Auditoría, Análisis de Datos y Machine Learning
 
+[![Tests](https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/tests.yml/badge.svg)](https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/tests.yml)
+
 Profesional de auditoría en transición hacia Data Analytics y Data Science, combinando experiencia en control interno y calidad de datos con herramientas modernas de análisis, machine learning y business intelligence.
 
 Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo y la automatización.
@@ -149,8 +151,16 @@ Tres capas incrementales, cada una construible y defendible por separado:
 - **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 - **Análisis y ML:** Pandas, NumPy, Scikit-Learn, Hugging Face Transformers · *(próximamente: LLM / embeddings)*
 - **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn, Streamlit
-- **Ingeniería:** pytest, unittest, Docker (opcional, en el P3) · *(previstos: GitHub Actions/CI en el P6 y n8n en el P7)*
+- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3 y del P5 en cada cambio), Docker (opcional, en el P3) · *(previsto: n8n en el P7)*
 - **Gestión:** Git, GitHub, Jira
+
+## 📄 Licencia
+
+El código se publica con [licencia MIT](LICENSE). Los datos no están incluidos en el repositorio y conservan la licencia de su fuente:
+
+- **Online Retail II** (P1): [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/502/online+retail+ii), CC BY 4.0.
+- **Brazilian E-Commerce Public Dataset by Olist** (P2 y P4): [Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce), CC BY-NC-SA 4.0, que no permite el uso comercial.
+- **Boletín Oficial de la Ciudad de Buenos Aires** (P5): información pública.
 
 ## 👤 Autor
 
