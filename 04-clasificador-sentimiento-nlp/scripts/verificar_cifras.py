@@ -18,7 +18,8 @@ import sys
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score
+from sklearn.metrics import (accuracy_score, confusion_matrix, precision_recall_curve,
+                             precision_score, recall_score)
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
 
@@ -70,11 +71,17 @@ def main():
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42, stratify=y
     )
-    y_pred = nuevo_modelo().fit(X_train, y_train).predict(X_test)
+    base = nuevo_modelo().fit(X_train, y_train)
+    y_pred = base.predict(X_test)
     acc_base = accuracy_score(y_test, y_pred)
     controlar("Matriz de confusión", confusion_matrix(y_test, y_pred).tolist(),
               [[2058, 120], [436, 4870]])
     controlar("Errores en test", int((y_test != y_pred).sum()), 556)
+
+    # A igual precisión que BERTimbau (0,91), cuántas quejas detecta el modelo lineal
+    precision, recall, _ = precision_recall_curve(y_test == 0, base.predict_proba(X_test)[:, 0])
+    controlar("Recall de la clase negativa con precision 0,91",
+              round(recall[precision >= 0.91].max(), 2), 0.78)
 
     # Sin pesos de clase, para comparar con BERTimbau en igualdad de condiciones
     y_sin = nuevo_modelo(pesos=None).fit(X_train, y_train).predict(X_test)
