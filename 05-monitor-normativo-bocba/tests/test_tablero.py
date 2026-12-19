@@ -7,6 +7,7 @@ Uso (parado en 05-monitor-normativo-bocba):
 """
 import contextlib
 import io
+import itertools
 import json
 import os
 import shutil
@@ -58,9 +59,11 @@ class TableroTest(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def reporte(self, nombre, ejecucion, hallazgos=(), etiquetas=("auditoria",), **dia):
+        """Como los reportes viejos: docs_analizados es todo lo que listo la API."""
         (self.reportes / f"reporte_{nombre}.json").write_text(
             json.dumps({"ejecucion": ejecucion, "etiquetas": list(etiquetas), "siglas": [],
                         "dias": [{"fecha": "06/07/2026", "nro_boletin": "7403",
+                                  "docs_analizados": 9,
                                   "hallazgos": list(hallazgos), **dia}]}),
             encoding="utf-8")
 
@@ -144,6 +147,9 @@ class TableroTest(unittest.TestCase):
     def test_una_corrida_peor_no_tapa_a_una_completa(self):
         for nombre, hallazgos, dia in (
                 ("incompleta", self.COMPLETA[:1], self.fallidos(2)),
+                # La API listo menos documentos, y esos se leyeron todos.
+                ("recortada", self.COMPLETA[:1],
+                 {"docs_detectados": 4, "docs_analizados": 4, "docs_fallidos": []}),
                 ("sin boletin", [], {"sin_boletin": True})):
             # Los reportes viejos no registran fallos: tampoco se tapan.
             for control in ({"docs_fallidos": []}, {}):
@@ -164,6 +170,20 @@ class TableroTest(unittest.TestCase):
         at = self.abrir()
         self.assertEqual(self.normas(at), ["R 1", "R 2", "R 3"])
         self.assertTrue(any("1 de 9 documentos" in w.value for w in at.warning))
+
+    def test_una_recortada_no_tapa_a_una_con_un_solo_fallo(self):
+        self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA, **self.fallidos(1))
+        self.reporte("b", "2026-12-18T10:00:00", self.COMPLETA[:1],
+                     docs_detectados=4, docs_fallidos=[])
+        self.assertEqual(self.normas(self.abrir()), ["R 1", "R 2", "R 3"])
+
+    def test_los_documentos_sin_texto_no_restan(self):
+        # Los reportes viejos no los informan: si restaran, una corrida nueva
+        # igual de buena perderia solo por decirlo.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Versión vieja")])
+        self.reporte("b", "2026-12-18T10:00:00", [hallazgo(1, "Versión nueva")],
+                     docs_detectados=9, docs_analizados=6, docs_sin_texto=3, docs_fallidos=[])
+        self.assertEqual(self.normas(self.abrir()), ["Versión nueva"])
 
     def test_una_corrida_completa_reemplaza_a_una_incompleta(self):
         self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA[:1], **self.fallidos(2))
@@ -239,16 +259,20 @@ class TableroTest(unittest.TestCase):
 
     def test_traer_un_boletin_a_medias_no_pisa_el_completo(self):
         completa = [hallazgo(1, "R 1"), hallazgo(2, "R 2"), hallazgo(3, "R 3")]
-        for traer in (self.traer_desde_la_consola, self.traer_desde_el_tablero):
-            with self.subTest(traer.__name__):
+        casos = (("falla una descarga", 2, [900002]),
+                 ("la API lista una norma menos", 3, []))
+        for traer, (caso, listados, falla) in itertools.product(
+                (self.traer_desde_la_consola, self.traer_desde_el_tablero), casos):
+            with self.subTest(traer.__name__, caso=caso):
+                st.cache_data.clear()
+                shutil.rmtree(self.reportes)
+                self.reportes.mkdir()
                 # En el reporte viejo el N° figura vacio: por eso se lo pide.
                 self.reporte("10-12-2026", "2026-12-10T10:00:00", completa,
-                             fecha="10/12/2026", nro_boletin="", docs_fallidos=[])
-                with self.simular_boletin(falla=[900002]):
+                             fecha="10/12/2026", nro_boletin="", docs_analizados=listados)
+                with self.simular_boletin(falla=falla):
                     traer()
                 self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 3)
-                for p in self.reportes.glob("raw_*.json"):
-                    p.unlink()
 
     # --- filtro por numero de boletin --------------------------------------
     def test_el_numero_de_boletin_se_busca_literal(self):
