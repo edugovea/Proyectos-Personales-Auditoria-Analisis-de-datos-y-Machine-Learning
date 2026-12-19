@@ -144,15 +144,27 @@ Sobre los 556 errores del modelo lineal:
   acertaba. Por eso su total es 365 (253 que persisten + 112 nuevos) y no 253: mejorar
   en un tipo de reseña no garantiza no empeorar en otro.
 
-### 4.2 El "mejor" modelo depende de la métrica de negocio
+### 4.2 A igual precisión, BERTimbau detecta más quejas
 
-Un matiz central para la decisión: en la métrica que este proyecto prioriza — el
-**recall de la clase negativa** (no perderse quejas) — el modelo lineal, tal como se
-entrenó, es levemente superior (0.94 vs 0.92). BERTimbau gana en todo lo demás,
-especialmente en reducir falsas alarmas (+8 pts de precision negativa).
+En la métrica que este proyecto prioriza, el **recall de la clase negativa** (no perderse
+quejas), el modelo lineal parece levemente superior (0.94 vs 0.92). Pero los dos modelos no
+están en el mismo punto: el lineal marca más reseñas como negativas, y por eso encuentra más
+quejas y también da más falsas alarmas (precision 0.83 vs 0.91).
 
-Esa ventaja **viene de la ponderación de clases, no del tipo de modelo**. Se midió
-entrenando el mismo modelo lineal sin pesos:
+Para compararlos en igualdad de condiciones se movió el punto de corte del modelo lineal
+hasta llegar a la precisión de BERTimbau:
+
+| Modelo, con precision negativa de 0.91 | Recall negativo |
+|---|---|
+| Lineal con pesos, corte ajustado | 0.78 |
+| BERTimbau | **0.92** |
+
+Con la misma proporción de falsas alarmas, BERTimbau detecta 14 puntos más de quejas. El
+corte se buscó sobre el mismo test, así que la cifra del lineal es la mejor posible para esa
+precisión.
+
+La ventaja aparente del lineal **viene de la ponderación de clases, no del tipo de modelo**.
+Se midió entrenando el mismo modelo lineal sin pesos:
 
 | Modelo | Recall negativo | Precision negativo | Errores en test |
 |---|---|---|---|
@@ -162,14 +174,13 @@ entrenando el mismo modelo lineal sin pesos:
 
 Sin pesos en ninguno de los dos, BERTimbau supera al lineal también en recall. La
 ponderación cambia falsas alarmas por quejas detectadas, que es lo que este proyecto
-busca. **No se midió** BERTimbau con pesos: es posible que así también supere al modelo
-base en recall.
+busca. **No se midió** BERTimbau con pesos ni con otro punto de corte: es posible que así
+también supere al modelo base en recall.
 
-A eso se suma el costo operativo: la regresión logística entrena en segundos en CPU;
+Lo que puede inclinar la decisión hacia el lineal es el costo operativo: la regresión logística entrena en segundos en CPU;
 BERTimbau requirió unos 5 minutos de entrenamiento en GPU (T4) y su inferencia es órdenes de magnitud más
-lenta. Para un tablero de alertas de reclamos donde el recall negativo manda y el
-volumen es alto, el modelo lineal es defendible; para clasificación de propósito
-general con menos falsas alarmas, el transformer justifica su costo.
+lenta. Si hay GPU disponible, conviene BERTimbau. Si no la hay, o el volumen es muy alto, el
+modelo lineal es defendible, sabiendo que su 0.94 de recall se paga con más falsas alarmas.
 
 ## 5. Limitaciones y sesgos
 
@@ -201,10 +212,9 @@ general con menos falsas alarmas, el transformer justifica su costo.
    prueba: el contexto resuelve el 54% de los errores y el 46% restante persiste en los
    dos modelos probados. Entre los que persisten hay etiquetas ruidosas, pero también
    reseñas mixtas que ninguno resuelve.
-4. La elección de modelo depende de la métrica de negocio: para maximizar detección de
-   quejas a bajo costo, el lineal con clases ponderadas es defendible; para minimizar
-   falsas alarmas, el transformer justifica su costo computacional. En igualdad de
-   condiciones (los dos sin pesos), BERTimbau es superior en todas las métricas medidas.
+4. **BERTimbau es el mejor modelo:** con la misma precisión (0.91) detecta el 92% de las
+   quejas, contra el 78% del lineal. La razón para elegir el lineal es el costo (entrena
+   en segundos y no necesita GPU), no la calidad de detección.
 
 **Extensión posible:** re-etiquetar a mano una muestra para medir la concordancia
 texto-estrellas y estimar con precisión la tasa de ruido de etiquetado.

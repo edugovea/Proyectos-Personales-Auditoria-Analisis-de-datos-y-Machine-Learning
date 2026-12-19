@@ -41,7 +41,9 @@ El proyecto se dividió en fases lógicas para asegurar la reproducibilidad del 
 El análisis inicial reflejó una fuerte asimetría en la cartera: el segmento de clientes clasificado manualmente como **"Campeones"** representa únicamente el **21,4%** de la base de usuarios, pero concentra el **69% de la facturación neta** (£11,3M).
 
 ### 2. Comportamiento de Retención y Estacionalidad
-El análisis de cohortes demostró que la cohorte inicial de diciembre de 2009 retiene un ~35% de sus clientes al primer mes, mientras que las cohortes posteriores promedian entre un 20% y un 25%. Sin embargo, se identificó un patrón estacional crítico: en el mes 11 de seguimiento (noviembre de 2010), la retención de la cohorte inicial repuntó al **49.5%**, evidenciando una fuerte reactivación motivada por las compras pre-navideñas.
+Las cohortes de 2010 y 2011 retienen en promedio un **21%** de sus clientes al primer mes (entre 9% y 32% según la cohorte). La de diciembre de 2009 retiene un 35%, pero **no es comparable**: el dataset empieza ese mes, así que reúne a todos los que compraron entonces, incluidos clientes que ya venían comprando antes. Su retención mide a una cartera con clientes anteriores, no a clientes nuevos.
+
+Esa misma cohorte muestra un patrón estacional: noviembre es su mes más alto en los dos años (**49,5%** en 2010 y 40,7% en 2011). Es compatible con las compras previas a Navidad, aunque la causa no se midió.
 
 ![Matriz de retención por cohortes](reports/heatmap_cohortes.png)
 
@@ -51,9 +53,13 @@ Para elegir el número de clusters ($K$), se evaluó la inercia del modelo media
 ![Método del codo](reports/metodo_del_codo.png)
 
 El algoritmo K-Means ($K=4$) coincidió con los extremos de la segmentación manual (puso al 92% de los "Perdidos" en el grupo "Inactivos") pero aportó mayor profundidad analítica en las zonas grises:
-* **Segmentación de Leales:** Las reglas tradicionales agrupaban a 1.348 clientes como "Leales". El algoritmo identificó una división dentro de este grupo: 570 seguían activos (grupo "Recientes", unos 25 días sin comprar), mientras que **619 clientes que suman £1,14M netos llevaban en promedio unos 3,6 meses sin comprar** (grupo "Se enfrían"), lo que los vuelve candidatos a acciones de reactivación. Los otros 159 quedaron en los dos grupos restantes. El grupo "Se enfrían" completo reúne 1.525 clientes de varios segmentos, con £2,6M netos y unos 7,6 meses sin comprar en promedio.
+* **Segmentación de Leales:** Las reglas agrupan a 1.348 clientes como "Leales". El algoritmo dividió ese grupo: 570 seguían activos (grupo "Recientes", unos 25 días sin comprar), mientras que **619 clientes que suman £1,14M netos llevaban en promedio unos 3,6 meses sin comprar** (grupo "Se enfrían"), lo que los vuelve candidatos a acciones de reactivación. Los otros 159 quedaron en los dos grupos restantes. El grupo "Se enfrían" completo reúne 1.525 clientes de varios segmentos, con £2,6M netos y unos 7,6 meses sin comprar en promedio.
+* **Qué aporta y qué no:** el enfriamiento **ya se veía en las reglas**. De esos 619 clientes, 586 (95%) tenían un puntaje de recencia de 3 sobre 5; la etiqueta "Leales" los ocultaba porque junta los puntajes 3, 4 y 5. Para encontrarlos alcanzaba con separar a los de puntaje 3. Lo que suma el K-Means es dividir a esos 774 por su valor: los 586 que se enfrían tienen una mediana de 5 compras y £1.525 netos, contra 11 compras y £3.901 de los otros 188.
 
-**Límite:** las anulaciones se restan por cliente, porque el dataset no indica a qué factura corresponde cada una. Por eso la frecuencia todavía cuenta como compra una factura que después se anuló.
+**Límites:**
+
+* Las anulaciones se restan por cliente, porque el dataset no indica a qué factura corresponde cada una. Por eso la frecuencia todavía cuenta como compra una factura que después se anuló.
+* Los montos incluyen cargos que no son productos, como envíos (`POST`), ajustes manuales (`M`) y pruebas (`TEST001`): 2.848 líneas por £306.236, el 1,8% de la facturación bruta. No se excluyeron.
 
 ![Segmentación K-Means](reports/clusters_kmeans.png)
 
