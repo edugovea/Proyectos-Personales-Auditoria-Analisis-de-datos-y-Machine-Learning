@@ -24,6 +24,7 @@ import buscar_palabra
 import monitor_bocba_v2 as m
 
 FECHA = "06-07-2026"
+GUARDA_PDF = m.GUARDAR_NORMATIVAS   # el valor real: setUp lo cambia
 KEYWORDS = [("ciberseguridad", "ciberseguridad", False)]
 
 
@@ -254,6 +255,19 @@ class CoberturaTest(unittest.TestCase):
         nueva = self.dir / "nueva"
         with mock.patch.multiple(m, CARPETA=nueva, CACHE_PDF=nueva / "cache"):
             self.assertEqual(len(self.dia()["hallazgos"]), 1)
+
+    def test_cada_norma_se_baja_una_sola_vez_y_no_se_archiva(self):
+        # Archivar los PDF ocupaba unos 93 MB por boletin y los bajaba de nuevo.
+        self.api = boletin(norma(900001, ["https://x/anexo"]))
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad"),
+                    "https://x/anexo": pdf("ciberseguridad")}
+        with mock.patch.object(m, "GUARDAR_NORMATIVAS", GUARDA_PDF), \
+                mock.patch.object(m, "_http_get", side_effect=m._http_get) as http:
+            hallazgo = self.dia()["hallazgos"][0]
+        self.assertEqual(sorted(c.args[1] for c in http.call_args_list), sorted(self.web))
+        self.assertFalse((self.dir / "normativas").exists())
+        self.assertEqual(hallazgo["url"], "https://x/norma/900001")
+        self.assertEqual(hallazgo["anexos_urls"], ["https://x/anexo"])
 
     def test_el_reporte_no_guarda_la_ruta_de_la_pc(self):
         self.api = boletin(norma(900001))
