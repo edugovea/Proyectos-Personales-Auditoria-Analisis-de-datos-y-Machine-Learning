@@ -487,8 +487,8 @@ def avisos_cobertura(informe):
                           "que no haya novedades: hay que volver a procesar esa fecha.")
             continue
         if dia.get("ultima_incompleta"):
-            avisos.append(f"Boletín del {fecha}: la última corrida no trajo el boletín "
-                          "completo; se muestra una anterior, que leyó más.")
+            avisos.append(f"Boletín del {fecha}: la última corrida leyó menos "
+                          "documentos; se muestra una anterior, que leyó más.")
         total = dia.get("docs_detectados", 0)
         fallidos = dia.get("docs_fallidos", [])
         if fallidos:
@@ -539,14 +539,18 @@ def leer_reportes(carpeta):
 
 def _calidad(dia):
     """
-    Para comparar corridas de una fecha: con error < sin boletin < incompleta
-    (mejor cuantos menos documentos fallaron) < completa. Los reportes viejos no
-    registran fallos: cuentan como completos, para no ocultar lo que tienen.
+    Para comparar corridas de una fecha: con error < sin boletin < con boletin,
+    y ahi gana la que leyo mas documentos. Se cuenta sobre los que listo la API:
+    si un dia lista de menos, leerlos todos no es haber leido el boletin entero.
+    Los reportes viejos guardaban ese total en docs_analizados. Los documentos
+    sin texto no restan: un PDF escaneado da lo mismo en todas las corridas.
     """
-    fallidos = len(dia.get("docs_fallidos") or [])
-    nivel = (0 if dia.get("error") else 1 if dia.get("sin_boletin")
-             else 2 if fallidos else 3)
-    return nivel, -fallidos
+    if dia.get("error"):
+        return 0, 0
+    if dia.get("sin_boletin"):
+        return 1, 0
+    listados = dia.get("docs_detectados", dia.get("docs_analizados", 0))
+    return 2, listados - len(dia.get("docs_fallidos") or [])
 
 
 def dias_vigentes(informes):
