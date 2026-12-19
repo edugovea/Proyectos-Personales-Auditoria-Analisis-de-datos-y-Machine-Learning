@@ -166,7 +166,10 @@ INCLUIR_ANEXOS = True
 INCLUIR_VARIANTES = True
 MAX_WORKERS = 8       # descargas en paralelo (subir/bajar segun tu conexion)
 REINTENTOS = 2        # reintentos ante errores 5xx / red intermitente
-GUARDAR_NORMATIVAS = True   # descargar el PDF de cada norma que matchee
+# True archiva el PDF de cada norma que matchee: unos 93 MB por boletin. No hace
+# falta para analizar, porque el texto queda en cache_pdf/ y el reporte guarda el
+# enlace oficial.
+GUARDAR_NORMATIVAS = False
 
 
 # ----------------------------------------------------------------------
