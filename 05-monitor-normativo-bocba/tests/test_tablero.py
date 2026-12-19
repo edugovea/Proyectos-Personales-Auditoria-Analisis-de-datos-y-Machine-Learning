@@ -21,6 +21,7 @@ from unittest import mock
 
 import fitz
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 from streamlit.testing.v1 import AppTest
 
 PROYECTO = Path(__file__).resolve().parent.parent
@@ -75,6 +76,13 @@ class TableroTest(unittest.TestCase):
             at.run()
         elif buscar:
             next(b for b in at.button if b.label == "Buscar").click()
+            at.run()
+        self.assertEqual([e.value for e in at.exception], [])
+        return at
+
+    def tocar(self, at, etiqueta):
+        next(b for b in at.button if b.label == etiqueta).click()
+        with contextlib.redirect_stdout(io.StringIO()):
             at.run()
         self.assertEqual([e.value for e in at.exception], [])
         return at
@@ -139,11 +147,7 @@ class TableroTest(unittest.TestCase):
 
     def test_sin_normas_igual_se_puede_traer_un_boletin(self):
         with self.simular_boletin():
-            at = self.abrir(boletin="7500")
-            next(b for b in at.button if b.label == "Buscar en el BOCBA").click()
-            with contextlib.redirect_stdout(io.StringIO()):
-                at.run()
-        self.assertEqual([e.value for e in at.exception], [])
+            self.tocar(self.abrir(boletin="7500"), "Buscar en el BOCBA")
         self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 2)
 
     def test_una_fecha_ilegible_no_rompe_el_tablero(self):
@@ -231,23 +235,32 @@ class TableroTest(unittest.TestCase):
         self.assertEqual(self.normas(at), ["R 1", "R 2", "R 3"])
         self.assertEqual([w.value for w in at.warning], [])
 
+    def informe_del_pdf(self):
+        """Lo que recibe la gacetilla al descargarla. Antes de eso no se arma nada:
+        con un mes de boletines, los dos PDF tardan mas de 10 segundos."""
+        botones = {}
+        with mock.patch.object(DeltaGenerator, "download_button",
+                               lambda _, etiqueta, **kw: botones.update({etiqueta: kw["data"]})), \
+                mock.patch.object(mon, "generar_pdf_gacetilla_reducida") as reducida, \
+                mock.patch.object(mon, "generar_pdf_gacetilla",
+                                  side_effect=lambda inf, ruta: ruta.write_bytes(b"x")) as g:
+            self.abrir()
+            g.assert_not_called()
+            reducida.assert_not_called()
+            self.assertEqual(botones["Gacetilla completa"](), b"x")
+        return g.call_args.args[0]
+
     def test_los_terminos_salen_de_la_corrida_mas_nueva(self):
         self.reporte("a", "2026-12-18T10:00:00", [hallazgo(1, "R 1")], ["nuevos"])
         self.reporte("b", "2026-07-06T10:00:00", [hallazgo(1, "R 1")], ["viejos"])
-        with mock.patch.object(mon, "generar_pdf_gacetilla",
-                               side_effect=lambda inf, ruta: ruta.write_bytes(b"x")) as g:
-            self.abrir()
-        self.assertEqual(g.call_args.args[0]["etiquetas"], ["nuevos"])
+        self.assertEqual(self.informe_del_pdf()["etiquetas"], ["nuevos"])
 
     def test_las_fechas_del_pdf_van_en_orden(self):
         # La Ley (ALTA) encabeza la tabla, pero no tiene que encabezar el periodo.
         for nombre, fecha, cita in (("a", "03/07/2026", "Ley 1"), ("b", "01/07/2026", "R 1"),
                                     ("c", "30/06/2026", "R 2"), ("d", "06/07/2026", "R 3")):
             self.reporte(nombre, "2026-07-06T10:00:00", [hallazgo(1, cita)], fecha=fecha)
-        with mock.patch.object(mon, "generar_pdf_gacetilla",
-                               side_effect=lambda inf, ruta: ruta.write_bytes(b"x")) as g:
-            self.abrir()
-        self.assertEqual([d["fecha"] for d in g.call_args.args[0]["dias"]],
+        self.assertEqual([d["fecha"] for d in self.informe_del_pdf()["dias"]],
                          ["30/06/2026", "01/07/2026", "03/07/2026", "06/07/2026"])
 
     # --- traer un boletin por numero ----------------------------------------
@@ -274,11 +287,7 @@ class TableroTest(unittest.TestCase):
         return json.loads(ruta.read_text(encoding="utf-8"))
 
     def traer_desde_el_tablero(self):
-        at = self.abrir(boletin="7500")
-        next(b for b in at.button if b.label.startswith("Buscar el Boletín")).click()
-        with contextlib.redirect_stdout(io.StringIO()):
-            at.run()
-        self.assertEqual([e.value for e in at.exception], [])
+        self.tocar(self.abrir(boletin="7500"), "Buscar")
 
     def traer_desde_la_consola(self):
         with mock.patch.object(sys, "argv", ["buscar_bocba", "7500"]), \
@@ -313,16 +322,66 @@ class TableroTest(unittest.TestCase):
                     traer()
                 self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 3)
 
+    def test_el_boletin_se_descarga_recien_al_tocar_buscar(self):
+        # Escribir el numero y salir del campo no alcanza: tarda minutos.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        with self.simular_boletin():
+            at = self.abrir(boletin="7500")
+            self.assertFalse((self.reportes / "reporte_10-12-2026.json").exists())
+            self.assertIn("Tocá <b>Buscar</b>", " ".join(m.value for m in at.markdown))
+            self.tocar(at, "Buscar")
+        self.assertEqual(sorted(self.normas(at)), ["R 900001", "R 900002"])
+
+    def test_no_vuelve_a_bajar_un_boletin_ya_procesado(self):
+        # Sin filas en la tabla, pero por el filtro o porque no tuvo normas.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        self.reporte("b", "2026-07-06T10:00:00", fecha="03/07/2026", nro_boletin="7402")
+        for numero in ("7403", "7402"):
+            with self.subTest(numero), mock.patch.object(mon, "resolver_fecha_boletin") as api:
+                at = self.abrir(boletin=numero)
+                next(p for p in at.button_group if p.label == "Relevancia").set_value(["ALTA"])
+                self.tocar(at.run(), "Buscar")
+                self.assertEqual(self.normas(at), [])
+                api.assert_not_called()
+                self.assertIn("ya está en tu biblioteca",
+                              " ".join(m.value for m in at.markdown))
+
+    # --- panel de filtros ---------------------------------------------------
+    def solapas(self, at):
+        # AppTest llama "status" a los expander que tienen icono.
+        return at.sidebar.status
+
+    def abiertas(self, at):
+        return [n for n in ("Automatizar", "Cuándo", "Qué", "Cómo")
+                if at.session_state[f"solapa_{n}_{at.session_state['filtros_gen']}"]]
+
+    def test_una_sola_solapa_abierta_a_la_vez(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        at = self.abrir()
+        self.assertEqual(self.abiertas(at), ["Cuándo"])
+        for nombre in ("Qué", "Automatizar", "Cómo"):
+            # AppTest no sabe abrir solapas: se le manda lo mismo que el navegador.
+            estados = at._tree.get_widget_states()
+            estados.widgets.add(
+                id=next(s.proto.id for s in self.solapas(at) if s.label == nombre),
+                bool_value=True)
+            at._run(estados)
+            self.assertEqual([e.value for e in at.exception], [])
+            self.assertEqual(self.abiertas(at), [nombre])
+        self.assertEqual(self.abiertas(self.tocar(at, "Reiniciar búsqueda")), ["Cuándo"])
+
+    def test_buscar_actualizar_y_reiniciar_estan_fuera_de_las_solapas(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        at = self.abrir()
+        dentro = {b.label for s in self.solapas(at) for b in s.button}
+        self.assertEqual({b.label for b in at.sidebar.button} - dentro,
+                         {"Buscar", "Actualizar datos", "Reiniciar búsqueda"})
+
     # --- el robot del buscador ----------------------------------------------
     def traer_con_robot(self, **simulado):
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
         with self.simular_boletin(), mock.patch.multiple(mon, **simulado):
-            at = self.abrir(boletin="7500")
-            next(b for b in at.button if b.label.startswith("Buscar el Boletín")).click()
-            with contextlib.redirect_stdout(io.StringIO()):
-                at.run()
-        self.assertEqual([e.value for e in at.exception], [])
-        return at
+            return self.tocar(self.abrir(boletin="7500"), "Buscar")
 
     def robot(self, at):
         textos = " ".join(m.value for m in at.markdown)
