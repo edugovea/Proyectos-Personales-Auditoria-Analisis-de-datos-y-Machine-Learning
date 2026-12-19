@@ -516,14 +516,47 @@ with st.spinner("Cargando reportes…"):
 
 masthead()
 
-if df.empty:
-    st.warning("No hay reportes en `reportes_bocba/`. Corré primero el monitor:  "
-               "`py monitor_bocba_v2.py`", icon=":material/folder_off:")
+
+def sin_normas():
+    """
+    Pantalla para cuando no hay ninguna norma que mostrar. Dice por que: falta
+    correr el monitor, la consulta fallo, o se leyo todo y no hubo novedades.
+    """
+    dias = list(cargar_cobertura().values())
+    if dias:
+        avisos = mon.avisos_cobertura({"dias": dias})
+        if avisos:
+            st.warning("\n\n".join(avisos), icon=":material/warning:")
+        st.info(mon.frase_sin_resultados(
+            {"dias": dias}, "Los boletines procesados no tienen normas detectadas."),
+            icon=":material/info:")
+    elif any(CARPETA.glob("reporte_*.json")):
+        st.warning("Los reportes guardados no tienen una fecha válida. Volvé a "
+                   "correr el monitor:  `py monitor_bocba_v2.py`",
+                   icon=":material/warning:")
+    else:
+        st.warning("No hay reportes en `reportes_bocba/`. Corré primero el monitor:  "
+                   "`py monitor_bocba_v2.py`", icon=":material/folder_off:")
+
+    if st.button("Actualizar datos", icon=":material/refresh:"):
+        st.cache_data.clear()
+        st.rerun()
+    st.write("También podés traer un boletín por su número:")
+    numero = st.text_input("N° de Boletín", placeholder="ej: 7234").strip()
+    if st.button("Buscar en el BOCBA", icon=":material/cloud_download:", type="primary"):
+        if numero.isdigit():
+            traer_boletin(int(numero))
+        else:
+            st.error("Escribí el número del boletín, solo con dígitos.")
+
+
+FECHAS = [] if df.empty else [d for d in df["fecha_dt"] if pd.notna(d)]
+if not FECHAS:
+    sin_normas()
     footer()
     st.stop()
 
-fecha_min = min(d for d in df["fecha_dt"] if d)
-fecha_max = max(d for d in df["fecha_dt"] if d)
+fecha_min, fecha_max = min(FECHAS), max(FECHAS)
 
 # "Generacion" de filtros: al Reiniciar busqueda se incrementa y TODOS los
 # widgets renacen con keys nuevas -> vuelven a sus defaults de forma
@@ -733,7 +766,7 @@ def _fecha_visible(fecha, dia):
     """Dentro del filtro, o una consulta fallida posterior a los datos cargados."""
     d = datetime.strptime(fecha, "%d/%m/%Y").date()
     return (not (desde and hasta) or desde <= d <= hasta
-            or (bool(dia.get("error")) and d > fecha_max))
+            or (bool(dia.get("error") or dia.get("ultima_fallida")) and d > fecha_max))
 
 
 _cobertura = cargar_cobertura()
@@ -868,7 +901,12 @@ else:
                       "caseSensitive": False, "textMatcher": matcher_sin_tilde,
                       "buttons": []},
         floatingFilterComponentParams={"suppressFilterButton": True})
-    gob.configure_column("Fecha", width=110, minWidth=100)
+    # La fecha es texto dd/mm/aaaa: sin esto, 01/07 quedaba antes que 08/06.
+    gob.configure_column("Fecha", width=110, minWidth=100, comparator=JsCode("""
+        function(a, b){
+          const clave = s => (s || '').split('/').reverse().join('');
+          return clave(a).localeCompare(clave(b));
+        }"""))
     gob.configure_column("Descripción", flex=2, minWidth=240,
                          tooltipField="Descripción")
     # Etiquetas como badges Obelisco (chips). El filtro sigue trabajando sobre

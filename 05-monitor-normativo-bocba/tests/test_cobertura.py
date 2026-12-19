@@ -20,6 +20,7 @@ from unittest import mock
 import fitz
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import buscar_palabra
 import monitor_bocba_v2 as m
 
 FECHA = "06-07-2026"
@@ -309,6 +310,42 @@ class CoberturaTest(unittest.TestCase):
     def test_la_fecha_pedida_se_guarda_siempre_igual(self):
         r = self.con_fecha("06/07/2026", pedida="6-7-2026")
         self.assertEqual((r["fecha"], len(r["hallazgos"])), ("06/07/2026", 1))
+
+    # --- fechas escritas en la consola ---------------------------------------
+    def test_una_fecha_mal_escrita_no_consulta_ni_guarda(self):
+        for args in (["manana"], ["31-02-2026"], [FECHA, "07-13-2026"],
+                     [FECHA, FECHA, FECHA]):
+            with self.subTest(args), mock.patch.object(m, "procesar_dia") as consulta:
+                with self.assertRaises(SystemExit) as fin:
+                    self.correr(*args)
+                self.assertNotIn(fin.exception.code, (0, None))
+                consulta.assert_not_called()
+        self.assertEqual(list(self.dir.glob("reporte_*")), [])
+
+    def test_la_ayuda_no_consulta(self):
+        with mock.patch.object(m, "procesar_dia") as consulta, \
+                self.assertRaises(SystemExit) as fin:
+            self.correr("--help")
+        self.assertEqual(fin.exception.code, 0)
+        consulta.assert_not_called()
+
+    def test_la_misma_fecha_se_guarda_en_el_mismo_archivo(self):
+        for escrita in ("06-07-2026", "6-7-2026", "06/07/2026", "2026-07-06"):
+            self.correr_dias([escrita], {"fecha": "06/07/2026", "hallazgos": []})
+        self.assertEqual([p.name for p in self.dir.glob("reporte_*")],
+                         ["reporte_06-07-2026.json"])
+
+    def test_un_rango_al_reves_se_ordena(self):
+        with mock.patch.object(sys, "argv", ["monitor", "02-07-2026", "30-06-2026"]):
+            self.assertEqual(m.rango_fechas(), ["30-06-2026", "01-07-2026", "02-07-2026"])
+
+    def test_buscar_palabra_tampoco_acepta_una_fecha_mal_escrita(self):
+        with mock.patch.object(sys, "argv", ["buscar", "obra", "31-02-2026"]), \
+                mock.patch.object(m, "procesar_dia") as consulta, \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(SystemExit):
+            buscar_palabra.main()
+        consulta.assert_not_called()
 
     def test_dia_sin_boletin_propio_no_es_error(self):
         self.api = boletin(norma(900001))

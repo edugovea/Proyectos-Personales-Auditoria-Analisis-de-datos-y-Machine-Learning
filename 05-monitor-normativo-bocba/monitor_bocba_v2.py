@@ -233,14 +233,30 @@ def leer_fecha(texto):
     return None
 
 
+def fecha_escrita(texto):
+    """
+    La fecha que se escribio en la consola, o corta el programa si no existe.
+    Sin este control, una fecha mal escrita llegaba a la API y al nombre del
+    reporte.
+    """
+    fecha = leer_fecha(texto)
+    if fecha is None:
+        sys.exit(f"Fecha inválida: '{texto}'. Escribila como dd-mm-aaaa, "
+                 "por ejemplo 06-07-2026.")
+    return fecha
+
+
 def rango_fechas() -> list:
-    args = [a.replace("/", "-") for a in sys.argv[1:]]
+    """Las fechas a procesar (dd-mm-aaaa), segun los argumentos de la consola."""
+    args = sys.argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__)
+        sys.exit(0)
+    if len(args) > 2:
+        sys.exit("Se esperaba una fecha, o dos para un rango (dd-mm-aaaa).")
     if not args:
         return [date.today().strftime("%d-%m-%Y")]
-    if len(args) == 1:
-        return [args[0]]
-    desde = datetime.strptime(args[0], "%d-%m-%Y").date()
-    hasta = datetime.strptime(args[1], "%d-%m-%Y").date()
+    desde, hasta = fecha_escrita(args[0]), fecha_escrita(args[-1])
     if hasta < desde:
         desde, hasta = hasta, desde
     fechas = []
@@ -486,6 +502,9 @@ def avisos_cobertura(informe):
             avisos.append(f"NO SE PUDO CONSULTAR el boletín del {fecha}. No significa "
                           "que no haya novedades: hay que volver a procesar esa fecha.")
             continue
+        if dia.get("ultima_fallida"):
+            avisos.append(f"NO SE PUDO CONSULTAR el boletín del {fecha} en la última "
+                          "corrida; se muestra una anterior.")
         if dia.get("ultima_incompleta"):
             avisos.append(f"Boletín del {fecha}: la última corrida leyó menos "
                           "documentos; se muestra una anterior, que leyó más.")
@@ -570,7 +589,8 @@ def dias_vigentes(informes):
 def cobertura_por_fecha(carpeta):
     """
     {fecha: datos de cobertura} de la corrida que se muestra. Si la mas nueva
-    leyo menos, lo indica; si no pudo consultar, informa ese error.
+    leyo menos o no pudo consultar, lo indica sin perder lo que le falta a la
+    que se muestra.
     """
     informes = leer_reportes(carpeta)
     vigentes = dias_vigentes(informes)
@@ -582,9 +602,11 @@ def cobertura_por_fecha(carpeta):
                 datetime.strptime(fecha, "%d/%m/%Y")
             except (TypeError, ValueError):
                 continue
-            mostrada = dia if dia.get("error") else vigentes[fecha]
+            mostrada = vigentes[fecha]
+            otra, fallo = mostrada is not dia, bool(dia.get("error"))
             cobertura[fecha] = {k: v for k, v in mostrada.items() if k != "hallazgos"}
-            cobertura[fecha]["ultima_incompleta"] = mostrada is not dia
+            cobertura[fecha]["ultima_fallida"] = otra and fallo
+            cobertura[fecha]["ultima_incompleta"] = otra and not fallo
     return cobertura
 
 
