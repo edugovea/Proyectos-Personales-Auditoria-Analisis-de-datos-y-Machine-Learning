@@ -32,15 +32,18 @@ CREATE INDEX IF NOT EXISTS idx_historial_finding ON findings_historial(finding_i
 -- ------------------------------------------------------------
 -- 2) Registro automatico: cada cambio de estado deja una fila
 --    (si el UPDATE no cambia el estado, no se registra nada)
+--    SECURITY DEFINER: escribe con los permisos del duenio, asi quien cambia el
+--    estado no necesita permiso para escribir en la bitacora. Por eso se anota
+--    session_user (quien entro a la base): current_user seria siempre el duenio.
 -- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_findings_registrar_estado()
 RETURNS TRIGGER AS $$
 BEGIN
-    INSERT INTO findings_historial (finding_id, estado_anterior, estado_nuevo)
-    VALUES (OLD.finding_id, OLD.estado, NEW.estado);
+    INSERT INTO findings_historial (finding_id, estado_anterior, estado_nuevo, cambiado_por)
+    VALUES (OLD.finding_id, OLD.estado, NEW.estado, session_user);
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 DROP TRIGGER IF EXISTS findings_registrar_estado ON findings;
 CREATE TRIGGER findings_registrar_estado

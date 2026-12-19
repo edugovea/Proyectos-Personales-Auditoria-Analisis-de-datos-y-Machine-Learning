@@ -7,7 +7,8 @@
 -- Como es un registro de auditoria, se protege su INMUTABILIDAD:
 --   * no se puede ELIMINAR un hallazgo,
 --   * no se puede MODIFICAR la evidencia (solo avanza su 'estado' de tratamiento),
---   * no se puede TRUNCATE la tabla.
+--   * no se puede TRUNCATE la tabla,
+--   * no se puede CARGAR un hallazgo ya cerrado ni con otra fecha.
 -- ============================================================
 
 -- ------------------------------------------------------------
@@ -96,3 +97,32 @@ CREATE TRIGGER findings_no_truncate
     BEFORE TRUNCATE ON findings
     FOR EACH STATEMENT
     EXECUTE FUNCTION trg_findings_no_truncate();
+
+-- ------------------------------------------------------------
+-- 4) Trigger de alta (INSERT): todo hallazgo nace 'abierto' y con la fecha actual
+--    La bitacora registra cambios de estado. Un hallazgo que naciera 'cerrado' o
+--    'falso_positivo' no dejaria rastro, y por uq_finding taparia al que despues
+--    quisiera cargar el motor.
+-- ------------------------------------------------------------
+CREATE OR REPLACE FUNCTION trg_findings_nace_abierto()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.estado IS DISTINCT FROM 'abierto' THEN
+        RAISE EXCEPTION
+            'Todo hallazgo nace abierto: no se puede cargar como "%" (event_id=%).',
+            NEW.estado, NEW.event_id;
+    END IF;
+    IF NEW.detected_at IS DISTINCT FROM now()::timestamp THEN
+        RAISE EXCEPTION
+            'La fecha de deteccion la pone la base: no se puede cargar otra (event_id=%).',
+            NEW.event_id;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS findings_nace_abierto ON findings;
+CREATE TRIGGER findings_nace_abierto
+    BEFORE INSERT ON findings
+    FOR EACH ROW
+    EXECUTE FUNCTION trg_findings_nace_abierto();

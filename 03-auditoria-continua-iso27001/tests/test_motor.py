@@ -5,8 +5,8 @@
 #   1) el motor detecta TODAS las violaciones reales (sin falsos negativos),
 #   2) y NO marca el ruido legitimo (sin falsos positivos).
 # Ademas: conteos por anomalia, idempotencia, inmutabilidad de findings,
-# bitacora de cambios de estado, eventos fallidos (A3/A4) e intentos
-# rechazados (A5/A6).
+# bitacora de cambios de estado, carga de hallazgos a mano, permisos del
+# operador, eventos fallidos (A3/A4) e intentos rechazados (A5/A6).
 #
 # Como correrlos (desde la carpeta del proyecto, con el venv activo):
 #       .venv\Scripts\python.exe -m pytest -v
@@ -50,11 +50,12 @@ def motor():
     subprocess.run([sys.executable, "-m", "generador"], cwd=PROJECT_ROOT, check=True,
                    env={**os.environ, "DATABASE_URL": url})
 
-    # 3) las 6 funciones de deteccion + la orquestadora (CREATE OR REPLACE)
+    # 3) las 6 funciones de deteccion, la orquestadora, las vistas y los permisos
     for archivo in ("10_fn_detectar_a1", "11_fn_detectar_a2",
                     "12_fn_detectar_a3", "13_fn_detectar_a4",
                     "14_fn_detectar_a5", "15_fn_detectar_a6",
-                    "20_sp_ejecutar_auditoria"):
+                    "20_sp_ejecutar_auditoria", "30_vistas_powerbi",
+                    "40_rol_operador"):
         m.cargar_sql(MOTOR_SQL / f"{archivo}.sql")
 
     # 4) correr el motor
@@ -165,6 +166,86 @@ def test_bitacora_no_acepta_registros_a_mano(motor):
         assert tx.historial(fid) == []
         tx.cambiar_estado(fid, "cerrado")    # el cambio real si se registra
         assert len(tx.historial(fid)) == 1
+
+
+# --- hallazgos cargados a mano ----------------------------------------------
+# El ataque: cargar un hallazgo falso ANTES de que corra el motor. Como un evento
+# no se marca dos veces con el mismo codigo, el falso tapaba al verdadero.
+HALLAZGO_A_MANO = ("INSERT INTO findings "
+                   "(event_id, anomaly_code, control_iso, severidad, evidencia, estado) "
+                   "VALUES (%s, 'A3', 'A.8.2', 'Baja', 'Cambio autorizado', %s);")
+
+
+@pytest.mark.parametrize("estado", ["en_revision", "cerrado", "falso_positivo"])
+def test_un_hallazgo_solo_puede_nacer_abierto(motor, estado):
+    # Vale tambien para el duenio de la tabla: nacer cerrado no deja rastro en
+    # la bitacora, que solo registra cambios.
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        assert tx.bloqueada(HALLAZGO_A_MANO, (evento, estado))
+
+
+def test_un_hallazgo_no_puede_nacer_con_otra_fecha(motor):
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        assert tx.bloqueada(
+            "INSERT INTO findings "
+            "(event_id, anomaly_code, control_iso, severidad, evidencia, detected_at) "
+            "VALUES (%s, 'A3', 'A.8.2', 'Critica', 'x', '2020-01-01');", (evento,))
+
+
+def test_el_operador_no_puede_tapar_un_incumplimiento(motor):
+    # El ataque completo, con los permisos de quien opera el motor.
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        tx.como_operador()
+        assert tx.sin_permiso(HALLAZGO_A_MANO, (evento, "abierto"))
+        tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
+        tx.cur.execute("SELECT anomaly_code, severidad, estado FROM findings "
+                       "WHERE event_id=%s;", (evento,))
+        assert tx.cur.fetchall() == [("A3", "Critica", "abierto")]
+
+
+def test_el_operador_puede_hacer_su_trabajo(motor):
+    # Control positivo: los permisos no le impiden ver ni tratar los hallazgos.
+    fid = motor.un_finding_id()
+    with motor.transaccion_descartable() as tx:
+        tx.como_operador()
+        assert tx.scalar("SELECT count(*) FROM vw_detalle_hallazgos;") == 22
+        assert tx.scalar("SELECT sum(total_hallazgos) FROM vw_resumen_ejecutivo;") == 22
+        tx.cambiar_estado(fid, "en_revision")
+        assert [h[:2] for h in tx.historial(fid)] == [("abierto", "en_revision")]
+
+
+@pytest.mark.parametrize("operacion", [
+    "UPDATE findings SET severidad='Baja'",
+    "UPDATE findings SET evidencia='otra'",
+    "DELETE FROM findings",
+    "TRUNCATE findings CASCADE",
+    "ALTER TABLE findings DISABLE TRIGGER USER",
+    "INSERT INTO findings_historial (finding_id, estado_anterior, estado_nuevo) "
+    "SELECT finding_id, 'abierto', 'cerrado' FROM findings LIMIT 1",
+    "UPDATE access_events SET approval_ticket_id='TCK-1'",
+    "SELECT * FROM expected_findings",
+    "SELECT detectar_a3()",
+])
+def test_el_operador_no_tiene_otros_permisos(motor, operacion):
+    with motor.transaccion_descartable() as tx:
+        tx.como_operador()
+        assert tx.sin_permiso(operacion)
+
+
+def test_la_bitacora_registra_a_la_persona_que_entro(motor):
+    # El trigger escribe con los permisos del duenio: sin cuidado, todos los
+    # cambios figurarian a nombre de 'auditor'.
+    fid = motor.un_finding_id()
+    with motor.transaccion_descartable() as tx:
+        if not tx.scalar("SELECT rolsuper FROM pg_roles WHERE rolname=current_user;"):
+            pytest.skip("hace falta un administrador para entrar como otra persona")
+        tx.cur.execute("CREATE ROLE persona_de_prueba LOGIN IN ROLE operador_auditoria;")
+        tx.cur.execute("SET LOCAL SESSION AUTHORIZATION persona_de_prueba;")
+        tx.cambiar_estado(fid, "cerrado")
+        assert [h[2] for h in tx.historial(fid)] == ["persona_de_prueba"]
 
 
 # --- eventos fallidos: un intento rechazado no es una violacion consumada ---
