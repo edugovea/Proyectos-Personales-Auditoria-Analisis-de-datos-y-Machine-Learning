@@ -41,7 +41,7 @@ def generar_usuarios(rng: random.Random, fake: Faker):
     usernames_vistos = set()
     for i, role in enumerate(roles):
         nombre = fake.name()
-        base = _slug(nombre)
+        base = _slug(nombre)[:45]   # la columna admite 50: deja lugar para el numero
         username = base
         # Evita colisiones de username (UNIQUE en el esquema)
         n = 1
@@ -55,7 +55,7 @@ def generar_usuarios(rng: random.Random, fake: Faker):
         hire_date = config.PERIODO_INICIO - timedelta(days=dias_antes)
 
         usuarios.append({
-            "username": username[:50],
+            "username": username,
             "full_name": nombre,
             "department": rng.choice(config.DEPARTAMENTOS),
             "role": role,

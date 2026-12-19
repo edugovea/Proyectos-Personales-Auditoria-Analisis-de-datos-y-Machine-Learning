@@ -41,11 +41,12 @@ def inyectar_a1(rng: random.Random, usuarios):
             "note": "Login posterior a la baja desde IP de oficina",
         })
 
-    # RUIDO 1: login EL MISMO DIA de la baja (ultimo dia valido, no es > fecha).
+    # RUIDO 1: login el ultimo dia de trabajo: el de la baja, o el viernes
+    # anterior si la baja cae en fin de semana (un login ese dia seria un A2).
     for u in rng.sample(bajas, min(config.N_RUIDO_A1_ULTIMO_DIA, len(bajas))):
         eventos.append({
             "user_id": u["user_id"],
-            "event_ts": util.hora_laboral(rng, u["termination_date"]),
+            "event_ts": util.hora_laboral(rng, util.ultimo_dia_habil(u["termination_date"])),
             "event_type": "login", "resource": rng.choice(config.RECURSOS),
             "role_at_event": u["role"], "source_ip": util.ip_oficina(rng),
             "success": True, "anomaly_code": None,
@@ -165,9 +166,7 @@ def inyectar_a4(rng: random.Random, usuarios, tx_seq):
     def _par(creador, aprobador, recurso, dia, code_approve, nota=None):
         tx_id = next(tx_seq)
         ts_create = util.hora_laboral(rng, dia)
-        ts_approve = ts_create.replace(
-            hour=min(config.HORA_LABORAL_FIN - 1, ts_create.hour + 1)
-        )
+        ts_approve = util.mas_tarde(ts_create, 1)
         eventos.append({
             "user_id": creador["user_id"], "event_ts": ts_create,
             "event_type": "create_record", "resource": recurso,
@@ -278,10 +277,11 @@ def inyectar_a6(rng: random.Random, usuarios):
         eventos.append(_login_fallido(
             u, util.hora_laboral(rng, rng.choice(habiles)), util.ip_oficina(rng), None))
 
-    # RUIDO 2: usuario dado de baja que falla el login el MISMO dia de la baja.
+    # RUIDO 2: usuario dado de baja que falla el login en su ultimo dia de trabajo.
     for u in rng.sample(bajas, min(config.N_RUIDO_A6_ULTIMO_DIA, len(bajas))):
         eventos.append(_login_fallido(
-            u, util.hora_laboral(rng, u["termination_date"]), util.ip_oficina(rng), None))
+            u, util.hora_laboral(rng, util.ultimo_dia_habil(u["termination_date"])),
+            util.ip_oficina(rng), None))
 
     # RUIDO 3: proceso de servicio (IP batch) con la credencial vieja, post-baja.
     for u in rng.sample(bajas, min(config.N_RUIDO_A6_BATCH, len(bajas))):

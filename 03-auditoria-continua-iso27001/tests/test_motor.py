@@ -10,14 +10,19 @@
 #
 # Como correrlos (desde la carpeta del proyecto, con el venv activo):
 #       .venv\Scripts\python.exe -m pytest -v
+# Usan su propia base (la de DATABASE_URL con el sufijo _test): nunca tocan
+# los datos que lee Power BI.
 # ============================================================
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from psycopg2.extensions import parse_dsn
 
-from motor_auditoria import MotorAuditoria
+from generador.__main__ import cargar_dataset
+from motor_auditoria import MotorAuditoria, url_base_de_tests
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MOTOR_SQL = PROJECT_ROOT / "db" / "motor"
@@ -33,7 +38,8 @@ def motor():
     3) asegura las funciones del motor cargadas,
     4) corre la auditoria completa una vez.
     """
-    m = MotorAuditoria()
+    url = url_base_de_tests()
+    m = MotorAuditoria(url)
 
     # 1) esquema al dia: una base creada con una version anterior recibe
     #    los cambios (por ejemplo, los codigos A5/A6) antes de generar datos
@@ -41,7 +47,8 @@ def motor():
         m.cargar_sql(INIT_SQL / f"{archivo}.sql")
 
     # 2) datos frescos y reproducibles (semilla fija dentro del generador)
-    subprocess.run([sys.executable, "-m", "generador"], cwd=PROJECT_ROOT, check=True)
+    subprocess.run([sys.executable, "-m", "generador"], cwd=PROJECT_ROOT, check=True,
+                   env={**os.environ, "DATABASE_URL": url})
 
     # 3) las 6 funciones de deteccion + la orquestadora (CREATE OR REPLACE)
     for archivo in ("10_fn_detectar_a1", "11_fn_detectar_a2",
@@ -55,6 +62,26 @@ def motor():
 
     yield m
     m.cerrar()
+
+
+def test_los_tests_no_usan_la_base_de_power_bi(motor):
+    principal = parse_dsn(os.environ["DATABASE_URL"])["dbname"]
+    with motor.transaccion_descartable() as tx:
+        assert tx.scalar("SELECT current_database();") == principal + "_test"
+
+
+@pytest.mark.parametrize("semilla", range(20))
+def test_el_motor_acierta_con_cualquier_semilla(motor, semilla):
+    # Otro dataset, en una transaccion que se deshace: el de la semilla 42
+    # queda intacto para el resto de los tests.
+    with motor.transaccion_descartable() as tx:
+        cargar_dataset(tx.cur, semilla)
+        tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
+        tx.cur.execute("SELECT event_id, anomaly_code FROM expected_findings;")
+        esperados = set(tx.cur.fetchall())
+        tx.cur.execute("SELECT event_id, anomaly_code FROM findings;")
+        assert set(tx.cur.fetchall()) == esperados
+        assert len(esperados) == sum(ESPERADO_POR_CODIGO.values())
 
 
 def test_motor_sin_falsos_negativos(motor):
@@ -93,8 +120,7 @@ def test_evidencia_es_inmutable(motor):
 
 
 # --- bitacora de cambios de estado ------------------------------------------
-# Se prueban en transacciones que se deshacen: no alteran los estados que
-# muestra Power BI.
+# Se prueban en transacciones que se deshacen: no alteran los demas tests.
 def test_cambio_de_estado_queda_registrado(motor):
     # Quien cambio el estado, cuando, y de que estado a cual
     fid = motor.un_finding_id()

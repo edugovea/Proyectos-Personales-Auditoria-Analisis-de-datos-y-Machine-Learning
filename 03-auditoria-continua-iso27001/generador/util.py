@@ -33,6 +33,24 @@ def dias_fin_de_semana(inicio, fin):
     return dias
 
 
+def ultimo_dia_habil(dia):
+    """`dia`, o el viernes anterior si cae en fin de semana."""
+    return dia - timedelta(days=max(0, dia.weekday() - 4))
+
+
+def mas_tarde(ts, horas):
+    """`ts` mas esas horas, sin pasar del cierre de la jornada.
+
+    Si ya es la ultima hora, devuelve el punto medio hasta el cierre: un logout
+    o una aprobacion siempre son posteriores al evento que los origina.
+    """
+    despues = ts.replace(hour=min(config.HORA_LABORAL_FIN - 1, ts.hour + horas))
+    if despues > ts:
+        return despues
+    cierre = datetime.combine(ts.date(), time(config.HORA_LABORAL_FIN))
+    return ts + timedelta(seconds=((cierre - ts).seconds + 1) // 2)
+
+
 def hora_laboral(rng: random.Random, dia):
     """Timestamp en horario laboral pleno (08:00-17:59) sobre `dia`.
 

@@ -19,18 +19,17 @@ from faker import Faker
 from . import config, db, usuarios as mod_users, eventos as mod_eventos, anomalias
 
 
-def construir_dataset():
-    """Genera usuarios y eventos en memoria (sin tocar la base).
+def generar_usuarios(semilla=config.SEED):
+    """Genera los usuarios en memoria (sin tocar la base).
 
-    Devuelve (usuarios, eventos). Los user_id aun NO estan asignados aqui;
-    se asignan al insertar. Para la generacion de eventos se usan los user_id
-    ya presentes en los dicts de usuario (ver flujo en main()).
+    Devuelve (rng, usuarios). Los user_id aun NO estan asignados: los pone la
+    base al insertar, y generar_eventos() los necesita. `rng` sigue la misma
+    secuencia aleatoria en los eventos.
     """
-    rng = random.Random(config.SEED)
+    rng = random.Random(semilla)
     fake = Faker("es_ES")
-    Faker.seed(config.SEED)
-    usuarios = mod_users.generar_usuarios(rng, fake)
-    return rng, usuarios
+    Faker.seed(semilla)
+    return rng, mod_users.generar_usuarios(rng, fake)
 
 
 def generar_eventos(rng, usuarios):
@@ -50,20 +49,28 @@ def generar_eventos(rng, usuarios):
     return eventos
 
 
+def cargar_dataset(cur, semilla=config.SEED):
+    """Vacia las tablas y carga el dataset de esa semilla, sin confirmar.
+
+    Quien llama decide si confirma (main) o deshace (los tests).
+    Devuelve (usuarios, eventos, cantidad de violaciones esperadas).
+    """
+    rng, usuarios = generar_usuarios(semilla)
+    db.limpiar_tablas(cur)
+    db.insertar_usuarios(cur, usuarios)        # asigna user_id
+    eventos = generar_eventos(rng, usuarios)   # usa esos user_id
+    db.insertar_eventos(cur, eventos)          # asigna event_id
+    return usuarios, eventos, db.insertar_expected_findings(cur, eventos)
+
+
 def main():
     resumen = "--resumen" in sys.argv
-
-    rng, usuarios = construir_dataset()
 
     conn = db.get_connection()
     try:
         with conn:
             with conn.cursor() as cur:
-                db.limpiar_tablas(cur)
-                db.insertar_usuarios(cur, usuarios)        # asigna user_id
-                eventos = generar_eventos(rng, usuarios)   # usa esos user_id
-                db.insertar_eventos(cur, eventos)          # asigna event_id
-                n_expected = db.insertar_expected_findings(cur, eventos)
+                usuarios, eventos, n_expected = cargar_dataset(cur)
         # commit automatico al salir del 'with conn'
     finally:
         conn.close()
