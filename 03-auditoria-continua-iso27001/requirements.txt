@@ -1,5 +1,6 @@
 # Dependencias del generador y los tests (Proyecto 3 - Auditoria Continua ISO 27001)
-psycopg2-binary>=2.9
-Faker>=25.0
-python-dotenv>=1.0
-pytest>=8.0
+# Versiones con las que pasan los tests (Python 3.14).
+psycopg2-binary==2.9.12
+Faker==40.23.0         # otra versión puede generar otros nombres con la misma semilla
+python-dotenv==1.2.2
+pytest==9.1.0

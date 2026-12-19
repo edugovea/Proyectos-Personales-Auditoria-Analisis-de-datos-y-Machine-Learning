@@ -1,1 +1,2 @@
-pandas>=2.0
+# Versión con la que se verificó el pipeline (Python 3.14; requiere 3.11 o más).
+pandas==3.0.2
