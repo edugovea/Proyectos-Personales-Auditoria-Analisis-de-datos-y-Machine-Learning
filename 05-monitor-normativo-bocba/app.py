@@ -28,6 +28,7 @@ from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, JsCode
 # Reutilizamos la logica del monitor (organismos + generacion de gacetilla PDF).
 # Importar el modulo NO ejecuta el scraping: main() solo corre desde consola.
 import monitor_bocba_v2 as mon
+import robot
 
 DIR_PROY = Path(__file__).parent
 CARPETA = mon.CARPETA   # la misma que usa el monitor
@@ -206,6 +207,7 @@ section[data-testid="stSidebar"] details summary svg {
 .st-key-kpi_baja  [data-testid="stMetric"] { border-left: 4px solid #0086AD; }
 </style>
 """, unsafe_allow_html=True)
+st.markdown(robot.css_icono_de_actividad(), unsafe_allow_html=True)
 
 
 def masthead():
@@ -457,8 +459,16 @@ def traer_boletin(numero):
     Busqueda EN VIVO por numero de boletin: resuelve la fecha contra la API,
     procesa el boletin con el criterio completo del monitor y lo incorpora a
     la biblioteca de la app (mismo flujo que buscar_bocba.py, pero sin salir
-    del tablero). Bloquea la app los minutos que dure la descarga.
+    del tablero). Bloquea la app los minutos que dure la descarga: mientras
+    tanto, el robot muestra que sigue trabajando.
     """
+    escena = st.empty()
+
+    def mostrar(estado, titulo, detalle=""):
+        escena.markdown(robot.tarjeta(estado, titulo, detalle), unsafe_allow_html=True)
+
+    mostrar("buscando", "Revolviendo papeles…",
+            f"Busco el Boletín N° {numero}. Puede tardar unos minutos.")
     with st.status(f"Buscando el Boletín N° {numero} en el BOCBA…",
                    expanded=True) as status:
         session = requests.Session()
@@ -467,6 +477,9 @@ def traer_boletin(numero):
         if fecha is None:
             status.update(label=f"No se encontró el Boletín N° {numero} "
                                 "(¿número correcto?)", state="error")
+            mostrar("enojado", "¡Di vuelta todo el archivo y no lo veo!",
+                    f"No pude encontrar el Boletín N° {numero}. Revisá el número "
+                    "o probá de nuevo más tarde.")
             return
         st.write(f"Boletín N° {numero} → publicado el "
                  f"**{fecha.strftime('%d/%m/%Y')}**. Descargando y "
@@ -481,11 +494,25 @@ def traer_boletin(numero):
             # Sin guardar: un reporte vacio taparia uno bueno de esa fecha.
             status.update(label=f"No se pudo consultar el Boletín N° {numero}. "
                                 "Probá de nuevo más tarde.", state="error")
+            mostrar("enojado", "¡Me cerraron el archivo en la cara!",
+                    f"No se pudo consultar el Boletín N° {numero}. No significa que "
+                    "no haya novedades: probá de nuevo más tarde.")
             return
         mon.guardar_reporte(mon.armar_informe([res]), fecha.strftime("%d-%m-%Y"))
         status.update(label=f"Boletín N° {numero} incorporado: "
                             f"{len(res.get('hallazgos', []))} hallazgos",
                       state="complete")
+    # El resultado se muestra al recargar, que es enseguida.
+    if mon.avisos_cobertura({"dias": [res]}):
+        st.session_state["robot"] = (
+            "enojado", "¡Algunos papeles no se dejaron leer!",
+            f"Traje el Boletín N° {numero}, pero está incompleto: más abajo dice "
+            "qué faltó.")
+    else:
+        st.session_state["robot"] = (
+            "contento", "¡Lo encontré!",
+            f"Boletín N° {numero} incorporado: {len(res.get('hallazgos', []))} "
+            "normas detectadas.")
     # Pedir limpieza del filtro de fechas para la proxima corrida (no se
     # puede tocar el estado de un widget ya instanciado en esta) y recargar
     # los datos para que el boletin nuevo aparezca ya mismo.
@@ -516,6 +543,9 @@ with st.spinner("Cargando reportes…"):
 
 masthead()
 
+# Como termino la ultima busqueda de un boletin: se muestra una sola vez.
+if "robot" in st.session_state:
+    st.markdown(robot.tarjeta(*st.session_state.pop("robot")), unsafe_allow_html=True)
 
 def sin_normas():
     """

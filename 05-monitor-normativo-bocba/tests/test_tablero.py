@@ -27,6 +27,7 @@ PROYECTO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROYECTO))
 import buscar_bocba
 import monitor_bocba_v2 as mon
+import robot
 
 
 def hallazgo(doc_id, cita):
@@ -311,6 +312,43 @@ class TableroTest(unittest.TestCase):
                 with self.simular_boletin(falla=falla):
                     traer()
                 self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 3)
+
+    # --- el robot del buscador ----------------------------------------------
+    def traer_con_robot(self, **simulado):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        with self.simular_boletin(), mock.patch.multiple(mon, **simulado):
+            at = self.abrir(boletin="7500")
+            next(b for b in at.button if b.label.startswith("Buscar el Boletín")).click()
+            with contextlib.redirect_stdout(io.StringIO()):
+                at.run()
+        self.assertEqual([e.value for e in at.exception], [])
+        return at
+
+    def robot(self, at):
+        textos = " ".join(m.value for m in at.markdown)
+        return [estado for estado, alt in robot.ALT.items() if f'alt="{alt}"' in textos]
+
+    def test_el_robot_festeja_una_sola_vez_si_sale_bien(self):
+        at = self.traer_con_robot(CARPETA=self.reportes)
+        self.assertEqual(self.robot(at), ["contento"])
+        self.assertIn("7500", " ".join(m.value for m in at.markdown))
+        self.assertEqual(self.robot(at.run()), [])
+
+    def test_el_robot_se_enoja_y_el_error_se_sigue_leyendo(self):
+        casos = (({"api_get": mock.Mock(side_effect=IOError("API caida"))}, "No se pudo consultar"),
+                 ({"resolver_fecha_boletin": lambda *a, **k: None}, "No pude encontrar"))
+        for simulado, mensaje in casos:
+            with self.subTest(mensaje):
+                at = self.traer_con_robot(**simulado)
+                self.assertEqual(self.robot(at), ["enojado"])
+                self.assertIn(mensaje, " ".join(m.value for m in at.markdown))
+
+    def test_el_robot_no_festeja_si_faltaron_documentos(self):
+        with self.simular_boletin(falla=[900002]):
+            http = mon._http_get
+        at = self.traer_con_robot(_http_get=http)
+        self.assertEqual(self.robot(at), ["enojado"])
+        self.assertTrue(any("no se pudieron leer" in w.value for w in at.warning))
 
     # --- filtro por numero de boletin --------------------------------------
     def test_el_numero_de_boletin_se_busca_literal(self):
