@@ -61,7 +61,7 @@ N_VIOL_A5 = 3   # intento RECHAZADO de pasar a admin sin ticket
 N_VIOL_A6 = 3   # intento RECHAZADO de login de un usuario dado de baja
 
 # --- Conteos de RUIDO (casos legitimos/ambiguos -> NO van a expected) --------
-N_RUIDO_A1_ULTIMO_DIA = 2   # login el mismo dia de la baja (ultimo dia valido)
+N_RUIDO_A1_ULTIMO_DIA = 2   # login el ultimo dia de trabajo (la baja, o el viernes anterior)
 N_RUIDO_A1_BATCH      = 3   # evento post-baja desde IP batch (proceso legitimo)
 N_RUIDO_A2_TOLERANCIA = 3   # login 18:01-18:15 (dentro de la gracia)
 N_RUIDO_A2_IT_24X7    = 3   # usuario IT accediendo fin de semana / de noche
@@ -71,7 +71,7 @@ N_RUIDO_A4_DIST_TX    = 3   # mismo usuario crea y aprueba TRANSACCIONES DISTINT
 N_RUIDO_A5_CON_TICKET = 2   # intento a admin CON ticket que falla (falla tecnica, no intento indebido)
 N_RUIDO_A5_SUPERVISOR = 2   # intento a supervisor que falla (fuera de la regla, igual que A3)
 N_RUIDO_A6_CLAVE      = 3   # empleado ACTIVO que escribe mal la clave (error comun)
-N_RUIDO_A6_ULTIMO_DIA = 2   # usuario dado de baja que falla el login el MISMO dia de la baja
+N_RUIDO_A6_ULTIMO_DIA = 2   # usuario dado de baja que falla el login en su ultimo dia de trabajo
 N_RUIDO_A6_BATCH      = 2   # proceso de servicio (IP batch) con credencial vieja, post-baja
 
 # ============================================================

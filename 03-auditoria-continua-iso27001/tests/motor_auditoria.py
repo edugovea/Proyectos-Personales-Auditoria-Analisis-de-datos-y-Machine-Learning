@@ -12,20 +12,46 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg2
-from psycopg2 import errors
+from psycopg2 import errors, sql
+from psycopg2.extensions import make_dsn, parse_dsn
 from dotenv import load_dotenv
 
 # Carga DATABASE_URL desde el .env del proyecto (la misma que usa el generador)
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
+def url_base_de_tests():
+    """Cadena de conexion a la base de los tests, que se vacia en cada corrida.
+
+    Nunca es la de DATABASE_URL, que alimenta Power BI: es otra base del mismo
+    servidor, con el sufijo _test. Si no existe, la crea.
+    """
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        raise RuntimeError("Falta DATABASE_URL (.env).")
+    datos = parse_dsn(url)
+    nombre = datos["dbname"] + "_test"
+    conn = psycopg2.connect(url)
+    try:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (nombre,))
+            if cur.fetchone() is None:
+                cur.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(nombre)))
+    except errors.InsufficientPrivilege as e:
+        raise RuntimeError(
+            f"El usuario {datos.get('user')} no puede crear la base de los tests. Crearla una "
+            f'vez con: psql -U postgres -c "CREATE DATABASE {nombre} '
+            f"OWNER {datos.get('user')};\"") from e
+    finally:
+        conn.close()
+    return make_dsn(url, dbname=nombre)
+
+
 class MotorAuditoria:
     """Envuelve la conexion y las operaciones del motor de deteccion."""
 
-    def __init__(self, database_url=None):
-        url = database_url or os.getenv("DATABASE_URL")
-        if not url:
-            raise RuntimeError("Falta DATABASE_URL (.env).")
+    def __init__(self, url):
         self.url = url
         self.conn = psycopg2.connect(url)
         self.conn.autocommit = True
@@ -90,7 +116,7 @@ class MotorAuditoria:
         """Abre una conexion aparte y entrega una Transaccion. Al salir se hace
         ROLLBACK: lo que la prueba haya cambiado (estados, bitacora, eventos de
         prueba, hallazgos) desaparece y la base queda exactamente como estaba.
-        Asi los tests no alteran los datos que lee Power BI."""
+        Asi cada test parte de los mismos datos."""
         conn = psycopg2.connect(self.url)
         try:
             with conn.cursor() as cur:

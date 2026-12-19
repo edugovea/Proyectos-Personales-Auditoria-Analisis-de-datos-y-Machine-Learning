@@ -38,10 +38,8 @@ def generar_eventos_normales(rng: random.Random, usuarios, tx_seq):
                 "role_at_event": u["role"], "source_ip": ip,
                 "success": True, "anomaly_code": None,
             })
-            # logout algunas horas despues, sin pasar la medianoche
-            ts_logout = ts_login.replace(
-                hour=min(config.HORA_LABORAL_FIN - 1, ts_login.hour + rng.randint(1, 4))
-            )
+            # logout algunas horas despues, sin pasar del cierre
+            ts_logout = util.mas_tarde(ts_login, rng.randint(1, 4))
             eventos.append({
                 "user_id": u["user_id"], "event_ts": ts_logout,
                 "event_type": "logout", "resource": "sesion",
@@ -68,9 +66,7 @@ def generar_eventos_normales(rng: random.Random, usuarios, tx_seq):
             "anomaly_code": None,
         })
         # aprobacion el mismo dia, un poco mas tarde
-        ts_approve = ts_create.replace(
-            hour=min(config.HORA_LABORAL_FIN - 1, ts_create.hour + 1)
-        )
+        ts_approve = util.mas_tarde(ts_create, 1)
         eventos.append({
             "user_id": aprobador["user_id"], "event_ts": ts_approve,
             "event_type": "approve_record", "resource": recurso,

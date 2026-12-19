@@ -229,23 +229,28 @@ psql -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
 psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
 psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
 
-# 8. Ejecutar tests (regenera datos, corre el motor y valida)
+# 8. Generar los datos y correr el motor (es lo que lee Power BI)
 #    ATENCION: vacia y regenera las tablas de la base indicada en DATABASE_URL,
-#    incluidos los hallazgos y sus estados. Es tambien el paso que carga los datos
-#    que lee Power BI: no volver a correrlo sobre una base que se quiera conservar.
+#    incluidos los hallazgos y sus estados.
+python -m generador --resumen
+psql -U auditor -d iso27001 -c "SELECT * FROM ejecutar_auditoria();"
+
+# 9. Ejecutar los tests
+#    Usan una base aparte, iso27001_test: no tocan la que lee Power BI.
+psql -U postgres -c "CREATE DATABASE iso27001_test OWNER auditor;"   # solo la primera vez
 pytest
 ```
 
 Resultado esperado:
 
 ```text
-24 passed
+49 passed
 ```
 
 | Los tests verifican | Los tests todavía no verifican |
 | --- | --- |
 | Que el motor detecte los 22 casos inyectados (16 incumplimientos y 6 intentos) | Que cada hallazgo tenga el control ISO correcto |
-| Que no marque los casos de ruido legítimo | Que la severidad asignada sea la correcta |
+| Que no marque los casos de ruido legítimo, también con otras 20 semillas aleatorias además de la que usa el proyecto | Que la severidad asignada sea la correcta |
 | Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
 | Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
