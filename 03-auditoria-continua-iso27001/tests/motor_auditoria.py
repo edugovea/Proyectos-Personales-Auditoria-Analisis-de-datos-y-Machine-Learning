@@ -131,8 +131,10 @@ class MotorAuditoria:
 
         usuario="activo": un empleado en funciones; los eventos van a una fecha fija.
         usuario="baja": un usuario dado de baja; los eventos van al dia siguiente
-        de su baja (despues de que dejo de trabajar)."""
-        assert funcion in ("detectar_a3", "detectar_a4", "detectar_a5", "detectar_a6")
+        de su baja (despues de que dejo de trabajar).
+        La IP es de oficina, salvo que el evento traiga otra en "source_ip"."""
+        assert funcion in ("detectar_a1", "detectar_a3", "detectar_a4", "detectar_a5",
+                           "detectar_a6")
         assert usuario in ("activo", "baja")
         with self.transaccion_descartable() as tx:
             tx.cur.execute(
@@ -145,9 +147,10 @@ class MotorAuditoria:
                 tx.cur.execute(
                     "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
                     "transaction_id, role_at_event, approval_ticket_id, source_ip, success) "
-                    "VALUES (%s, %s, %s, 'erp_finanzas', %s, %s, %s, '192.168.10.50', %s);",
+                    "VALUES (%s, %s, %s, 'erp_finanzas', %s, %s, %s, %s, %s);",
                     (user_id, ts, e["event_type"], tx_id, e.get("role_at_event", "supervisor"),
-                     e.get("approval_ticket_id"), e["success"]))
+                     e.get("approval_ticket_id"), e.get("source_ip", "192.168.10.50"),
+                     e["success"]))
             return tx.scalar(f"SELECT {funcion}();")
 
     def cerrar(self):
@@ -210,6 +213,10 @@ class Transaccion:
     def bloqueada(self, sql, params=None):
         """True solo si un trigger rechazo la operacion (RAISE EXCEPTION)."""
         return self._rechazada(errors.RaiseException, sql, params)
+
+    def viola_restriccion(self, sql, params=None):
+        """True solo si un CHECK de la tabla rechazo la fila."""
+        return self._rechazada(errors.CheckViolation, sql, params)
 
     def sin_permiso(self, sql, params=None):
         """True solo si la base rechazo la operacion por falta de permisos."""

@@ -6,7 +6,8 @@
 #   2) y NO marca el ruido legitimo (sin falsos positivos).
 # Ademas: conteos por anomalia, idempotencia, inmutabilidad de findings,
 # bitacora de cambios de estado, carga de hallazgos a mano, permisos del
-# operador, eventos fallidos (A3/A4) e intentos rechazados (A5/A6).
+# operador, zona horaria, actividad de ex empleados (A1/A6), eventos fallidos
+# (A3/A4) e intentos rechazados (A5/A6).
 #
 # Como correrlos (desde la carpeta del proyecto, con el venv activo):
 #       .venv\Scripts\python.exe -m pytest -v
@@ -120,6 +121,18 @@ def test_evidencia_es_inmutable(motor):
     assert motor.modificar_evidencia_bloqueado(motor.un_finding_id()) is True
 
 
+@pytest.mark.parametrize("operacion", [
+    "UPDATE findings SET severidad='Baja' WHERE anomaly_code='A3'",
+    "UPDATE findings SET control_iso='A.5.1'",
+    "UPDATE findings SET detected_at='2020-01-01'",
+    "TRUNCATE findings CASCADE",
+])
+def test_los_triggers_frenan_tambien_al_duenio(motor, operacion):
+    # El duenio tiene permiso para todo esto: lo que lo frena es el trigger.
+    with motor.transaccion_descartable() as tx:
+        assert tx.bloqueada(operacion)
+
+
 # --- bitacora de cambios de estado ------------------------------------------
 # Se prueban en transacciones que se deshacen: no alteran los demas tests.
 def test_cambio_de_estado_queda_registrado(motor):
@@ -194,6 +207,34 @@ def test_un_hallazgo_no_puede_nacer_con_otra_fecha(motor):
             "VALUES (%s, 'A3', 'A.8.2', 'Critica', 'x', '2020-01-01');", (evento,))
 
 
+# El ataque: cada sesion elige su zona horaria. Con +167 horas, la base anotaba
+# el hallazgo y el cambio de estado con una fecha de la semana siguiente.
+@pytest.mark.parametrize("zona", ["+167", "-167", "UTC"])
+def test_la_zona_horaria_de_la_sesion_no_cambia_las_fechas(motor, zona):
+    fecha_correcta = "= now() AT TIME ZONE 'America/Argentina/Buenos_Aires'"
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        tx.como_operador()
+        tx.cur.execute("SET LOCAL TIME ZONE %s;", (zona,))
+        tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
+        fid = tx.scalar("SELECT finding_id FROM findings WHERE event_id=%s;", (evento,))
+        assert tx.scalar(f"SELECT detected_at {fecha_correcta} FROM findings "
+                         "WHERE finding_id=%s;", (fid,))
+        tx.cambiar_estado(fid, "en_revision")
+        assert tx.scalar(f"SELECT cambiado_en {fecha_correcta} FROM findings_historial "
+                         "WHERE finding_id=%s;", (fid,))
+
+
+def test_un_hallazgo_a_mano_no_puede_usar_la_hora_de_otra_zona(motor):
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        tx.cur.execute("SET LOCAL TIME ZONE '+167';")
+        assert tx.bloqueada(
+            "INSERT INTO findings "
+            "(event_id, anomaly_code, control_iso, severidad, evidencia, detected_at) "
+            "VALUES (%s, 'A3', 'A.8.2', 'Critica', 'x', now());", (evento,))
+
+
 def test_el_operador_no_puede_tapar_un_incumplimiento(motor):
     # El ataque completo, con los permisos de quien opera el motor.
     with motor.transaccion_descartable() as tx:
@@ -233,6 +274,20 @@ def test_el_operador_no_tiene_otros_permisos(motor, operacion):
     with motor.transaccion_descartable() as tx:
         tx.como_operador()
         assert tx.sin_permiso(operacion)
+
+
+def test_el_operador_solo_puede_ejecutar_el_motor_completo(motor):
+    # Las reglas sueltas fallarian igual, por falta de permiso sobre las tablas,
+    # pero no tiene por que poder llamarlas. Se buscan por nombre: una regla
+    # nueva que quede abierta hace fallar este test.
+    with motor.transaccion_descartable() as tx:
+        tx.cur.execute(
+            "SELECT proname, has_function_privilege('operador_auditoria', oid, 'EXECUTE') "
+            "FROM pg_proc WHERE pronamespace='public'::regnamespace "
+            "AND (proname LIKE 'detectar%' OR proname='ejecutar_auditoria');")
+        permisos = dict(tx.cur.fetchall())
+    assert len(permisos) == 7
+    assert [f for f, puede in permisos.items() if puede] == ["ejecutar_auditoria"]
 
 
 def test_la_bitacora_registra_a_la_persona_que_entro(motor):
@@ -309,3 +364,55 @@ def test_a5_separa_intento_de_incumplimiento(motor, descripcion, evento, a3, a5)
 def test_a6_intento_de_usuario_dado_de_baja(motor, descripcion, usuario, success, esperado):
     login = [{"event_type": "login", "role_at_event": "empleado", "success": success}]
     assert motor.detectar_con_eventos("detectar_a6", login, usuario) == esperado, descripcion
+
+
+# --- actividad de un ex empleado: no solo los ingresos ----------------------
+# Una persona dada de baja no deberia poder hacer nada. Cada accion se prueba
+# exitosa (A1) y rechazada (A6).
+IP_BATCH = "10.10.0.77"
+
+
+@pytest.mark.parametrize("descripcion, evento, es_hallazgo", [
+    ("ingresa (control positivo)", {"event_type": "login"}, 1),
+    ("aprueba una operacion", {"event_type": "approve_record"}, 1),
+    ("crea una operacion", {"event_type": "create_record"}, 1),
+    ("pasa a admin, aunque informe un ticket",
+     {**INTENTO_ADMIN, "approval_ticket_id": "TCK-1234"}, 1),
+    ("aprueba desde la red de procesos", {"event_type": "approve_record", "source_ip": IP_BATCH}, 1),
+    ("ingresa desde la red de procesos: es un servicio", {"event_type": "login", "source_ip": IP_BATCH}, 0),
+    ("se cierra su sesion: no es una accion de la persona", {"event_type": "logout"}, 0),
+])
+def test_a1_y_a6_toda_accion_de_un_ex_empleado(motor, descripcion, evento, es_hallazgo):
+    exitoso, rechazado = {**evento, "success": True}, {**evento, "success": False}
+    assert motor.detectar_con_eventos("detectar_a1", [exitoso], "baja") == es_hallazgo, descripcion
+    assert motor.detectar_con_eventos("detectar_a6", [rechazado], "baja") == es_hallazgo, descripcion
+    # Cada hallazgo en una sola regla, y nunca para un empleado activo
+    assert motor.detectar_con_eventos("detectar_a1", [rechazado], "baja") == 0, descripcion
+    assert motor.detectar_con_eventos("detectar_a6", [exitoso], "baja") == 0, descripcion
+    assert motor.detectar_con_eventos("detectar_a1", [exitoso], "activo") == 0, descripcion
+    assert motor.detectar_con_eventos("detectar_a6", [rechazado], "activo") == 0, descripcion
+
+
+def test_la_evidencia_dice_que_hizo_el_ex_empleado(motor):
+    with motor.transaccion_descartable() as tx:
+        evento = tx.scalar(
+            "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
+            "transaction_id, role_at_event) "
+            "SELECT user_id, termination_date + 1, 'approve_record', 'erp_finanzas', 4321, role "
+            "FROM users WHERE status='baja' ORDER BY user_id LIMIT 1 RETURNING event_id;")
+        tx.cur.execute("SELECT detectar_a1();")
+        evidencia = tx.scalar("SELECT evidencia FROM findings WHERE event_id=%s;", (evento,))
+    assert "aprobo la transaccion 4321" in evidencia
+    assert evidencia.endswith("desde IP no registrada")
+
+
+# --- operaciones sin numero de transaccion ----------------------------------
+# A4 compara creador y aprobador por transaccion: sin el numero, no veia nada.
+@pytest.mark.parametrize("tipo", ["create_record", "approve_record"])
+def test_una_operacion_no_se_carga_sin_numero_de_transaccion(motor, tipo):
+    alta = ("INSERT INTO access_events (user_id, event_ts, event_type, resource, "
+            "transaction_id, role_at_event) "
+            "SELECT min(user_id), '2026-01-15', %s, 'erp_finanzas', %s, 'supervisor' FROM users;")
+    with motor.transaccion_descartable() as tx:
+        assert tx.viola_restriccion(alta, (tipo, None))
+        assert not tx.viola_restriccion(alta, (tipo, 4321))   # control positivo

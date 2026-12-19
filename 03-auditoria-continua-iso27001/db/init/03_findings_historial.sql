@@ -24,8 +24,12 @@ CREATE TABLE IF NOT EXISTS findings_historial (
     estado_anterior VARCHAR(15) NOT NULL,
     estado_nuevo    VARCHAR(15) NOT NULL,
     cambiado_por    TEXT        NOT NULL DEFAULT current_user,
-    cambiado_en     TIMESTAMP   NOT NULL DEFAULT now()
+    cambiado_en     TIMESTAMP   NOT NULL         -- hora argentina (ver el DEFAULT, abajo)
 );
+
+-- Zona escrita, igual que findings.detected_at: no depende de la sesion.
+ALTER TABLE findings_historial ALTER COLUMN cambiado_en
+    SET DEFAULT (now() AT TIME ZONE 'America/Argentina/Buenos_Aires');
 
 CREATE INDEX IF NOT EXISTS idx_historial_finding ON findings_historial(finding_id);
 

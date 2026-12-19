@@ -25,11 +25,16 @@ CREATE TABLE IF NOT EXISTS findings (
     evidencia    TEXT        NOT NULL,           -- por que se marco: dato concreto del evento
     estado       VARCHAR(15) NOT NULL DEFAULT 'abierto'
                    CHECK (estado IN ('abierto','en_revision','cerrado','falso_positivo')),
-    detected_at  TIMESTAMP   NOT NULL DEFAULT now(),
+    detected_at  TIMESTAMP   NOT NULL,           -- hora argentina (ver el DEFAULT, abajo)
     -- Idempotencia: un mismo evento no se marca dos veces con el mismo codigo.
     -- Permite que el motor corra muchas veces con INSERT ... ON CONFLICT DO NOTHING.
     CONSTRAINT uq_finding UNIQUE (event_id, anomaly_code)
 );
+
+-- La zona va escrita: con now() a secas, la fecha sale en la zona horaria de la
+-- sesion, que elige cualquier usuario (SET TIME ZONE) y la corre hasta 7 dias.
+ALTER TABLE findings ALTER COLUMN detected_at
+    SET DEFAULT (now() AT TIME ZONE 'America/Argentina/Buenos_Aires');
 
 CREATE INDEX IF NOT EXISTS idx_findings_anomaly  ON findings(anomaly_code);
 CREATE INDEX IF NOT EXISTS idx_findings_severidad ON findings(severidad);
@@ -112,7 +117,7 @@ BEGIN
             'Todo hallazgo nace abierto: no se puede cargar como "%" (event_id=%).',
             NEW.estado, NEW.event_id;
     END IF;
-    IF NEW.detected_at IS DISTINCT FROM now()::timestamp THEN
+    IF NEW.detected_at IS DISTINCT FROM (now() AT TIME ZONE 'America/Argentina/Buenos_Aires') THEN
         RAISE EXCEPTION
             'La fecha de deteccion la pone la base: no se puede cargar otra (event_id=%).',
             NEW.event_id;
