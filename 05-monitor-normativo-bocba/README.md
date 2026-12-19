@@ -18,7 +18,7 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 | Archivo | Qué hace |
 |---|---|
-| `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF, y archiva los PDFs de las normas detectadas. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
+| `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
 | `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** desde la propia interfaz (solo en Windows, con su Programador de tareas; el resto del tablero también funciona en Linux). Si una fecha está en varios reportes, muestra la corrida más nueva, salvo que haya leído menos que una anterior: en ese caso muestra la anterior y avisa. |
 | `buscar_bocba.py` | **Búsqueda por número de boletín.** Deduce a qué fecha corresponde el número pedido y trae el boletín de ese día. Probado con boletines puntuales de 2024 y 2025; no siempre encuentra el número (ver [Limitaciones conocidas](#limitaciones-conocidas)). Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
 | `robot.py` | El robot animado que acompaña la búsqueda de un boletín en el tablero: revuelve papeles mientras descarga, festeja si sale bien y se enoja si falla. Es un dibujo SVG, sin JavaScript. |
@@ -65,7 +65,7 @@ py -X utf8 buscar_bocba.py 6850 "obra publica"     # una palabra/frase en ese bo
 py -X utf8 buscar_palabra.py "datos personales"
 ```
 
-Cada corrida deja en `reportes_bocba/` (carpeta local, excluida del repo): el reporte JSON que alimenta la app, los PDFs de salida, el caché de texto (que hace casi instantáneas las búsquedas repetidas) y copia de las normas detectadas.
+Cada corrida deja en `reportes_bocba/` (carpeta local, excluida del repo): el reporte JSON que alimenta la app, los PDFs de salida y el caché de texto, que hace casi instantáneas las búsquedas repetidas. De cada norma se guarda el enlace oficial, no una copia del PDF.
 
 La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
@@ -100,7 +100,7 @@ Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan l
 * **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
 * **Días con dos boletines:** a veces se publica una segunda edición el mismo día. El 02/07/2026 salieron el N° 7400 y el 7401, pero la consulta por fecha solo trae el primero: quedaron sin revisar los 2 decretos que están solo en el 7401. Es la única fecha con segunda edición entre las 18 procesadas.
 * **Búsqueda por número:** como deduce la fecha, puede no encontrar un boletín que existe. Pasó con el 7401 y con el 7101.
-* **Períodos largos:** se guardan los PDF de las normas detectadas, unos 93 MB por boletín en promedio. Un mes ocupa cerca de 2 GB y bajarlo por primera vez lleva más de una hora (estimado a partir de un boletín que tardó 4 minutos y medio). Una vez descargado, el tablero filtra en cerca de un segundo.
+* **Períodos largos:** la primera descarga es lenta. Un boletín de 454 documentos tardó 100 segundos y ocupó 8 MB, así que un mes llevaría más de media hora (estimado). Una vez descargado, el tablero filtra en cerca de un segundo con 19 boletines; con varios meses cargados no se probó.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
 * **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa cuando un documento entero no tiene texto, pero no cuando la norma se lee bien y el escaneado es solo un anexo.
 
