@@ -60,6 +60,7 @@ class CoberturaTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.dir = Path(tmp.name)
         (self.dir / "cache").mkdir()
+        self.carpeta_real = m.CARPETA
         self.web = {}      # url -> bytes, o una excepcion
         self.api = boletin()
         self.secciones = []
@@ -192,6 +193,74 @@ class CoberturaTest(unittest.TestCase):
                 {"fecha": "06/07/2026", "docs_detectados": 1, "hallazgos": []})
         dia = m.cobertura_por_fecha(self.dir)["06/07/2026"]
         self.assertNotIn("error", dia)
+
+    # --- una corrida peor no pisa en disco a una mejor --------------------
+    def correr_dias(self, args, *dias):
+        """Corre main() con dias ya procesados, uno por fecha pedida."""
+        with mock.patch.object(m, "procesar_dia", side_effect=list(dias)):
+            return self.correr(*args)
+
+    def vigentes(self):
+        return m.dias_vigentes(m.leer_reportes(self.dir))
+
+    def test_una_corrida_incompleta_se_guarda_aparte(self):
+        self.api = boletin(norma(900001), norma(900002))
+        self.web = {f"https://x/norma/{i}": pdf("ciberseguridad") for i in (900001, 900002)}
+        self.correr(FECHA)
+        antes = {p.name: p.read_bytes() for p in self.dir.glob("*_06-07-2026.*")
+                 if not p.name.startswith("raw_")}
+        self.assertEqual(len(antes), 4)   # el reporte y los tres PDF
+        for p in (self.dir / "cache").iterdir():
+            p.unlink()
+        self.web["https://x/norma/900002"] = IOError("timeout")
+        _, consola = self.correr(FECHA)
+        for nombre, contenido in antes.items():
+            self.assertEqual((self.dir / nombre).read_bytes(), contenido, nombre)
+        self.assertEqual(len(list(self.dir.glob("reporte_*.json"))), 2)
+        self.assertEqual(len(list(self.dir.glob("*.pdf"))), 6)
+        self.assertIn("se guarda aparte", consola)
+        self.assertEqual(len(self.vigentes()["06/07/2026"]["hallazgos"]), 2)
+
+    def test_una_corrida_igual_o_mejor_actualiza_el_mismo_archivo(self):
+        fallido = [{"doc_id": 1, "cita": "R 1"}]
+        for anterior in ({"docs_fallidos": fallido}, {"docs_fallidos": []},
+                         {"sin_boletin": True}, {"error": "caida"}):
+            with self.subTest(anterior):
+                for p in self.dir.glob("reporte_*.json"):   # cada caso, de cero
+                    p.unlink()
+                self.correr_dias([FECHA], {"fecha": "06/07/2026", "hallazgos": [], **anterior})
+                self.correr_dias([FECHA], {"fecha": "06/07/2026", "hallazgos": [],
+                                           "docs_fallidos": [], "nro_boletin": 7403})
+                self.assertEqual(len(list(self.dir.glob("reporte_*.json"))), 1)
+                self.assertEqual(self.vigentes()["06/07/2026"]["nro_boletin"], 7403)
+
+    def test_en_un_rango_no_se_pierde_ningun_dia(self):
+        rango = [FECHA, "07-07-2026"]
+        def dia(fecha, error=False):
+            return {"fecha": fecha, "hallazgos": [], **({"error": "caida"} if error else {})}
+        self.correr_dias(rango, dia("06/07/2026"), dia("07/07/2026", error=True))
+        self.correr_dias(rango, dia("06/07/2026", error=True), dia("07/07/2026"))
+        self.assertEqual([d.get("error") for d in self.vigentes().values()], [None, None])
+
+    # --- carpetas ------------------------------------------------------------
+    def test_la_carpeta_no_depende_de_donde_se_corre(self):
+        proyecto = Path(m.__file__).resolve().parent
+        self.assertEqual(self.carpeta_real, proyecto / "reportes_bocba")
+
+    def test_crea_las_carpetas_que_falten(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
+        nueva = self.dir / "nueva"
+        with mock.patch.multiple(m, CARPETA=nueva, CACHE_PDF=nueva / "cache"):
+            self.assertEqual(len(self.dia()["hallazgos"]), 1)
+
+    def test_el_reporte_no_guarda_la_ruta_de_la_pc(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
+        with mock.patch.object(m, "GUARDAR_NORMATIVAS", True):
+            archivos = self.dia()["hallazgos"][0]["archivos"]
+        self.assertEqual(len(archivos), 1)
+        self.assertFalse(Path(archivos[0]).is_absolute(), archivos)
 
     # --- indice de secciones ---------------------------------------------
     def test_secciones_vacias_no_pisan_las_buenas(self):

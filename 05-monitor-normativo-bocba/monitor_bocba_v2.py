@@ -156,7 +156,8 @@ HEADERS = {
     "Accept": "application/json, text/plain, */*",
 }
 
-CARPETA = Path("reportes_bocba")
+# Al lado de este archivo, se corra desde donde se corra.
+CARPETA = Path(__file__).resolve().parent / "reportes_bocba"
 CACHE_PDF = CARPETA / "cache_pdf"
 NORMATIVAS = CARPETA / "normativas"   # PDFs de las normas que matchean
 TIMEOUT = 60
@@ -583,13 +584,38 @@ def cobertura_por_fecha(carpeta):
     return cobertura
 
 
-def _dias_con_error(ruta):
-    """Cuantos dias con error tiene un reporte guardado (None si no hay reporte)."""
+def armar_informe(dias):
+    """El informe de una corrida, con los terminos que se usaron para buscar."""
+    return {
+        "ejecucion": datetime.now().isoformat(),
+        "etiquetas": KEYWORDS,
+        "siglas": SIGLAS,
+        "sinonimos": SINONIMOS,
+        "dias": dias,
+    }
+
+
+def guardar_reporte(informe, tag):
+    """
+    Guarda reporte_{tag}.json y devuelve el tag usado. Si el que ya existe leyo
+    mejor alguna fecha no lo pisa: guarda aparte, con la hora en el nombre, y
+    dias_vigentes() elige la mejor corrida de cada fecha. Si la corrida nueva
+    fallo entera no hay nada que guardar, y devuelve None.
+    """
+    salida = CARPETA / f"reporte_{tag}.json"
     try:
-        dias = json.loads(ruta.read_text(encoding="utf-8")).get("dias", [])
+        previos = {d.get("fecha"): d for d in
+                   json.loads(salida.read_text(encoding="utf-8")).get("dias", [])}
     except Exception:
-        return None
-    return sum(1 for d in dias if d.get("error"))
+        previos = {}
+    if any(d.get("fecha") in previos and _calidad(d) < _calidad(previos[d.get("fecha")])
+           for d in informe["dias"]):
+        if all(d.get("error") for d in informe["dias"]):
+            return None
+        tag = f"{tag}_{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+        salida = CARPETA / f"reporte_{tag}.json"
+    salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
+    return tag
 
 
 def buscar_keywords(fuentes, keywords_norm):
@@ -1397,6 +1423,8 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
 # ----------------------------------------------------------------------
 
 def procesar_dia(session, fecha, keywords_norm):
+    CARPETA.mkdir(parents=True, exist_ok=True)
+    CACHE_PDF.mkdir(parents=True, exist_ok=True)
     pedida = leer_fecha(fecha)
     if pedida:
         # "6-7-2026" y "06-07-2026" son el mismo dia: se guardan igual.
@@ -1522,7 +1550,8 @@ def procesar_dia(session, fecha, keywords_norm):
             "score": score,
             "url": info.get("url_norma") or f"{API}/getUrlDocument/{doc_id}/4",
             "anexos_urls": list(info.get("anexos", [])),
-            "archivos": [str(a) for a in archivos],
+            # Relativas: el reporte no tiene por que saber en que PC se genero.
+            "archivos": [str(a.relative_to(CARPETA.parent)) for a in archivos],
             "keywords": guardadas,
         }
         if fallos:
@@ -1615,11 +1644,6 @@ def imprimir_gacetilla_consola(informe):
 
 def main():
     fechas = rango_fechas()
-    CARPETA.mkdir(exist_ok=True)
-    CACHE_PDF.mkdir(parents=True, exist_ok=True)
-    if GUARDAR_NORMATIVAS:
-        NORMATIVAS.mkdir(parents=True, exist_ok=True)
-
     session = requests.Session()
     keywords_norm = [(k, norm(k), False) for k in KEYWORDS]
     keywords_norm += [(s, norm(s), True) for s in SIGLAS]
@@ -1640,33 +1664,23 @@ def main():
     log(f"Descargas en paralelo: {MAX_WORKERS} | Guardar normativas: {GUARDAR_NORMATIVAS}")
     log("=" * 60)
 
-    informe = {
-        "ejecucion": datetime.now().isoformat(),
-        "etiquetas": KEYWORDS,
-        "siglas": SIGLAS,
-        "sinonimos": SINONIMOS,
-        "dias": [],
-    }
-
-    for fecha in fechas:
-        res_dia = procesar_dia(session, fecha, keywords_norm)
-        informe["dias"].append(res_dia)
-
-    tag = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")
-    salida = CARPETA / f"reporte_{tag}.json"
-
-    # Si la API fallo, no pisar con un reporte vacio (ni con sus PDF) el de
-    # una corrida anterior que si habia podido consultar.
+    informe = armar_informe([procesar_dia(session, fecha, keywords_norm)
+                             for fecha in fechas])
     n_error = sum(1 for d in informe["dias"] if d.get("error"))
-    previos = _dias_con_error(salida) if n_error else None
-    if previos is not None and previos < n_error:
+
+    # Los PDF llevan el mismo tag que el reporte: tampoco pisan a los buenos.
+    pedido = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")
+    tag = guardar_reporte(informe, pedido)
+    if tag is None:
         print()
         for aviso in avisos_cobertura(informe):
             print(f"ATENCIÓN: {aviso}")
-        print(f"Se conserva el reporte anterior: {salida.resolve()}")
+        print(f"Se conserva el reporte anterior: {CARPETA / f'reporte_{pedido}.json'}")
         return 1
-
-    salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
+    if tag != pedido:
+        print("\nATENCIÓN: esta corrida leyó menos que la anterior en alguna fecha: "
+              "se guarda aparte y el tablero sigue mostrando la mejor de cada fecha.")
+    salida = CARPETA / f"reporte_{tag}.json"
 
     print("\n" + "=" * 60)
     print("RESUMEN CONSOLIDADO")

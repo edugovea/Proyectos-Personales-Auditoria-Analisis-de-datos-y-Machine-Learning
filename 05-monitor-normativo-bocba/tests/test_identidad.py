@@ -41,7 +41,7 @@ class IdentidadTest(unittest.TestCase):
                 with fitz.open(ruta) as doc:
                     texto = " ".join(doc[0].get_text().split())
                 self.assertIn("Proyecto personal, no oficial", texto)
-                self.assertNotIn("Gobierno de la Ciudad Autonoma", texto)
+                self.assertNotIn("gobierno de la ciudad autonoma", mon.norm(texto))
 
     def test_no_simula_ser_un_navegador(self):
         agente = mon.HEADERS["User-Agent"]

@@ -30,7 +30,7 @@ from st_aggrid import AgGrid, GridOptionsBuilder, GridUpdateMode, JsCode
 import monitor_bocba_v2 as mon
 
 DIR_PROY = Path(__file__).parent
-CARPETA = DIR_PROY / "reportes_bocba"
+CARPETA = mon.CARPETA   # la misma que usa el monitor
 
 # --- Automatizacion (Windows Task Scheduler) ---
 TASK_NAME = "MonitorBOCBA_Diario"
@@ -430,8 +430,10 @@ def informe_desde_df(fdf, etiquetas, siglas, avisos=()):
     dias_map = {}
     for _, row in fdf.iterrows():
         dias_map.setdefault((row["fecha"], row["nro_boletin"]), []).append(row["_raw"])
+    # La tabla viene por relevancia; el periodo del PDF se lee de estas fechas.
     dias = [{"fecha": f, "nro_boletin": b, "hallazgos": hs}
-            for (f, b), hs in dias_map.items()]
+            for (f, b), hs in sorted(dias_map.items(),
+                                     key=lambda d: mon.leer_fecha(d[0][0]) or date.min)]
     return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias,
             "avisos": list(avisos)}
 
@@ -480,12 +482,7 @@ def traer_boletin(numero):
             status.update(label=f"No se pudo consultar el Boletín N° {numero}. "
                                 "Probá de nuevo más tarde.", state="error")
             return
-        informe = {"ejecucion": datetime.now().isoformat(),
-                   "etiquetas": mon.KEYWORDS, "siglas": mon.SIGLAS,
-                   "dias": [res]}
-        salida = CARPETA / f"reporte_{fecha.strftime('%d-%m-%Y')}.json"
-        salida.write_text(json.dumps(informe, ensure_ascii=False, indent=2),
-                          encoding="utf-8")
+        mon.guardar_reporte(mon.armar_informe([res]), fecha.strftime("%d-%m-%Y"))
         status.update(label=f"Boletín N° {numero} incorporado: "
                             f"{len(res.get('hallazgos', []))} hallazgos",
                       state="complete")

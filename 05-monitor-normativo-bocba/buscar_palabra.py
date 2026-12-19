@@ -35,8 +35,6 @@ def main():
     else:
         fecha = date.today().strftime("%d-%m-%Y")
 
-    m.CARPETA.mkdir(exist_ok=True)
-    m.CACHE_PDF.mkdir(parents=True, exist_ok=True)
     session = requests.Session()
 
     # Una sola "keyword", tratada como termino normal (acepta plurales/variantes,
