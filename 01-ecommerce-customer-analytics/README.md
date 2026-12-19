@@ -5,7 +5,7 @@ Este proyecto implementa un sistema de análisis de comportamiento de clientes p
 ## 📊 Contexto del Dataset
 Se trabajó con el dataset público **Online Retail II** del Repositorio de Machine Learning de la UCI. Este registro contiene todas las transacciones de una empresa de retail registrada en el Reino Unido entre diciembre de 2009 y diciembre de 2011.
 * **Volumen inicial:** 1.067.371 filas.
-* **Alcance:** 2 años de historial transaccional, 41 países y £17,3M en facturación total.
+* **Alcance:** 2 años de historial transaccional, 41 países y £16,4M de facturación neta (£17,4M brutos menos £1,0M en anulaciones).
 
 ## 🔍 Control de Calidad de Datos (Data Profiling)
 Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python para auditar la integridad de la base y mitigar anomalías que pudieran sesgar los resultados:
@@ -14,7 +14,7 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 | :--- | :---: | :--- | :--- |
 | **Registros Duplicados** | 34.335 filas | Eliminación con `.drop_duplicates()` | Remoción de transacciones idénticas repetidas por el sistema. |
 | **Clientes Anónimos** | 243.007 filas | Exclusión con `.dropna(subset=['Customer ID'])` | Registros sin ID que impiden trazar el historial del usuario. |
-| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. Se excluyen las líneas de anulación, pero la venta original queda sumada: los montos del análisis son brutos. |
+| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. No cuentan como compras, pero su importe se resta del monto de cada cliente: los montos del análisis son netos. |
 | **Cantidades Inválidas**| 22.950 filas | Filtrado de valores menores o iguales a cero | Registros correspondientes a ajustes de stock o errores de carga. |
 | **Precios Inválidos** | 6.207 filas | Filtrado de valores menores o iguales a cero | Registros huérfanos o artículos sin valor comercial. |
 
@@ -25,18 +25,20 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 > filtros se aplican de forma secuencial, por lo que la suma supera al neto
 > efectivamente excluido (287.946 filas, 27%).*
 
+**Por qué montos netos:** el cliente 16446 figuraba como "Leal" con £168.472 en compras, la octava cifra más alta de la base, pero había anulado todo. Con montos netos queda en −£6. Son 41 los clientes con monto neto cero o negativo.
+
 ## 🛠️ Metodología y Arquitectura
 El proyecto se dividió en fases lógicas para asegurar la reproducibilidad del análisis:
 1. **Manipulación de Datos (Pandas):** Carga, decodificación de caracteres (`latin-1`) y ejecución del pipeline de limpieza.
 2. **Persistencia (SQLite):** Traspaso de los datos limpios a una base de datos relacional local (`retail.db`) para independizar el cómputo del archivo plano.
-3. **Métricas RFM (SQL):** Uso de Expresiones de Tabla Común (CTEs) y funciones de agregación (`COUNT(DISTINCT)`, `MAX`, `SUM`) para calcular la Recencia, Frecuencia y el Monto, consolidando la información en una matriz de 5.878 clientes únicos.
+3. **Métricas RFM (SQL):** Uso de Expresiones de Tabla Común (CTEs) y funciones de agregación (`COUNT(DISTINCT)`, `MAX`, `SUM`) para calcular la Recencia, Frecuencia y el Monto, consolidando la información en una matriz de 5.878 clientes únicos. Los puntajes de 1 a 5 se asignan con `RANK()`: dos clientes con la misma cantidad de compras reciben siempre el mismo puntaje. Con `NTILE(5)`, la versión anterior, los 944 clientes con exactamente 2 compras se repartían entre dos puntajes según el orden de las filas.
 4. **Análisis de Cohortes (Python/SQL):** Agrupación cronológica de clientes por su mes de debut para evaluar el comportamiento de retención en el tiempo.
 5. **Agrupación Avanzada (K-Means):** Estabilización de la varianza mediante transformación logarítmica (`log1p`) y estandarización de escalas (`StandardScaler`) antes de evaluar el número óptimo de clusters y entrenar el modelo.
 
 ## 📈 Hallazgos Principales e Insights de Negocio
 
 ### 1. Concentración de Facturación (Análisis por Reglas)
-El análisis inicial reflejó una fuerte asimetría en la cartera: el segmento de clientes clasificado manualmente como **"Campeones"** representa únicamente el **22.8%** de la base de usuarios, pero concentra el **69% de la facturación total** (£11,9M).
+El análisis inicial reflejó una fuerte asimetría en la cartera: el segmento de clientes clasificado manualmente como **"Campeones"** representa únicamente el **21,4%** de la base de usuarios, pero concentra el **69% de la facturación neta** (£11,3M).
 
 ### 2. Comportamiento de Retención y Estacionalidad
 El análisis de cohortes demostró que la cohorte inicial de diciembre de 2009 retiene un ~35% de sus clientes al primer mes, mientras que las cohortes posteriores promedian entre un 20% y un 25%. Sin embargo, se identificó un patrón estacional crítico: en el mes 11 de seguimiento (noviembre de 2010), la retención de la cohorte inicial repuntó al **49.5%**, evidenciando una fuerte reactivación motivada por las compras pre-navideñas.
@@ -48,8 +50,10 @@ Para elegir el número de clusters ($K$), se evaluó la inercia del modelo media
 
 ![Método del codo](reports/metodo_del_codo.png)
 
-El algoritmo K-Means ($K=4$) coincidió con los extremos de la segmentación manual (99% de coincidencia en clientes "Perdidos") pero aportó mayor profundidad analítica en las zonas grises:
-* **Segmentación de Leales:** Las reglas tradicionales agrupaban a 1.364 clientes como "Leales". El algoritmo identificó una división crítica dentro de este grupo: 596 se mantenían activos y estables (Cluster 2), mientras que **650 clientes que acumulan £1,39M de facturación histórica llevaban en promedio unos 3,6 meses sin comprar** (Cluster 1), lo que los vuelve candidatos a acciones de reactivación. Los montos son brutos: no descuentan devoluciones. El Cluster 1 completo reúne 1.473 clientes de varios segmentos, con £3,1M y unos 7 meses sin comprar en promedio.
+El algoritmo K-Means ($K=4$) coincidió con los extremos de la segmentación manual (puso al 92% de los "Perdidos" en el grupo "Inactivos") pero aportó mayor profundidad analítica en las zonas grises:
+* **Segmentación de Leales:** Las reglas tradicionales agrupaban a 1.348 clientes como "Leales". El algoritmo identificó una división dentro de este grupo: 570 seguían activos (grupo "Recientes", unos 25 días sin comprar), mientras que **619 clientes que suman £1,14M netos llevaban en promedio unos 3,6 meses sin comprar** (grupo "Se enfrían"), lo que los vuelve candidatos a acciones de reactivación. Los otros 159 quedaron en los dos grupos restantes. El grupo "Se enfrían" completo reúne 1.525 clientes de varios segmentos, con £2,6M netos y unos 7,6 meses sin comprar en promedio.
+
+**Límite:** las anulaciones se restan por cliente, porque el dataset no indica a qué factura corresponde cada una. Por eso la frecuencia todavía cuenta como compra una factura que después se anuló.
 
 ![Segmentación K-Means](reports/clusters_kmeans.png)
 

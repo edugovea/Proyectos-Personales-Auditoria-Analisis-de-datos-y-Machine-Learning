@@ -31,7 +31,7 @@ La ruta del portfolio avanza desde análisis descriptivo y visualización ejecut
 
 Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de factura, retail UK). Limpieza auditada en Python, persistencia en SQLite, métricas RFM con CTEs en SQL, análisis de cohortes y comparación del modelo no supervisado con las reglas de negocio.
 
-**Insight destacado:** el K-Means separó a 650 de los 1.364 clientes "leales" que se estaban enfriando: suman £1,39M en compras históricas (sin descontar devoluciones) y llevaban en promedio unos 3,6 meses sin comprar — un segmento para reactivar que las reglas tradicionales no distinguían.
+**Insight destacado:** el K-Means separó a 619 de los 1.348 clientes "leales" que se estaban enfriando: suman £1,14M en compras netas de anulaciones y llevaban en promedio unos 3,6 meses sin comprar — un segmento para reactivar que las reglas tradicionales no distinguían.
 
 `Python` · `Pandas` · `SQL (SQLite)` · `Scikit-Learn` · `Matplotlib/Seaborn`
 
