@@ -119,6 +119,36 @@ class TableroTest(unittest.TestCase):
                             for x in at.success))
         self.assertFalse(any("deshabilitada" in w.value for w in at.warning))
 
+    # --- reportes sin ninguna norma ----------------------------------------
+    def test_si_la_consulta_fallo_lo_dice_en_vez_de_negar_el_reporte(self):
+        self.reporte("a", "2026-07-06T10:00:00", error="API caida")
+        avisos = " ".join(w.value for w in self.abrir(buscar=False).warning)
+        self.assertIn("NO SE PUDO CONSULTAR", avisos)
+        self.assertNotIn("No hay reportes", avisos)
+
+    def test_un_boletin_leido_sin_normas_no_es_falta_de_reportes(self):
+        self.reporte("a", "2026-07-06T10:00:00", docs_detectados=9, docs_fallidos=[])
+        at = self.abrir(buscar=False)
+        self.assertEqual([w.value for w in at.warning], [])
+        self.assertTrue(any("no tienen normas detectadas" in i.value for i in at.info))
+
+    def test_sin_reportes_avisa_que_hay_que_correr_el_monitor(self):
+        at = self.abrir(buscar=False)
+        self.assertTrue(any("No hay reportes" in w.value for w in at.warning))
+
+    def test_sin_normas_igual_se_puede_traer_un_boletin(self):
+        with self.simular_boletin():
+            at = self.abrir(boletin="7500")
+            next(b for b in at.button if b.label == "Buscar en el BOCBA").click()
+            with contextlib.redirect_stdout(io.StringIO()):
+                at.run()
+        self.assertEqual([e.value for e in at.exception], [])
+        self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 2)
+
+    def test_una_fecha_ilegible_no_rompe_el_tablero(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")], fecha="--help")
+        self.abrir(buscar=False)
+
     # --- una fecha en varios reportes ------------------------------------
     def test_gana_la_corrida_mas_nueva_y_no_el_primer_nombre(self):
         self.reporte("a", "2026-07-06T10:00:00",
@@ -137,6 +167,14 @@ class TableroTest(unittest.TestCase):
         at = self.abrir()
         self.assertEqual(self.normas(at), ["Resolución 1"])
         self.assertTrue(any("NO SE PUDO CONSULTAR" in w.value for w in at.warning))
+
+    def test_una_consulta_fallida_no_oculta_lo_que_falta_leer(self):
+        # Se muestra la corrida anterior, y a esa le faltan 2 documentos.
+        self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA, **self.fallidos(2))
+        self.reporte("b", "2026-12-18T10:00:00", error="API caida")
+        avisos = " ".join(w.value for w in self.abrir().warning)
+        self.assertIn("NO SE PUDO CONSULTAR", avisos)
+        self.assertIn("2 de 9 documentos", avisos)
 
     COMPLETA = [hallazgo(1, "R 1"), hallazgo(2, "R 2"), hallazgo(3, "R 3")]
 

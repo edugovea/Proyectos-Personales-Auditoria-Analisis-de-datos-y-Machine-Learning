@@ -29,11 +29,12 @@ PALABRA = "designación"
 
 def main():
     # Argumentos: [palabra] [fecha opcional dd-mm-yyyy]
+    if "-h" in sys.argv[1:] or "--help" in sys.argv[1:]:
+        print(__doc__)
+        return 0
     palabra = sys.argv[1] if len(sys.argv) > 1 else PALABRA
-    if len(sys.argv) > 2:
-        fecha = sys.argv[2].replace("/", "-")
-    else:
-        fecha = date.today().strftime("%d-%m-%Y")
+    dia = m.fecha_escrita(sys.argv[2]) if len(sys.argv) > 2 else date.today()
+    fecha = dia.strftime("%d-%m-%Y")
 
     session = requests.Session()
 
