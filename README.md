@@ -90,7 +90,19 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 - *Alcance:* probado con boletines de junio y julio de 2026; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#limitaciones-conocidas).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
-**Mejoras destacadas de la última iteración (julio 2026):**
+**Mejoras de la última iteración (diciembre 2026):** julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa.
+
+- **Control de cobertura**: cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. "No se pudo leer" ya no se confunde con "sin novedades": el aviso aparece en la consola, en los PDF y en el tablero.
+- **Protección de los resultados**: una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
+- **Cargos altos mejor detectados**: la regla ahora mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas, así que falta medirla con otras.
+- **Evidencia visible**: en las corridas nuevas, cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
+- **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
+- **Más portable**: el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
+- **Controles automáticos**: 56 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+
+*Pendiente:* volver a procesar los reportes de junio y julio que son anteriores a estas mejoras, y medir el criterio de relevancia contra normas etiquetadas a mano.
+
+**Base construida en julio 2026:**
 
 - **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Hoy no lo logra del todo: el puntaje suele volver a subirlas (ver limitaciones).
 - **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
