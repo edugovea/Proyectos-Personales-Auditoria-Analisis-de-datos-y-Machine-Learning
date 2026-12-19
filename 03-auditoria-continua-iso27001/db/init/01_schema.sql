@@ -52,6 +52,13 @@ CREATE INDEX IF NOT EXISTS idx_events_ts          ON access_events(event_ts);
 CREATE INDEX IF NOT EXISTS idx_events_type        ON access_events(event_type);
 CREATE INDEX IF NOT EXISTS idx_events_transaction ON access_events(transaction_id);
 
+-- Crear o aprobar exige numero de transaccion: A4 lo usa para comparar quien creo
+-- con quien aprobo, y sin el dato la violacion pasaria sin que nadie la vea.
+-- Va aparte para que tambien llegue a las bases creadas con una version anterior.
+ALTER TABLE access_events DROP CONSTRAINT IF EXISTS chk_operacion_con_transaccion;
+ALTER TABLE access_events ADD CONSTRAINT chk_operacion_con_transaccion
+    CHECK (event_type NOT IN ('create_record','approve_record') OR transaction_id IS NOT NULL);
+
 -- ------------------------------------------------------------
 -- 3) expected_findings : ground truth (verdad conocida)
 --    El generador registra aca cada anomalia que inyecta a proposito.

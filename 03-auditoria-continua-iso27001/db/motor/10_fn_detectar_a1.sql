@@ -3,8 +3,13 @@
 -- Control ISO 27001:2022  A.5.18 (Derechos de acceso) | Severidad: Alta
 -- ------------------------------------------------------------
 -- Regla (contrato en generador/config.py -> REGLAS_DETECCION['A1']):
---   login exitoso cuya FECHA es posterior a users.termination_date,
---   EXCLUYENDO el rango de IP batch 10.10.0.0/24 (procesos de servicio).
+--   cualquier accion exitosa cuya FECHA es posterior a users.termination_date:
+--   ingresar, crear o aprobar una operacion, o cambiar de rol (aunque informe
+--   un ticket: una persona dada de baja no deberia recibir permisos).
+--   Dos exclusiones:
+--   * login desde el rango de IP batch 10.10.0.0/24 (procesos de servicio). Solo
+--     el login: un proceso no aprueba operaciones ni cambia roles.
+--   * logout: puede ser el cierre automatico de una sesion vieja.
 --
 -- Detalles de diseno:
 --   * Es una FUNCTION que devuelve cuantos hallazgos NUEVOS inserto (INTEGER),
@@ -30,17 +35,25 @@ BEGIN
             'A.5.18',
             'Alta',
             format(
-                'Usuario %s (baja %s) hizo login el %s desde %s',
-                u.username, u.termination_date, e.event_ts, host(e.source_ip)
+                'Usuario %s (baja %s) %s el %s desde %s',
+                u.username, u.termination_date,
+                CASE e.event_type
+                    WHEN 'login'          THEN 'hizo login'
+                    WHEN 'create_record'  THEN 'creo la transaccion ' || e.transaction_id
+                    WHEN 'approve_record' THEN 'aprobo la transaccion ' || e.transaction_id
+                    WHEN 'role_change'    THEN 'cambio a rol ' || e.role_at_event
+                END,
+                e.event_ts, COALESCE(host(e.source_ip), 'IP no registrada')
             )
         FROM access_events e
         JOIN users u ON u.user_id = e.user_id
-        WHERE e.event_type = 'login'
+        WHERE e.event_type <> 'logout'
           AND e.success
           AND u.status = 'baja'
           AND e.event_ts::date > u.termination_date
-          -- excluye el rango batch; COALESCE: si la IP es NULL, NO la excluye
-          AND NOT COALESCE(e.source_ip << inet '10.10.0.0/24', false)
+          -- excluye los login batch; COALESCE: si la IP es NULL, NO los excluye
+          AND NOT (e.event_type = 'login'
+                   AND COALESCE(e.source_ip << inet '10.10.0.0/24', false))
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )
