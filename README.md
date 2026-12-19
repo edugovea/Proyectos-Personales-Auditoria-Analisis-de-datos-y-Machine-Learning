@@ -90,7 +90,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 - **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** con foco en auditoría y control interno.
 - **Tablero Streamlit**: filtros por fecha, tema y palabra sobre los resultados detectados, y búsqueda por número de boletín (con descarga en vivo de boletines anteriores), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
 - **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición reducida (solo relevancia ALTA, filtrada automáticamente; requiere revisión).
-- *Alcance:* 18 boletines procesados (16 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.033 documentos leídos y 4.763 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#limitaciones-conocidas).
+- *Alcance:* 18 boletines procesados (16 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.033 documentos leídos y 4.763 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#límites).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
 **Mejoras de la última iteración (diciembre 2026):** julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa.
