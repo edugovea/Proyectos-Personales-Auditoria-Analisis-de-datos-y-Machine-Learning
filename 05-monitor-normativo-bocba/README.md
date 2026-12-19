@@ -100,6 +100,7 @@ Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan l
 * **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
 * **Días con dos boletines:** a veces se publica una segunda edición el mismo día. El 02/07/2026 salieron el N° 7400 y el 7401, pero la consulta por fecha solo trae el primero: quedaron sin revisar los 2 decretos que están solo en el 7401. Es la única fecha con segunda edición entre las 18 procesadas.
 * **Búsqueda por número:** como deduce la fecha, puede no encontrar un boletín que existe. Pasó con el 7401 y con el 7101.
+* **Períodos largos:** se guardan los PDF de las normas detectadas, unos 93 MB por boletín en promedio. Un mes ocupa cerca de 2 GB y bajarlo por primera vez lleva más de una hora (estimado a partir de un boletín que tardó 4 minutos y medio). Una vez descargado, el tablero filtra en cerca de un segundo.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
 * **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa cuando un documento entero no tiene texto, pero no cuando la norma se lee bien y el escaneado es solo un anexo.
 

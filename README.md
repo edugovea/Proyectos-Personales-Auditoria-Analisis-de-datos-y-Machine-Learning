@@ -98,7 +98,7 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 - **Evidencia visible**: cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
 - **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
 - **Más portable**: el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
-- **Controles automáticos**: 70 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+- **Controles automáticos**: 74 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 
