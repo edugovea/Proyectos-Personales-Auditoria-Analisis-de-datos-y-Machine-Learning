@@ -10,7 +10,7 @@ En lugar de depender de buscadores con retraso de indexación, consulta la **API
 
 El usuario de referencia es un **equipo legal / de control** que necesita una gacetilla diaria o semanal de novedades normativas: los criterios apuntan a leyes, designaciones de alto rango, cambios de estructura, informes finales de gestión y materias sensibles.
 
-**Alcance:** procesado con la configuración actual de términos sobre los boletines del **24/06 al 06/07/2026** (9 boletines; el reporte del 03/07 no registra los sinónimos usados). Los del 08 al 17/06 se procesaron con configuraciones anteriores y los del 18 al 23/06 no forman parte de este conjunto. La búsqueda por número se probó con boletines puntuales de 2024 y 2025. Las salidas tienen errores conocidos, detallados en [Limitaciones conocidas](#limitaciones-conocidas).
+**Alcance:** **18 boletines** procesados en diciembre de 2026 con la configuración actual: 16 del 08/06 al 06/07/2026 (sin los del 18 al 23/06) y uno de 2024 y otro de 2025, que sirvieron para probar la búsqueda por número. Son 8.033 documentos, todos leídos, y 5.595 normas detectadas. Las salidas tienen errores conocidos, detallados en [Limitaciones conocidas](#limitaciones-conocidas).
 
 ![Tablero del Monitor Normativo BOCBA: resultados con semáforo de relevancia, etiquetas y filtros](docs/app_resultados.png)
 
@@ -92,26 +92,20 @@ Tres productos por corrida del motor — la **edición reducida** (solo relevanc
 
 ## Limitaciones conocidas
 
-Lo observado corresponde a los boletines del 24/06 al 06/07/2026.
+Lo observado corresponde a los 18 boletines procesados (5.595 normas detectadas).
 
 **Qué puede faltar**
 
 * **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
 * **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa cuando un documento entero no tiene texto, pero no cuando la norma se lee bien y el escaneado es solo un anexo.
-* **Reportes anteriores a este control:** los de junio y julio de 2026 no registran qué quedó sin leer y tienen omisiones. Por ejemplo, en el del 01/07 faltan 6 llamados a concurso.
 
 **Qué puede estar mal clasificado**
 
-* **La regla anti-boilerplate no alcanza:** baja el piso de la norma, pero el puntaje suma por la misma materia y la vuelve a subir. Todas las normas con una única mención de "datos personales" en el cuerpo quedaron en ALTA, casi siempre por una cláusula de contrato.
-* **Exceso de ALTA por puntaje:** una norma de materia MEDIA sube a ALTA cuando llega a 6 puntos, aunque el tema sea de rutina. La mayoría de las ALTA llega por esta vía.
-* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 3.717 normas guardadas se activa 3 veces y las 3 son correctas, pero una redacción distinta podría no detectarse.
+* **La regla anti-boilerplate no alcanza:** baja el piso de la norma, pero el puntaje suma por la misma materia y la vuelve a subir. Las 366 normas con una única mención de "datos personales" en el cuerpo quedaron en ALTA, casi siempre por una cláusula de contrato.
+* **Exceso de ALTA por puntaje:** una norma de materia MEDIA sube a ALTA cuando llega a 6 puntos, aunque el tema sea de rutina. Por esta vía llegan 1.190 de las 1.363 ALTA (87%).
+* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.595 normas se activa 4 veces y las 4 son correctas, pero una redacción distinta podría no detectarse.
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
-* **Reportes anteriores al 18/12/2026:** motor y tablero pueden mostrar niveles distintos para la misma norma, porque esos reportes guardaban menos menciones de las que usaba el puntaje. Se corrige al volver a procesar cada fecha.
-
-**Qué puede mostrarse mal**
-
-* **Fragmentos en reportes viejos:** los reportes generados antes del 17/12/2026 tienen un error ya corregido, por el que más de la mitad de los fragmentos no muestra el término detectado. Se actualizan al volver a procesar cada fecha. El error no afectaba qué normas se detectan ni su relevancia.
 
 ## Roadmap
 
