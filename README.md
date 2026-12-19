@@ -62,6 +62,7 @@ El núcleo del proyecto es el criterio de auditoría aplicado a datos:
 - **Motor SQL en PostgreSQL:** funciones de detección y orquestación para registrar hallazgos.
 - **Tabla `findings`:** registro de hallazgos con severidad, evidencia, estado y trazabilidad.
 - **Triggers de inmutabilidad:** un hallazgo no puede borrarse ni editarse su evidencia; solo cambia su estado de tratamiento, y cada cambio queda en una bitácora que tampoco se puede alterar. El dueño de la base puede desactivar esta protección (ver limitaciones en el README del proyecto).
+- **Segregación de funciones en la base:** quien opera el motor puede ver y tratar los hallazgos, pero no cargarlos a mano: así nadie tapa un incumplimiento con un hallazgo falso.
 - **Mapeo anomalía → control ISO:** detección con sentido de cumplimiento, no solo análisis técnico de logs.
 - **Tests automatizados:** verifican la detección, la ausencia de falsos positivos, los intentos rechazados y la bitácora sobre datos sintéticos; todavía no verifican el control ISO ni la severidad.
 - **Dashboards Power BI:** vista ejecutiva (KPIs y agregados por control/severidad/estado) y vista operativa (detalle por hallazgo con filtros), conectadas por *Import* a dos vistas SQL.

@@ -56,7 +56,7 @@ El proyecto busca transformar eventos técnicos en hallazgos con sentido de audi
 │
 ├── db/
 │   ├── init/            # esquema base: tablas, findings inmutable y bitácora de estados
-│   └── motor/           # funciones de detección (A1–A6), orquestadora y vistas Power BI
+│   └── motor/           # funciones de detección (A1–A6), orquestadora, vistas Power BI y permisos del operador
 │
 ├── generador/           # generación de logs sintéticos con ruido y ground truth
 │
@@ -148,7 +148,14 @@ Cada hallazgo conserva:
 * estado;
 * fecha de detección.
 
-La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y cada cambio queda registrado en la tabla `findings_historial`: quién lo hizo (usuario de la base), cuándo, el estado anterior y el nuevo. Así, marcar un hallazgo como falso positivo no lo esconde sin dejar rastro. Esa bitácora tampoco se puede borrar, editar ni vaciar, y no acepta registros agregados a mano: cada fila viene de un cambio de estado real. El alcance real de esta protección está en la sección "Limitaciones del análisis".
+La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado no puede eliminarse y su evidencia, severidad y control ISO no pueden editarse. Lo único que cambia es el `estado` de tratamiento (abierto, en revisión, cerrado o falso positivo), y cada cambio queda registrado en la tabla `findings_historial`: quién lo hizo (usuario de la base), cuándo, el estado anterior y el nuevo. Así, marcar un hallazgo como falso positivo no lo esconde sin dejar rastro. Esa bitácora tampoco se puede borrar, editar ni vaciar, y no acepta registros agregados a mano: cada fila viene de un cambio de estado real.
+
+Tampoco se puede esconder un incumplimiento cargando antes un hallazgo falso. Como un evento no se marca dos veces con el mismo código, el falso taparía al verdadero. Lo impiden dos controles:
+
+* **Todo hallazgo nace abierto y con la fecha actual.** La base rechaza los que se quieran cargar ya cerrados, como falso positivo o con otra fecha, porque no dejarían rastro en la bitácora.
+* **Quien opera no puede fabricar resultados.** El rol `operador_auditoria` corre el motor, ve los hallazgos y les cambia el estado, pero no puede cargarlos a mano, editarlos ni tocar los eventos de origen. Es segregación de funciones, el mismo principio que controla la regla A4.
+
+El alcance real de esta protección está en la sección "Limitaciones del análisis".
 
 ---
 
@@ -213,6 +220,7 @@ pip install -r requirements.txt
 #    Usar la misma clave que figura en DATABASE_URL del .env:
 psql -U postgres -c "CREATE ROLE auditor LOGIN PASSWORD 'cambia_esta_clave';"
 psql -U postgres -c "CREATE DATABASE iso27001 OWNER auditor;"
+psql -U postgres -c "CREATE ROLE operador_auditoria ROLE auditor;"
 
 # esquema base (db/init)
 psql -U auditor -d iso27001 -f db/init/01_schema.sql
@@ -228,6 +236,7 @@ psql -U auditor -d iso27001 -f db/motor/14_fn_detectar_a5.sql
 psql -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
 psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
 psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
+psql -U auditor -d iso27001 -f db/motor/40_rol_operador.sql
 
 # 8. Generar los datos y correr el motor (es lo que lee Power BI)
 #    ATENCION: vacia y regenera las tablas de la base indicada en DATABASE_URL,
@@ -244,8 +253,12 @@ pytest
 Resultado esperado:
 
 ```text
-49 passed
+64 passed, 1 skipped
 ```
+
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 65 passed.
+
+Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar `02_findings.sql`, `03_findings_historial.sql`, `20_sp_ejecutar_auditoria.sql` y `40_rol_operador.sql`.
 
 | Los tests verifican | Los tests todavía no verifican |
 | --- | --- |
@@ -254,6 +267,7 @@ Resultado esperado:
 | Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni se altere su evidencia | La protección de la severidad, del control ISO y contra `TRUNCATE` |
 | Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los accesos fallidos en A1 y A2: la regla los excluye, pero no hay un caso de prueba |
+| Que un hallazgo no pueda nacer cerrado ni con otra fecha, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver Limitaciones) |
 | Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ---
@@ -293,6 +307,7 @@ Con mirada de auditoría, el proyecto no se limita a detectar eventos aislados. 
 | Mapeo anomalía → control ISO     | Da sentido de cumplimiento a la detección               |
 | Tabla `findings`                 | Centraliza los hallazgos detectados                     |
 | Triggers de inmutabilidad        | Impiden borrar hallazgos o editar su evidencia          |
+| Rol operador                     | Quien opera el motor no puede cargar hallazgos a mano   |
 | Bitácora de cambios de estado    | Registra quién cambió cada estado, cuándo y de qué a qué |
 | Tests automatizados              | Verifican detección y ausencia de falsos positivos      |
 
@@ -318,7 +333,8 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 * **Validación circular:** el generador, las reglas y los tests salen del mismo diseño. Que todo pase demuestra que el motor hace lo que se diseñó, no que detectaría incumplimientos en logs reales.
 * **Inmutabilidad parcial:** los triggers protegen la tabla `findings`, pero no los eventos de origen (`access_events`), que se pueden modificar.
 * **Reglas simples de evadir:** el escalamiento se detecta cuando falta el ticket de aprobación, pero no se comprueba que el ticket informado exista.
-* **Sin separación de roles en la base:** el rol `auditor` es dueño de todos los objetos, así que puede desactivar los triggers. El propio generador lo hace al reiniciar los datos. Por la misma razón, la bitácora registra el usuario de la base y no la persona: mientras todos operen con el rol `auditor`, muestra cuándo y qué cambió, pero no quién fue. En producción, quien opera el motor no debería ser dueño de las tablas, y cada persona debería tener su propio usuario.
+* **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos) o cargar un hallazgo abierto con evidencia falsa. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
+* **Cambios de estado sin motivo:** un hallazgo se puede cerrar, marcar como falso positivo o reabrir sin explicar por qué. La bitácora registra el cambio, pero no la justificación.
 * Las conclusiones deben interpretarse dentro del alcance del dataset sintético y las reglas implementadas.
 
 ---
@@ -333,6 +349,7 @@ Estado actual:
 * Generador de logs implementado.
 * Tabla `findings` y triggers de inmutabilidad implementados.
 * Bitácora de cambios de estado implementada.
+* Rol operador con permisos mínimos implementado.
 * Tests automatizados implementados.
 * Dashboards Power BI ejecutivo y operativo construidos y documentados.
 

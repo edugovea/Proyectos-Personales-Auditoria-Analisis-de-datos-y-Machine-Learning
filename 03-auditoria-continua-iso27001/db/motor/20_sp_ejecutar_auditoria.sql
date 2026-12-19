@@ -10,6 +10,11 @@
 --
 -- Es idempotente de punta a punta: cada detector usa ON CONFLICT, asi que
 -- una segunda corrida devuelve 0 en todas las filas (no hay nada nuevo).
+--
+-- SECURITY DEFINER: corre con los permisos del duenio. Es la unica puerta por la
+-- que el operador (40_rol_operador.sql) genera hallazgos: puede correr el motor,
+-- pero no escribir en findings. search_path queda fijo para que nadie haga que
+-- la funcion use otras tablas con el mismo nombre.
 -- ============================================================
 CREATE OR REPLACE FUNCTION ejecutar_auditoria()
 RETURNS TABLE(anomalia TEXT, control_iso TEXT, hallazgos_nuevos INTEGER) AS $$
@@ -21,4 +26,7 @@ BEGIN
     RETURN QUERY SELECT 'A5'::text, 'A.8.2'::text,  detectar_a5();
     RETURN QUERY SELECT 'A6'::text, 'A.5.18'::text, detectar_a6();
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+-- PostgreSQL deja que cualquiera ejecute una funcion nueva: aca se cierra.
+REVOKE EXECUTE ON FUNCTION ejecutar_auditoria() FROM PUBLIC;
