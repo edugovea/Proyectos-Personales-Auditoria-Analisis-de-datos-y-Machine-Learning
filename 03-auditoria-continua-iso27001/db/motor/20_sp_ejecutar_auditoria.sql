@@ -28,5 +28,10 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
--- PostgreSQL deja que cualquiera ejecute una funcion nueva: aca se cierra.
-REVOKE EXECUTE ON FUNCTION ejecutar_auditoria() FROM PUBLIC;
+-- PostgreSQL deja que cualquiera ejecute una funcion nueva: aca se cierra, para
+-- el motor y para cada regla suelta.
+REVOKE EXECUTE ON FUNCTION
+    ejecutar_auditoria(),
+    detectar_a1(), detectar_a2(), detectar_a3(),
+    detectar_a4(), detectar_a5(), detectar_a6()
+FROM PUBLIC;

@@ -86,10 +86,11 @@ REGLAS_DETECCION = {
         "control_iso": "A.5.18",
         "severidad": "Alta",
         "descripcion": (
-            "Acceso posterior a la baja: evento de login exitoso cuya FECHA "
-            "(event_ts::date) es estrictamente posterior a users.termination_date. "
-            "Se EXCLUYE el rango de IP batch (10.10.0.0/24): esos accesos son de "
-            "procesos de servicio conocidos, no de la persona dada de baja."
+            "Actividad posterior a la baja: cualquier accion exitosa (ingresar, "
+            "crear, aprobar o cambiar de rol) cuya FECHA (event_ts::date) es "
+            "estrictamente posterior a users.termination_date. Se EXCLUYEN el "
+            "login desde el rango de IP batch (10.10.0.0/24), que es de procesos "
+            "de servicio conocidos, y el logout, que puede ser automatico."
         ),
     },
     "A2": {
@@ -140,11 +141,11 @@ REGLAS_DETECCION = {
         "control_iso": "A.5.18",
         "severidad": "Alta",
         "descripcion": (
-            "Intento de acceso de un usuario dado de baja: login FALLIDO cuya "
+            "Intento de un usuario dado de baja: cualquier accion RECHAZADA cuya "
             "FECHA es posterior a users.termination_date. Alguien intenta usar "
-            "la cuenta de una persona que ya no trabaja. Se EXCLUYE el rango de "
-            "IP batch (10.10.0.0/24), igual que en A1. Un login fallido de un "
-            "empleado activo (clave mal escrita) NO es hallazgo."
+            "la cuenta de una persona que ya no trabaja. Mismas exclusiones que "
+            "A1. Un login fallido de un empleado activo (clave mal escrita) NO "
+            "es hallazgo."
         ),
     },
 }
