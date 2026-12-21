@@ -125,13 +125,13 @@ Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los
 
 Tres capas incrementales, cada una construible y defendible por separado:
 
-- **Seguridad (DevSecOps):** SAST en CI (bandit), escaneo de dependencias (pip-audit) y log de auditoría a prueba de manipulación (encadenamiento de hashes), extendiendo el trigger de inmutabilidad del P3. Mapea a ISO 27001 A.8.15 / A.8.16 / A.8.28.
+- **Seguridad (DevSecOps):** SAST en CI (bandit), escaneo de dependencias (pip-audit) y bitácora encadenada con hashes, para detectar si alguien modificó un registro. Mapea a ISO 27001 A.8.8 / A.8.15 / A.8.16 / A.8.28, entre otros.
 - **ML:** detección de anomalías sobre los logs de acceso sintéticos (Isolation Forest) — analítica de seguridad.
 - **AI Assurance:** auditoría del propio modelo — explicabilidad (SHAP), linaje de datos, monitoreo de drift, chequeo de sesgo y *model card*. Mapeo a ISO/IEC 42001 y NIST AI RMF.
 
 > 🔗 **Base:** se construye sobre el Proyecto 3 (motor, esquema y datos sintéticos), no desde cero.
 
-*Estado: en diseño. El alcance y las tres capas están definidos; lo próximo es implementar la primera. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
+*Estado: en diseño. El plan de siete etapas, una primera selección de controles y las pruebas están definidos; lo próximo es la matriz de riesgos. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
 `Python` · `PostgreSQL` · `pytest` · `bandit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 42001 · NIST AI RMF)*
 
