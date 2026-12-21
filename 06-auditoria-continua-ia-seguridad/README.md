@@ -1,6 +1,6 @@
 # 🛡️ Auditoría Continua de IA + Seguridad
 
-🚧 **Estado:** En diseño · próximamente. El alcance y las tres capas están definidos; la implementación todavía no empezó.
+🚧 **Estado:** En diseño. El plan de trabajo, una primera selección de controles y las pruebas están definidos; todavía no hay código ni resultados.
 
 > **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -12,27 +12,67 @@ El proyecto se construye por capas, cada una funcional y defendible por separado
 
 ### Capa 1 — Seguridad (DevSecOps)
 - **SAST en CI** (bandit) y **escaneo de dependencias** (pip-audit).
-- **Log de auditoría a prueba de manipulación** por encadenamiento de hashes, extendiendo el trigger de inmutabilidad del P3.
-- Mapeo a ISO/IEC 27001:2022 — A.8.15, A.8.16, A.8.28.
+- **Bitácora con evidencia de manipulación:** cada registro guarda el hash del anterior, así que un cambio posterior rompe la cadena y se detecta. Apunta a un hueco conocido del P3: allí, el dueño de la base puede desactivar los triggers que protegen los hallazgos.
+- **Control de feriados:** esos días no debería haber ingresos, salvo los de administradores y mantenimiento. La excepción también queda registrada.
 
 ### Capa 2 — Machine Learning
 - **Detección de anomalías** sobre los logs de acceso sintéticos (Isolation Forest) como analítica de seguridad.
+- Las reglas del P3 ya detectan las conductas conocidas. El modelo se va a evaluar con **conductas que no tienen regla** y con casos reservados, que no se usan para entrenarlo ni ajustarlo.
 
 ### Capa 3 — AI Assurance
 - Auditoría del propio modelo: **explicabilidad (SHAP)**, linaje de datos, **monitoreo de drift**, chequeo de **sesgo/fairness** y **model card**.
-- Mapeo a **ISO/IEC 42001** y **NIST AI RMF**.
+- **Compuerta antes de publicar:** una versión del modelo no avanza si le falta documentación, no llega al mínimo definido o nadie la aprobó.
 
 ### Base
 
 Se construye sobre el **Proyecto 3** (motor de detección, esquema de base y datos sintéticos), no desde cero. El P3 aporta la infraestructura de auditoría continua; el P6 le agrega el componente ML y la capa de assurance + seguridad.
 
+### Etapas
+
+- [x] Definir el alcance, el orden de trabajo y las pruebas
+- [ ] 1 · Matriz de riesgos y tabla de controles
+- [ ] 2 · bandit y pip-audit en las pruebas automáticas
+- [ ] 3 · Bitácora encadenada con hashes
+- [ ] 4 · Feriados y excepciones registradas
+- [ ] 5 · Modelo de detección de anomalías
+- [ ] 6 · Auditoría del modelo y compuerta antes de publicar
+- [ ] 7 · Tablero e informe
+
+### Normas de referencia
+
+Cada etapa parte de un riesgo y se relaciona con los controles que lo tratan. Las dos normas repiten números para temas distintos, por eso se citan por separado.
+
+| Etapa | ISO/IEC 27001:2022 | ISO/IEC 42001:2023 |
+|---|---|---|
+| 1 · Matriz de riesgos | 6.1.2, 6.1.3 | 6.1.2, 6.1.3, 6.1.4 |
+| 2 · Código y dependencias | A.8.8, A.8.28 | A.10.3 |
+| 3 · Bitácora encadenada | A.5.28, A.5.33, A.8.15, A.8.24 | A.6.2.8 |
+| 4 · Feriados | A.8.2, A.8.16 | — |
+| 5 · Detección de anomalías | A.8.16 | A.6.2.2, A.6.2.3, A.6.2.4, A.7.4, A.7.5 |
+| 6 · Auditoría del modelo | A.8.32 | A.5.4, A.6.2.4, A.6.2.5, A.6.2.6, A.6.2.7, A.9.3 |
+| 7 · Tablero e informe | 7.5, 9.1 | A.8.2, A.9.4 |
+
+Como marco complementario se usa el **NIST AI RMF**.
+
+## Controles de calidad
+
+Un control no se va a dar por hecho porque esté escrito. Se van a aplicar tres pruebas:
+
+1. **Control con evidencia:** una tabla indica el motivo, el estado y el archivo que respalda cada control. Una prueba automática falla si un control figura como implementado y ese archivo no existe.
+2. **Diseño y funcionamiento:** para cada control clave se revisa si está bien pensado y si detecta una falla plantada a propósito.
+3. **Compuerta antes de publicar:** la descripta en la capa 3.
+
+La primera solo comprueba que la evidencia exista, no que el control sirva; por eso hace falta la segunda.
+
 ## Límites
 
-- Proyecto en etapa de diseño; la implementación se realizará por capas.
+- Proyecto en etapa de diseño; el plan puede cambiar según lo que muestren las pruebas.
+- Es una **autoevaluación**: quien construye el sistema es quien lo revisa. No equivale a una auditoría independiente ni certifica cumplimiento.
+- El encadenamiento de hashes permite **detectar** una modificación, no impedirla. Quien controle toda la base podría recalcular la cadena, así que hará falta guardar una referencia fuera de ella.
 - Trabaja sobre **datos sintéticos**, no logs reales de una organización.
 - No es una plataforma de AI governance productiva ni un SIEM.
-- Cobertura **parcial** de los marcos (ISO 42001 / NIST AI RMF): se auditan riesgos seleccionados, no una conformidad completa.
+- Cobertura **parcial** de los marcos (ISO 27001, ISO 42001 y NIST AI RMF): se auditan riesgos seleccionados, no una conformidad completa.
 
 ## Herramientas previstas
 
-`Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 42001 · NIST AI RMF)*
+`Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
