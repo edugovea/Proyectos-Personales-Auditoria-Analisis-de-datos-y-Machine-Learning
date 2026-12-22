@@ -16,12 +16,12 @@ El dashboard convierte ~100.000 pedidos, distribuidos en 9 tablas relacionales, 
 * ¿Se cumple la fecha prometida al cliente?
 * ¿Dónde se concentran las mayores demoras?
 * ¿Qué estados presentan peor desempeño logístico?
-* ¿Cómo evoluciona el cumplimiento a lo largo del tiempo?
+* ¿Cómo evoluciona la demora a lo largo del tiempo?
 
 - **Brecha geográfica:** São Paulo recibe en 8,3 días promedio; Roraima en 29 días.
-- **Velocidad y confiabilidad no son lo mismo:** estados remotos pueden ser lentos pero cumplir la promesa si el plazo prometido es mayor.
+- **Velocidad y confiabilidad no son lo mismo:** Amazonas (145 pedidos) tarda 26 días en promedio y cumple el 97% de las fechas prometidas; Río de Janeiro tarda 15 y cumple el 88%.
 - **Crisis y recuperación:** la demora aumentó entre noviembre de 2017 y marzo de 2018, y luego mejoró de forma sostenida.
-- **Distribución general:** 93,2% de entregas a tiempo; solo 4,3% de pedidos superan los 30 días.
+- **Distribución general:** 93,2% de entregas a tiempo; solo 4,3% de pedidos superan los 30 días. Las dos cifras miran solo pedidos entregados (ver [Límites](#límites)).
 
 El principal aporte analítico es distinguir entre **velocidad de entrega** y **confiabilidad logística**. Algunos estados presentan mayores tiempos promedio por distancia o complejidad geográfica, pero cumplen el plazo prometido; otros muestran incumplimientos aun con tiempos menos extremos. El dashboard separa ambas dimensiones para evitar conclusiones simplistas.
 
@@ -102,6 +102,7 @@ Lección general: el estado declarado y los timestamps pueden contradecirse. Por
 ## Límites
 
 - El dataset es público, histórico y anonimizado.
+- El 93,2% a tiempo no incluye lo que nunca llegó. Hay 1.729 pedidos que figuran en curso con la fecha prometida vencida al 17/10/2018, el último día con datos (sin sumar los cancelados ni los no disponibles): contándolos como incumplidos, el resultado baja a 91,6%.
 - No se dispone de información operativa interna de transportistas.
 - No se puede verificar si algunos registros representan entrega real o cierre administrativo.
 - El dashboard analiza desempeño logístico descriptivo; no predice demoras futuras.

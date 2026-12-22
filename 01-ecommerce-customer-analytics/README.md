@@ -68,7 +68,7 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 ## Límites
 
 * Las anulaciones se restan por cliente, porque el dataset no indica a qué factura corresponde cada una. Por eso la frecuencia todavía cuenta como compra una factura que después se anuló.
-* Los montos incluyen cargos que no son productos, como envíos (`POST`), ajustes manuales (`M`) y pruebas (`TEST001`): 2.848 líneas por £306.236, el 1,8% de la facturación bruta. No se excluyeron.
+* Los montos incluyen cargos que no son productos, como envíos (`POST`), ajustes manuales (`M`) y pruebas (`TEST001`): 2.848 líneas por £306.236, el 1,8% de la facturación bruta. En las anulaciones pesan más: £315.216 de £1.023.763 (31%), en su mayoría ajustes manuales (`M`). No se excluyeron en ninguno de los dos casos.
 
 ## Cómo reproducirlo
 
