@@ -33,6 +33,15 @@ from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
+# Certificados de Windows en lugar de los que trae Python. Un antivirus que
+# revisa las conexiones (Avast) las firma con un certificado propio, que Windows
+# reconoce y Python no. La verificacion sigue activa.
+try:
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass   # sin truststore funciona igual, salvo con ese tipo de antivirus
+
 import requests
 
 # Consola en UTF-8: que las tildes y enies se vean bien en Windows.
@@ -124,12 +133,12 @@ SINONIMOS = {
 # ----------------------------------------------------------------------
 # MATRIZ DE RIESGO POR MATERIA (criterio de auditoria)
 # ----------------------------------------------------------------------
-# El TEMA define el piso del que "nace" cada norma; los agravantes del score
-# pueden subirla UN nivel, pero el volumen de menciones nunca fabrica una
-# ALTA desde un tramite de rutina. Editable: mover materias entre pisos.
+# Nivel que alcanza una norma cuando su SUMARIO nombra el tema. Si el tema solo
+# aparece en el texto, llega como mucho a MEDIA (ver clasificar_relevancia).
+# Editable: mover materias entre pisos.
 PISOS = {
     "ALTA": [
-        # Riesgo legal / control interno: una mencion ya amerita revision
+        # Riesgo legal / control interno
         "datos personales", "ciberseguridad", "seguridad informatica",
         "Sindicatura General", "SGCBA", "auditoria", "DGAYD",
         "control interno", "OFIP", "acceso a la informacion",
@@ -139,12 +148,11 @@ PISOS = {
     ],
     "MEDIA": [
         "inteligencia artificial", "sistema informatico", "digitalizacion",
-        "Analisis y Datos", "mesa de entradas", "Contratacion",
-        "Ley de Modernizacion",
+        "Analisis y Datos", "mesa de entradas", "Ley de Modernizacion",
     ],
     "BAJA": [
-        # Rutina administrativa: solo relevante con agravantes o cargo alto
-        "Designacion de personal", "Renuncia / Cese",
+        # Rutina administrativa: solo sube por un cargo alto o por otro tema
+        "Designacion de personal", "Renuncia / Cese", "Contratacion",
     ],
 }
 
@@ -166,10 +174,13 @@ INCLUIR_ANEXOS = True
 INCLUIR_VARIANTES = True
 MAX_WORKERS = 8       # descargas en paralelo (subir/bajar segun tu conexion)
 REINTENTOS = 2        # reintentos ante errores 5xx / red intermitente
-# True archiva el PDF de cada norma que matchee: unos 93 MB por boletin. No hace
-# falta para analizar, porque el texto queda en cache_pdf/ y el reporte guarda el
-# enlace oficial.
-GUARDAR_NORMATIVAS = False
+# Niveles cuyos PDF (la norma y TODOS sus anexos) se archivan en normativas/.
+# Solo las ALTA: guardar todo ocupaba unos 93 MB por boletin. Para analizar no
+# hace falta, porque el texto queda en cache_pdf/.
+NIVELES_A_GUARDAR = ("ALTA",)
+# Con menos letras que esto, un anexo se considera sin texto legible: muchos
+# escaneos solo traen escrito el titulo ("ANEXO I").
+MIN_LETRAS_ANEXO = 30
 
 
 # ----------------------------------------------------------------------
@@ -205,12 +216,19 @@ PISO_MATERIA = {norm(m): nivel for nivel, ms in PISOS.items() for m in ms}
 #    Subsecretaria de..." no es un cargo alto. Por eso el cargo tiene que venir
 #    justo despues de "como", "cargo de" o "designa", o ser "titular de" un
 #    organismo de ese rango.
-RE_ACTO_PERSONAL = re.compile(r"\b(design|renunci|cesa|cese)")
+RE_ACTO_PERSONAL = re.compile(r"\b(design|ratific|renunci|cesa|cese)")
 RE_CARGO_ALTO = re.compile(
     r"\b(?:como|cargo de|design\w*)\s+(?:"
     r"(?:director\w* general\w*|subsecretari[oa]s?|secretari[oa]s?|ministr[oa]s?)\b"
     r"|titular(?:es)? de(?:l| la)? (?:direccion general|subsecretaria|secretaria"
     r"|ministerio|organismo fuera de nivel)\b)")
+
+# Una compra comun (sumario o tipo de norma). "contratacion" va en singular: el
+# plural suele ser el nombre de un area (Direccion General Compras y
+# Contrataciones), no una compra.
+RE_COMPRA = re.compile(
+    r"\b(?:licitaci|licitatori|contratacion\b|pliegos?\b|(?:pre)?adjudica"
+    r"|(?:orden|ordenes|procesos?) de compra)")
 
 # Menciones que se guardan por termino y seccion. Son 5 porque el puntaje suma
 # a partir de 5: asi el tablero llega al mismo resultado que el monitor.
@@ -322,6 +340,32 @@ def _sumar_habiles(f, n):
     return f
 
 
+class ErrorConsulta(Exception):
+    """No hubo respuesta util de la API: no dice nada sobre si el boletin existe."""
+
+
+def consultar_boletin(session, fecha):
+    """
+    (numero, fecha) del boletin que la API da para esa fecha. Si ese dia no
+    hubo, contesta con el ultimo publicado.
+    """
+    try:
+        data = api_get(session, f"/obtenerBoletin/{fecha.strftime('%d-%m-%Y')}/true")
+    except Exception as e:
+        raise ErrorConsulta(str(e)) from e
+    if not isinstance(data, dict):
+        raise ErrorConsulta("la respuesta no es un boletin")
+    b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
+    try:
+        numero = int(b.get("numero") or 0)
+    except (TypeError, ValueError):
+        raise ErrorConsulta("el numero de boletin no es legible") from None
+    publicado = leer_fecha(b.get("fecha_publicacion"))
+    if publicado is None:
+        raise ErrorConsulta("la fecha del boletin no es legible")
+    return numero, publicado
+
+
 def resolver_fecha_boletin(session, numero, max_intentos=12):
     """
     Encuentra la fecha de publicacion del boletin N `numero`.
@@ -329,33 +373,20 @@ def resolver_fecha_boletin(session, numero, max_intentos=12):
     fecha del boletin devuelto: con esa ancla se estima cuantos dias habiles
     hay que moverse y se itera hasta dar con el numero pedido (los feriados
     desvian la estimacion, pero cada consulta re-ancla y converge igual).
-    Devuelve un date, o None si no se encontro.
+    Devuelve un date, o None si la API respondio y el numero no aparecio. Si
+    no se la pudo consultar levanta ErrorConsulta: la API contesta incluso para
+    dias sin boletin, asi que un error es una falla y no un "no existe".
     """
     fecha = date.today()
     consultadas = set()
     for _ in range(max_intentos):
-        clave = fecha.strftime("%d-%m-%Y")
-        if clave in consultadas:
+        if fecha in consultadas:
             # Estimacion repetida (tipico alrededor de feriados): probar un
             # dia habil hacia atras para salir del bucle.
             fecha = _sumar_habiles(fecha, -1)
             continue
-        consultadas.add(clave)
-        try:
-            data = api_get(session, f"/obtenerBoletin/{clave}/true")
-        except Exception:
-            fecha = _sumar_habiles(fecha, -1)
-            continue
-        if not isinstance(data, dict):
-            return None
-        b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
-        try:
-            n_actual = int(b.get("numero") or 0)
-        except ValueError:
-            return None
-        f_actual = leer_fecha(b.get("fecha_publicacion"))
-        if f_actual is None:
-            return None
+        consultadas.add(fecha)
+        n_actual, f_actual = consultar_boletin(session, fecha)
         if n_actual == numero:
             return f_actual
         fecha = _sumar_habiles(f_actual, numero - n_actual)
@@ -420,19 +451,20 @@ def _slug(texto: str, max_len: int = 80) -> str:
 def guardar_normativa(session, doc_id, info, relevancia, carpeta_dia):
     """
     Descarga y guarda en disco el PDF de la norma (y sus anexos) que matcheo,
-    organizado por nivel de relevancia. Devuelve la lista de archivos creados.
+    organizado por nivel de relevancia. Devuelve (archivos guardados, fuentes
+    que no se pudieron guardar).
     """
     destino = carpeta_dia / relevancia
     destino.mkdir(parents=True, exist_ok=True)
     base = f"{_slug(info.get('cita', '') or f'doc_{doc_id}')}__{doc_id}"
 
-    objetivos = [("", info.get("url_norma", ""))]
+    objetivos = [("Norma", "", info.get("url_norma", ""))]
     if INCLUIR_ANEXOS:
         for n, u in enumerate(info.get("anexos", []), 1):
-            objetivos.append((f"_anexo{n}", u))
+            objetivos.append((f"Anexo {n}", f"_anexo{n}", u))
 
-    creados = []
-    for sufijo, url in objetivos:
+    creados, faltan = [], []
+    for nombre, sufijo, url in objetivos:
         if not url:
             continue
         ruta = destino / f"{base}{sufijo}.pdf"
@@ -443,12 +475,14 @@ def guardar_normativa(session, doc_id, info, relevancia, carpeta_dia):
             url = "https://" + url[len("http://"):]
         try:
             r = _http_get(session, url)
-            if r.content[:4] == b"%PDF":
-                ruta.write_bytes(r.content)
-                creados.append(ruta)
+            if r.content[:4] != b"%PDF":
+                raise ValueError("la respuesta no es un PDF")
+            ruta.write_bytes(r.content)
+            creados.append(ruta)
         except Exception as e:
-            log(f"    (no se pudo guardar PDF de {doc_id}: {e})")
-    return creados
+            log(f"    (no se pudo guardar {nombre} de {doc_id}: {e})")
+            faltan.append(nombre)
+    return creados, faltan
 
 
 def descargar_texto(session, doc_id, info):
@@ -521,6 +555,16 @@ def avisos_cobertura(informe):
         if dia.get("docs_sin_texto"):
             avisos.append(f"Boletín del {fecha}: {dia['docs_sin_texto']} de {total} "
                           "documentos no tienen texto legible (posible PDF escaneado).")
+        for clave, problema in (
+                ("anexos_sin_texto", "tienen anexos sin texto legible (posible "
+                                     "escaneo): hay que mirarlos a mano"),
+                ("docs_sin_guardar", "de relevancia ALTA quedaron con PDF sin guardar")):
+            docs = dia.get(clave) or []
+            if docs:
+                lista = "; ".join(f"{d.get('cita') or d.get('doc_id')}: "
+                                  f"{', '.join(d['fuentes'])}" for d in docs[:5])
+                avisos.append(f"Boletín del {fecha}: {len(docs)} documentos {problema} "
+                              f"({lista}{'; ...' if len(docs) > 5 else ''}).")
     return avisos
 
 
@@ -647,6 +691,13 @@ def guardar_reporte(informe, tag):
     return tag
 
 
+def patron_termino(termino_n, exacta):
+    """Expresion regular de un termino normalizado. Salvo las siglas, admite
+    sufijos en cada palabra (estructura -> estructuras)."""
+    cierre = r"\b" if (exacta or not INCLUIR_VARIANTES) else r"\w*"
+    return r"\s+".join(r"\b" + re.escape(p) + cierre for p in termino_n.split())
+
+
 def buscar_keywords(fuentes, keywords_norm):
     hits = {}
     for fuente, paginas in fuentes.items():
@@ -658,12 +709,15 @@ def buscar_keywords(fuentes, keywords_norm):
                 continue
             texto_n = norm(texto)
             posiciones = None   # se calcula solo si hay coincidencias
+            vistos = {}         # concepto -> tramos de la pagina ya contados
             for kw_orig, kw_n, exacta in keywords_norm:
-                palabras = kw_n.split()
-                cierre = r"\b" if (exacta or not INCLUIR_VARIANTES) else r"\w*"
-                partes_pat = [r"\b" + re.escape(p) + cierre for p in palabras]
-                patron = r"\s+".join(partes_pat)
-                for m in re.finditer(patron, texto_n):
+                for m in re.finditer(patron_termino(kw_n, exacta), texto_n):
+                    # "modifica la estructura organizativa" coincide con dos
+                    # variantes del mismo concepto: es una sola mencion.
+                    tramos = vistos.setdefault(kw_orig, [])
+                    if any(m.start() < fin and ini < m.end() for ini, fin in tramos):
+                        continue
+                    tramos.append(m.span())
                     if posiciones is None:
                         posiciones = posiciones_originales(texto)
                     ini = max(0, posiciones[m.start()] - CONTEXTO_CHARS)
@@ -682,15 +736,35 @@ def buscar_keywords(fuentes, keywords_norm):
 # SCORING DE RELEVANCIA
 # ----------------------------------------------------------------------
 
+# Redacciones que solo valen en el sumario. En el texto son una cita de rutina:
+# buscarlas ahi duplicaba las MEDIA (permisos de uso de veredas, por ejemplo).
+SOLO_EN_SUMARIO = {"Cambio de estructura": ["estructura organico"]}   # organico funcional
+
+
+# Temas que en el texto no cuentan aunque se repitan: casi toda designacion cita
+# el decreto que aprobo la estructura del organismo, y eso no cambia ninguna.
+CUENTA_SOLO_EN_SUMARIO = {"Cambio de estructura"}
+
+
+def en_sumario(tema, sumario_n):
+    """True si el sumario (ya normalizado) nombra el tema o una de sus variantes."""
+    variantes = SINONIMOS.get(tema, [tema]) + SOLO_EN_SUMARIO.get(tema, [])
+    return any(re.search(patron_termino(norm(v), tema in SIGLAS), sumario_n)
+               for v in variantes)
+
+
 def clasificar_relevancia(hits, descripcion="", cita=""):
     """
-    Clasificacion por MATRIZ DE RIESGO POR MATERIA:
-      1. El tema de mayor piso define de donde nace la norma (PISOS).
-      2. Reglas por tipo de norma: las Leyes y las designaciones/renuncias de
-         Director General "para arriba" son siempre ALTA.
-      3. Los agravantes (score) suben UN nivel como maximo (nunca fabrican
-         ALTA desde rutina); una mencion debil solo en anexos baja MEDIA->BAJA.
-    El score se conserva para ordenar dentro de cada nivel.
+    La pregunta es si la norma trata SOBRE un tema o solo lo menciona:
+      ALTA:  el sumario nombra un tema de piso ALTA, o es una Ley, o una
+             designacion/renuncia de Director General "para arriba".
+      MEDIA: el sumario nombra un tema de piso MEDIA, o el texto repite un
+             tema de piso ALTA o MEDIA (2 menciones o mas, contando anexos).
+             En una compra esa repeticion no cuenta: los pliegos traen
+             clausulas estandar de auditoria y datos personales. Tampoco en
+             los temas de CUENTA_SOLO_EN_SUMARIO.
+      BAJA:  todo lo demas: una mencion suelta, compras y designaciones comunes.
+    El score NO cambia el nivel: solo ordena las normas dentro de cada uno.
     """
     score = 0
     total_menciones = 0
@@ -715,35 +789,26 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
     if len(hits) >= 2:
         score += 1
 
-    # 1) Piso: el tema mas delicado manda. Materias no listadas (ej. busqueda
-    #    libre de buscar_palabra.py) nacen en MEDIA.
-    #    Anti-boilerplate: las materias de piso ALTA solo lo activan con una
-    #    mencion SUSTANTIVA (el tema esta en el sumario, o se repite en el
-    #    cuerpo). Una unica mencion suelta suele ser clausula estandar de
-    #    contrato (ej. "proteccion de datos personales" en toda locacion).
     orden = ["BAJA", "MEDIA", "ALTA"]
     d = norm(descripcion or "")
-    piso = 0
-    for kw, b in hits.items():
-        p = PISO_MATERIA.get(norm(kw), "MEDIA")
-        if p == "ALTA":
-            sustantiva = (norm(kw) in d) or len(b["cuerpo"]) >= 2
-            if not sustantiva:
-                p = "MEDIA"
-        piso = max(piso, orden.index(p))
-
-    # 2) Reglas por tipo de norma
     if norm(cita or "").lstrip().startswith("ley"):
-        piso = 2   # Leyes: siempre ALTA
+        return "ALTA", score
     if RE_ACTO_PERSONAL.search(d) and RE_CARGO_ALTO.search(d):
-        piso = 2   # designacion/renuncia de DG "para arriba"
+        return "ALTA", score
 
-    # 3) Ajuste por agravantes: un escalon como maximo
-    nivel = piso
-    if score >= 6 and nivel < 2:
-        nivel += 1
-    elif nivel == 1 and not hay_cuerpo and score <= 2:
-        nivel = 0
+    es_compra = bool(RE_COMPRA.search(d) or RE_COMPRA.search(norm(cita or "")))
+    nivel = 0
+    for kw, b in hits.items():
+        piso = PISO_MATERIA.get(norm(kw))
+        if piso is None:
+            nivel = max(nivel, 1)   # busqueda libre (buscar_palabra.py): MEDIA
+        elif piso == "BAJA":
+            continue
+        elif en_sumario(kw, d):
+            nivel = max(nivel, orden.index(piso))
+        elif (not es_compra and kw not in CUENTA_SOLO_EN_SUMARIO
+              and len(b["cuerpo"]) + len(b["anexo"]) >= 2):
+            nivel = max(nivel, 1)
     return orden[nivel], score
 
 
@@ -849,13 +914,14 @@ def generar_pdf(informe, ruta_pdf):
         story.append(tabla)
 
     story.append(Spacer(1, 0.5 * cm))
-    nota = ("Nota metodológica: la relevancia sale de una matriz de riesgo por materia. "
-            "El tema más delicado de la norma define el nivel del que parte. Las leyes y "
-            "las designaciones o renuncias de Director General para arriba son siempre "
-            "ALTA. El score suma por materia sensible, aparición en el cuerpo, cantidad "
-            "de menciones, primeras páginas y más de un tema: con 6 puntos o más la norma "
-            "sube un nivel, nunca dos. Una mención débil solo en anexos baja de MEDIA a "
-            "BAJA. 'Nc' = menciones en cuerpo, 'Na' = en anexos. La clasificación es "
+    nota = ("Nota metodológica: la relevancia sale de una matriz de riesgo por materia, que "
+            "distingue si la norma trata sobre un tema o solo lo menciona. Es ALTA si el "
+            "sumario nombra un tema sensible, o si es una ley o una designación o "
+            "renuncia de Director General para arriba. Es "
+            "MEDIA si el sumario nombra un tema intermedio, o si el texto repite un tema "
+            "sensible o intermedio y no es una compra. El resto es BAJA, incluidas las "
+            "compras y designaciones comunes. El score solo ordena dentro de cada nivel. "
+            "'Nc' = menciones en cuerpo, 'Na' = en anexos. La clasificación es "
             "automática y requiere validación profesional. Proyecto personal: no es una "
             "herramienta oficial del Gobierno de la Ciudad.")
     story.append(Paragraph(nota, ParagraphStyle(
@@ -1527,7 +1593,8 @@ def procesar_dia(session, fecha, keywords_norm):
 
     res_dia = {"fecha": fecha_disp, "nro_boletin": nro,
                "docs_detectados": len(ids), "docs_analizados": 0,
-               "docs_sin_texto": 0, "docs_fallidos": [], "hallazgos": []}
+               "docs_sin_texto": 0, "docs_fallidos": [], "anexos_sin_texto": [],
+               "docs_sin_guardar": [], "hallazgos": []}
     total = len(ids)
     carpeta_dia = NORMATIVAS / fecha
 
@@ -1547,6 +1614,15 @@ def procesar_dia(session, fecha, keywords_norm):
 
         if not any(p.strip() for paginas in texto.values() for p in paginas):
             return ("fallido" if fallos else "sin_texto", None, fallos)
+
+        # La norma se lee bien pero un anexo no tiene texto: sin este aviso
+        # parecia revisado.
+        ilegibles = [n for n, paginas in texto.items()
+                     if n != "Norma" and n not in fallos
+                     and len("".join("".join(paginas).split())) < MIN_LETRAS_ANEXO]
+        if ilegibles:
+            res_dia["anexos_sin_texto"].append(
+                {"doc_id": doc_id, "cita": cita, "fuentes": ilegibles})
 
         hits = buscar_keywords(texto, keywords_norm)
         if not hits:
@@ -1568,8 +1644,12 @@ def procesar_dia(session, fecha, keywords_norm):
             f"{', '.join(partes_log)}")
 
         archivos = []
-        if GUARDAR_NORMATIVAS:
-            archivos = guardar_normativa(session_h, doc_id, info, relevancia, carpeta_dia)
+        if relevancia in NIVELES_A_GUARDAR:
+            archivos, faltan = guardar_normativa(session_h, doc_id, info, relevancia,
+                                                 carpeta_dia)
+            if faltan:
+                res_dia["docs_sin_guardar"].append(
+                    {"doc_id": doc_id, "cita": cita, "fuentes": faltan})
 
         hallazgo = {
             "doc_id": doc_id,
@@ -1605,9 +1685,11 @@ def procesar_dia(session, fecha, keywords_norm):
                 res_dia["hallazgos"].append(hallazgo)
 
     res_dia["hallazgos"].sort(key=lambda d: -d.get("score", 0))
-    res_dia["docs_fallidos"].sort(key=lambda d: d["doc_id"])
-    if GUARDAR_NORMATIVAS and res_dia["hallazgos"]:
-        log(f"  Normativas guardadas en: {carpeta_dia}")
+    for clave in ("docs_fallidos", "anexos_sin_texto", "docs_sin_guardar"):
+        res_dia[clave].sort(key=lambda d: d["doc_id"])
+    guardados = sum(len(h["archivos"]) for h in res_dia["hallazgos"])
+    if guardados:
+        log(f"  {guardados} PDF (normas y anexos) guardados en: {carpeta_dia}")
     return res_dia
 
 
@@ -1690,7 +1772,7 @@ def main():
     log(f"Terminos: {', '.join(KEYWORDS)}")
     log(f"Siglas (exactas): {', '.join(SIGLAS)}")
     log(f"Conceptos con sinonimos: {', '.join(SINONIMOS.keys())}")
-    log(f"Descargas en paralelo: {MAX_WORKERS} | Guardar normativas: {GUARDAR_NORMATIVAS}")
+    log(f"Descargas en paralelo: {MAX_WORKERS} | Guardar PDF de: {', '.join(NIVELES_A_GUARDAR) or 'ninguna'}")
     log("=" * 60)
 
     informe = armar_informe([procesar_dia(session, fecha, keywords_norm)
@@ -1770,8 +1852,9 @@ def main():
     # (Ctrl+Click); las relativas no siempre las reconoce.
     print(f"\nReporte completo: {salida.resolve()}")
     print(f"PDFs cacheados en: {CACHE_PDF.resolve()}")
-    if GUARDAR_NORMATIVAS and total_hits:
-        print(f"Normativas que matchearon (PDF): {NORMATIVAS.resolve()}")
+    if any(h.get("archivos") for d in informe["dias"] for h in d.get("hallazgos", [])):
+        print(f"PDF de las normas {', '.join(NIVELES_A_GUARDAR)} y sus anexos: "
+              f"{NORMATIVAS.resolve()}")
 
     # Si un PDF esta abierto en el visor, Windows lo bloquea y la escritura
     # falla: avisamos y seguimos con los demas (clave para que la corrida

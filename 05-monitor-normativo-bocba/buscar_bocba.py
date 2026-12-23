@@ -48,10 +48,16 @@ def main():
     session = requests.Session()
 
     print(f"Resolviendo la fecha del Boletin N {numero}...")
-    fecha = m.resolver_fecha_boletin(session, numero)
+    try:
+        fecha = m.resolver_fecha_boletin(session, numero)
+    except m.ErrorConsulta as e:
+        print(f"No se pudo consultar el Boletin Oficial: {e}\n"
+              f"No significa que el Boletin N {numero} no exista: puede ser una "
+              "falla del sitio o de tu conexion. Proba de nuevo mas tarde.")
+        return 1
     if fecha is None:
         print(f"No se pudo encontrar el Boletin N {numero}. "
-              "Revisa el numero (o la API no lo tiene disponible).")
+              "La API respondio, pero ese numero no aparecio: revisalo.")
         return
     print(f"Boletin N {numero} -> publicado el {fecha.strftime('%d/%m/%Y')}\n")
 

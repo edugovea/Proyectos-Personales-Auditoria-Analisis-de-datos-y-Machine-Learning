@@ -24,7 +24,7 @@ import buscar_palabra
 import monitor_bocba_v2 as m
 
 FECHA = "06-07-2026"
-GUARDA_PDF = m.GUARDAR_NORMATIVAS   # el valor real: setUp lo cambia
+GUARDA_PDF = m.NIVELES_A_GUARDAR   # el valor real: setUp lo cambia
 KEYWORDS = [("ciberseguridad", "ciberseguridad", False)]
 
 
@@ -83,7 +83,7 @@ class CoberturaTest(unittest.TestCase):
         for nombre, valor in (("CARPETA", self.dir),
                               ("CACHE_PDF", self.dir / "cache"),
                               ("NORMATIVAS", self.dir / "normativas"),
-                              ("GUARDAR_NORMATIVAS", False),
+                              ("NIVELES_A_GUARDAR", ()),
                               ("_http_get", http), ("api_get", api)):
             p = mock.patch.object(m, nombre, valor)
             p.start()
@@ -256,12 +256,12 @@ class CoberturaTest(unittest.TestCase):
         with mock.patch.multiple(m, CARPETA=nueva, CACHE_PDF=nueva / "cache"):
             self.assertEqual(len(self.dia()["hallazgos"]), 1)
 
-    def test_cada_norma_se_baja_una_sola_vez_y_no_se_archiva(self):
+    def test_una_norma_baja_se_descarga_una_sola_vez_y_no_se_archiva(self):
         # Archivar los PDF ocupaba unos 93 MB por boletin y los bajaba de nuevo.
         self.api = boletin(norma(900001, ["https://x/anexo"]))
         self.web = {"https://x/norma/900001": pdf("ciberseguridad"),
                     "https://x/anexo": pdf("ciberseguridad")}
-        with mock.patch.object(m, "GUARDAR_NORMATIVAS", GUARDA_PDF), \
+        with mock.patch.object(m, "NIVELES_A_GUARDAR", GUARDA_PDF), \
                 mock.patch.object(m, "_http_get", side_effect=m._http_get) as http:
             hallazgo = self.dia()["hallazgos"][0]
         self.assertEqual(sorted(c.args[1] for c in http.call_args_list), sorted(self.web))
@@ -272,10 +272,50 @@ class CoberturaTest(unittest.TestCase):
     def test_el_reporte_no_guarda_la_ruta_de_la_pc(self):
         self.api = boletin(norma(900001))
         self.web = {"https://x/norma/900001": pdf("ciberseguridad")}
-        with mock.patch.object(m, "GUARDAR_NORMATIVAS", True):
+        with mock.patch.object(m, "NIVELES_A_GUARDAR", ("BAJA",)):
             archivos = self.dia()["hallazgos"][0]["archivos"]
         self.assertEqual(len(archivos), 1)
         self.assertFalse(Path(archivos[0]).is_absolute(), archivos)
+
+    # --- anexos ----------------------------------------------------------
+    def norma_alta(self):
+        """Una norma ALTA (el sumario nombra el tema) con dos anexos."""
+        n = norma(900001, ["https://x/anexo1", "https://x/anexo2"])
+        n["sumario"] = "Aprueba la política de ciberseguridad"
+        self.api = boletin(n)
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad"),
+                    "https://x/anexo1": pdf("uno " * 15), "https://x/anexo2": pdf("dos " * 15)}
+
+    def test_una_norma_alta_se_guarda_con_todos_sus_anexos(self):
+        self.norma_alta()
+        with mock.patch.object(m, "NIVELES_A_GUARDAR", GUARDA_PDF):
+            dia = self.dia()
+        self.assertEqual(len(dia["hallazgos"][0]["archivos"]), 3)
+        guardados = sorted((self.dir / "normativas").rglob("*.pdf"))
+        self.assertEqual([texto_pdf(g).split()[0] for g in guardados],
+                         ["ciberseguridad", "uno", "dos"])
+        self.assertEqual(m.avisos_cobertura({"dias": [dia]}), [])
+
+    def test_avisa_si_no_pudo_guardar_un_anexo_de_una_alta(self):
+        self.norma_alta()
+        self.dia()                                  # deja el texto en el cache
+        self.web["https://x/anexo2"] = b"<html>mantenimiento</html>"
+        with mock.patch.object(m, "NIVELES_A_GUARDAR", GUARDA_PDF):
+            avisos = " ".join(m.avisos_cobertura({"dias": [self.dia()]}))
+        self.assertIn("sin guardar", avisos)
+        self.assertIn("Anexo 2", avisos)
+
+    def test_avisa_si_un_anexo_esta_escaneado(self):
+        self.api = boletin(norma(900001, ["https://x/anexo"]))
+        self.web = {"https://x/norma/900001": pdf("sin coincidencias"),
+                    "https://x/anexo": pdf("")}
+        for texto in ("", "ANEXO I"):              # a veces solo se lee el titulo
+            with self.subTest(texto):
+                self.web["https://x/anexo"] = pdf(texto)
+                for viejo in (self.dir / "cache").glob("*.json"):
+                    viejo.unlink()
+                avisos = " ".join(m.avisos_cobertura({"dias": [self.dia()]}))
+                self.assertIn("Resolución N° 900001: Anexo 1", avisos)
 
     # --- indice de secciones ---------------------------------------------
     def test_secciones_vacias_no_pisan_las_buenas(self):

@@ -373,9 +373,10 @@ def cargar_datos():
             # URLs de anexos: del reporte nuevo si estan, si no del raw.
             anexos_urls = (h.get("anexos_urls")
                            or anexos_por_doc.get(h.get("doc_id"), []))
-            anexo_url = (anexos_urls[0] if anexos_urls else "")
-            if anexo_url.startswith("http://"):
-                anexo_url = "https://" + anexo_url[len("http://"):]
+            # Todos los anexos, separados por espacios: una norma puede tener varios.
+            anexo_url = " ".join(
+                "https://" + u[len("http://"):] if u.startswith("http://") else u
+                for u in anexos_urls)
             tiene_anexo = (bool(anexos_urls)
                            or any("_anexo" in a.lower() for a in archivos)
                            or any(b.get("anexo") for b in kws.values()))
@@ -472,32 +473,47 @@ def generar_gacetilla_bytes(informe):
     return datos
 
 
-def traer_boletin(numero):
+def traer_boletin(numero=None):
     """
-    Busqueda EN VIVO por numero de boletin: resuelve la fecha contra la API,
+    Busqueda EN VIVO por numero de boletin (sin numero, el ultimo publicado):
+    resuelve la fecha contra la API,
     procesa el boletin con el criterio completo del monitor y lo incorpora a
     la biblioteca de la app (mismo flujo que buscar_bocba.py, pero sin salir
     del tablero). Bloquea la app los minutos que dure la descarga: mientras
     tanto, el robot muestra que sigue trabajando.
     """
     escena = st.empty()
+    cual = f"el Boletín N° {numero}" if numero else "el último boletín"
 
     def mostrar(estado, titulo, detalle=""):
         escena.markdown(robot.tarjeta(estado, titulo, detalle), unsafe_allow_html=True)
 
     mostrar("buscando", "Revolviendo papeles…",
-            f"Busco el Boletín N° {numero}. Puede tardar unos minutos.")
-    with st.status(f"Buscando el Boletín N° {numero} en el BOCBA…",
+            f"Busco {cual}. Puede tardar unos minutos.")
+    with st.status(f"Buscando {cual} en el BOCBA…",
                    expanded=True) as status:
         session = requests.Session()
         st.write("Resolviendo la fecha de publicación…")
-        fecha = mon.resolver_fecha_boletin(session, numero)
+        try:
+            if numero is None:
+                numero, fecha = mon.consultar_boletin(session, date.today())
+            else:
+                fecha = mon.resolver_fecha_boletin(session, numero)
+        except mon.ErrorConsulta:
+            status.update(label="No se pudo consultar el Boletín Oficial.",
+                          state="error")
+            mostrar("enojado", "¡Me cerraron el archivo en la cara!",
+                    "No me pude comunicar con el Boletín Oficial. No significa que "
+                    + (f"el Boletín N° {numero} no exista" if numero
+                       else "no haya novedades") + ": puede ser una falla del "
+                    "sitio o de tu conexión. Probá de nuevo más tarde.")
+            return
         if fecha is None:
             status.update(label=f"No se encontró el Boletín N° {numero} "
                                 "(¿número correcto?)", state="error")
             mostrar("enojado", "¡Di vuelta todo el archivo y no lo veo!",
-                    f"No pude encontrar el Boletín N° {numero}. Revisá el número "
-                    "o probá de nuevo más tarde.")
+                    f"No pude encontrar el Boletín N° {numero}. El Boletín Oficial "
+                    "respondió, pero ese número no apareció: revisalo.")
             return
         st.write(f"Boletín N° {numero} → publicado el "
                  f"**{fecha.strftime('%d/%m/%Y')}**. Descargando y "
@@ -521,7 +537,9 @@ def traer_boletin(numero):
                             f"{len(res.get('hallazgos', []))} hallazgos",
                       state="complete")
     # El resultado se muestra al recargar, que es enseguida.
-    if mon.avisos_cobertura({"dias": [res]}):
+    # Un anexo escaneado se avisa, pero no es una falla: el boletin se leyo entero.
+    escaneados = res.get("anexos_sin_texto")
+    if mon.avisos_cobertura({"dias": [{**res, "anexos_sin_texto": []}]}):
         st.session_state["robot"] = (
             "enojado", "¡Algunos papeles no se dejaron leer!",
             f"Traje el Boletín N° {numero}, pero está incompleto: más abajo dice "
@@ -530,7 +548,9 @@ def traer_boletin(numero):
         st.session_state["robot"] = (
             "contento", "¡Lo encontré!",
             f"Boletín N° {numero} incorporado: {len(res.get('hallazgos', []))} "
-            "normas detectadas.")
+            "normas detectadas."
+            + (" Hay anexos escaneados para mirar a mano: abajo dice cuáles."
+               if escaneados else ""))
     # Pedir limpieza del filtro de fechas para la proxima corrida (no se
     # puede tocar el estado de un widget ya instanciado en esta) y recargar
     # los datos para que el boletin nuevo aparezca ya mismo.
@@ -583,16 +603,22 @@ def sin_normas():
                    "correr el monitor:  `py monitor_bocba_v2.py`",
                    icon=":material/warning:")
     else:
-        st.warning("No hay reportes en `reportes_bocba/`. Corré primero el monitor:  "
-                   "`py monitor_bocba_v2.py`", icon=":material/folder_off:")
+        st.info("Todavía no hay boletines cargados. Para empezar, traé el último "
+                "publicado: la primera vez puede tardar unos minutos.",
+                icon=":material/waving_hand:")
 
+    if st.button("Traer el último boletín", icon=":material/cloud_download:",
+                 type="primary"):
+        st.session_state["busqueda_activa"] = True   # al terminar, ver los resultados
+        traer_boletin()
     if st.button("Actualizar datos", icon=":material/refresh:"):
         st.cache_data.clear()
         st.rerun()
     st.write("También podés traer un boletín por su número:")
     numero = st.text_input("N° de Boletín", placeholder="ej: 7234").strip()
-    if st.button("Buscar en el BOCBA", icon=":material/cloud_download:", type="primary"):
+    if st.button("Buscar en el BOCBA", icon=":material/search:"):
         if numero.isdigit():
+            st.session_state["busqueda_activa"] = True
             traer_boletin(int(numero))
         else:
             st.error("Escribí el número del boletín, solo con dígitos.")
@@ -832,10 +858,21 @@ st.caption(f":material/event_available: Datos al "
 
 # ---------------- COBERTURA: lo que el monitor no pudo leer ----------------
 def _fecha_visible(fecha, dia):
-    """Dentro del filtro, o una consulta fallida posterior a los datos cargados."""
+    """
+    Solo lo que se esta mirando: el N° de boletin buscado y el rango elegido. Si
+    el rango llega hasta lo ultimo cargado, tambien una consulta fallida
+    posterior: sin ese aviso, el boletin anterior pasaria por el de hoy.
+    """
+    buscado = nro_bol.strip()
+    if buscado:
+        numeros = set(df.loc[df["fecha"] == fecha, "nro_boletin"])
+        numeros.add(str(dia.get("nro_boletin") or ""))
+        if not any(buscado in n for n in numeros):
+            return False
     d = datetime.strptime(fecha, "%d/%m/%Y").date()
     return (not (desde and hasta) or desde <= d <= hasta
-            or (bool(dia.get("error") or dia.get("ultima_fallida")) and d > fecha_max))
+            or (bool(dia.get("error") or dia.get("ultima_fallida"))
+                and d > fecha_max and hasta >= fecha_max))
 
 
 _cobertura = cargar_cobertura()
@@ -883,26 +920,29 @@ with st.expander("Indicadores del período (KPIs)",
 with st.expander("Cómo se calcula la relevancia",
                  icon=":material/calculate:"):
     st.markdown("""
-La clasificación usa una **matriz de riesgo por materia** (definida en
-`monitor_bocba_v2.py`): el tema define el piso del que nace cada norma, y
-los agravantes ajustan como máximo un nivel.
+La pregunta es si la norma trata **sobre** un tema o solo lo **menciona**. Eso
+lo dice el **sumario**, la frase con la que el Boletín resume cada norma.
 
-**1 · Piso por materia** — el tema más delicado manda:
-
-| Nace en | Materias |
+| Nivel | Cuándo |
 |---|---|
-| **ALTA** | datos personales, ciberseguridad, seguridad informática, control interno, auditoría, Sindicatura General (SGCBA), DGAYD, OFIP, acceso a la información, transparencia activa (DGAIGA), informes finales de gestión, cambios de estructura |
-| **MEDIA** | inteligencia artificial, sistemas informáticos, digitalización, Análisis y Datos, contrataciones, mesa de entradas, Ley de Modernización |
-| **BAJA** | designaciones y renuncias/ceses de rutina |
+| **ALTA** | El sumario nombra un tema sensible, o es una **Ley**, o designa, ratifica o acepta la renuncia de un **Director General "para arriba"** (DG, subsecretarios, secretarios, ministros) |
+| **MEDIA** | El sumario nombra un tema intermedio, o el texto repite un tema sensible o intermedio (2 menciones o más, contando los anexos) y no es una compra. Los cambios de estructura cuentan solo si están en el sumario |
+| **BAJA** | El resto: una mención suelta, o compras y designaciones comunes (aunque sus pliegos repitan un tema) |
 
-**2 · Reglas por tipo de norma** — son siempre **ALTA**: las **Leyes** y las
-designaciones/renuncias de **Director General "para arriba"** (DG,
-subsecretarios, secretarios, ministros, autoridades fuera de nivel).
+**Temas sensibles:** datos personales, ciberseguridad, seguridad informática,
+control interno, auditoría, Sindicatura General (SGCBA), DGAYD, OFIP, acceso a
+la información, transparencia activa (DGAIGA), informes finales de gestión y
+cambios de estructura.
 
-**3 · Agravantes (score)** — mención en el cuerpo (+2), materia de piso ALTA
-(+2 c/u), 5+ menciones (+2), primeras 3 páginas (+1), 2+ materias (+1).
-Con **6 o más puntos la norma sube un nivel** (nunca dos); una mención débil
-solo en anexos baja de MEDIA a BAJA. El score ordena dentro de cada nivel.
+**Temas intermedios:** inteligencia artificial, sistemas informáticos,
+digitalización, Análisis y Datos, mesa de entradas y Ley de Modernización.
+
+Solo se clasifican las normas que contienen algún término vigilado: una ley que
+no contiene ninguno no aparece.
+
+**El score no cambia el nivel**, solo ordena dentro de cada uno: mención en el
+cuerpo (+2), cada tema sensible (+2), 5 o más menciones (+2), primeras 3
+páginas (+1) y 2 o más temas (+1).
 """)
 
 # ---------------- RESULTADOS ----------------
@@ -943,7 +983,7 @@ else:
         "Etiquetas": f["etiquetas"].apply(lambda lst: ", ".join(lst)),
         "Boletín": f["nro_boletin"].replace("", "s/n"),
         "BOCBA": f["url"],
-        "Anexo": f["anexo_url"],   # URL directa al PDF del anexo (o "")
+        "Anexo": f["anexo_url"],   # URL de cada anexo, separadas por espacio (o "")
         "Score": f["score"],
     })
 
@@ -1009,10 +1049,13 @@ else:
                          sortable=False, cellRenderer=JsCode("""
         class AnexoRenderer {
             init(p){ this.e=document.createElement('span');
-                if(p.value){ var a=document.createElement('a');
-                    a.innerText='Ver ↗'; a.href=p.value; a.target='_blank';
-                    a.style.color='#336ACC'; a.style.fontWeight='600';
-                    a.style.textDecoration='none'; this.e.appendChild(a); }
+                if(p.value){ var urls=p.value.split(' '), e=this.e;
+                    urls.forEach(function(u, i){ var a=document.createElement('a');
+                        a.innerText=urls.length>1 ? (i+1)+'↗' : 'Ver ↗';
+                        a.title='Anexo '+(i+1)+' de '+urls.length;
+                        a.href=u; a.target='_blank'; a.style.marginRight='6px';
+                        a.style.color='#336ACC'; a.style.fontWeight='600';
+                        a.style.textDecoration='none'; e.appendChild(a); }); }
                 else { this.e.innerText='—'; this.e.style.color='#9EAAB8'; } }
             getGui(){ return this.e; }
         }"""))

@@ -8,6 +8,17 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 ![Tablero del Monitor Normativo BOCBA: resultados con semáforo de relevancia, etiquetas y filtros](docs/app_resultados.png)
 
+**¿Querés probarlo?** En Windows se abre con doble clic, sin escribir comandos: [cómo hacerlo](#probarlo).
+
+## Últimos cambios (23/12/2026)
+
+* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
+* **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
+* **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
+* **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
+* **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
+* **Más fácil de probar:** se abre con doble clic y un botón trae el último boletín publicado.
+
 ## Resultados
 
 **Alcance:** **18 boletines** procesados en diciembre de 2026 con la configuración actual: 16 del 08/06 al 06/07/2026 (sin los del 18 al 23/06) y uno de 2024 y otro de 2025, que sirvieron para probar la búsqueda por número. La API informó 8.033 documentos para esas fechas y se leyeron todos. Hay 5.595 detecciones, que corresponden a **4.763 normas distintas**: algunas se publican en varios boletines (una, en 15), y el monitor las cuenta en cada uno. Las salidas tienen errores conocidos, detallados en [Límites](#límites).
@@ -33,19 +44,28 @@ En lugar de depender de buscadores con retraso de indexación, consulta la **API
 | `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
 | `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** desde la propia interfaz (solo en Windows, con su Programador de tareas; el resto del tablero también funciona en Linux). Si una fecha está en varios reportes, muestra la corrida más nueva, salvo que haya leído menos que una anterior: en ese caso muestra la anterior y avisa. |
 | `buscar_bocba.py` | **Búsqueda por número de boletín.** Deduce a qué fecha corresponde el número pedido y trae el boletín de ese día. Probado con boletines puntuales de 2024 y 2025; no siempre encuentra el número (ver [Límites](#límites)). Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
+| `abrir_tablero.bat` | Abre el tablero en Windows con doble clic. La primera vez instala las dependencias. |
 | `robot.py` | El robot animado que acompaña la búsqueda de un boletín en el tablero: revuelve papeles mientras descarga, festeja si sale bien y se enoja si falla. Es un dibujo SVG, sin JavaScript. |
 | `buscar_palabra.py` | Búsqueda rápida de una palabra o frase libre en el boletín de hoy (o una fecha dada), reutilizando caché y motor. |
 
 ### El criterio de relevancia: matriz de riesgo por materia
 
-La decisión de diseño central del proyecto. En vez de depender solo del volumen de menciones (que convierte cualquier tanda de designaciones en falsa alarma), la clasificación parte del **piso de riesgo de la materia** — el tema define de dónde nace cada norma — y se ajusta con reglas y agravantes:
+La decisión de diseño central del proyecto. La pregunta no es cuántas veces aparece un tema, sino si la norma trata **sobre** él o solo lo **menciona**. Eso lo dice el sumario, la frase con la que el Boletín resume cada norma:
 
-1. **Piso por materia** (editable en `PISOS`): datos personales, ciberseguridad, control interno, auditoría o transparencia *nacen* en ALTA; contrataciones, IA o sistemas en MEDIA; designaciones y ceses de rutina en BAJA.
-2. **Reglas por tipo de norma:** si la norma fue detectada por algún término, las Leyes y las designaciones o renuncias de Director General "para arriba" pasan a ALTA. La regla mira el **cargo** y no el organismo: designar a una psicóloga *en* una Subsecretaría no es designar a un Subsecretario.
-3. **Anti-boilerplate:** una materia de piso ALTA solo lo activa con mención *sustantiva* (el tema está en el sumario o se repite en el cuerpo) — una mención suelta suele ser cláusula estándar de contrato, no una norma *sobre* el tema. Hoy la regla no logra su objetivo, porque el puntaje suele devolver esas normas a ALTA.
-4. **Agravantes acotados:** el score (materia sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) puede subir la norma **un solo nivel**: de BAJA a MEDIA, y también de MEDIA a ALTA. Por eso hay normas que llegan a ALTA por puntaje y no por materia (ver [Límites](#límites)). El score además ordena los resultados dentro de cada nivel.
+| Nivel | Cuándo | Ejemplo real |
+| --- | --- | --- |
+| **ALTA** | El sumario nombra un tema sensible, o es una Ley, o designa, ratifica o acepta la renuncia de un Director General "para arriba" | "Modifica la estructura organizativa del Ministerio de Educación" |
+| **MEDIA** | El sumario nombra un tema intermedio, o el texto repite un tema sensible o intermedio (2 menciones o más, contando los anexos) y no es una compra. Los cambios de estructura cuentan solo si están en el sumario | Reclamos por acceso a la información |
+| **BAJA** | El resto: una mención suelta, o compras y designaciones comunes | "Aprueba contrato de locación de servicios artísticos" |
 
-El resultado es un criterio **explicable**: cada nivel se puede reconstruir a partir de la materia, las reglas y el puntaje. Todavía no está medido cuánto acierta: falta compararlo contra un conjunto de normas etiquetadas a mano.
+* **Temas sensibles e intermedios** (editables en `PISOS`): datos personales, ciberseguridad, control interno, auditoría, transparencia o cambios de estructura son sensibles; IA, sistemas o digitalización son intermedios.
+* **Una compra común es BAJA**, aunque sus pliegos repitan temas como auditoría o datos personales, que suelen venir en las cláusulas. Una compra *de* ciberseguridad es ALTA, porque el sumario nombra el tema.
+* **Cargos altos:** la regla mira el **cargo** y no el organismo: designar a una psicóloga *en* una Subsecretaría no es designar a un Subsecretario.
+* **El score** (tema sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) solo ordena dentro de cada nivel. Hasta diciembre de 2026 también podía subir de nivel, y una sola cláusula estándar de contrato alcanzaba para llegar a ALTA.
+
+Ese cambio llevó las ALTA de 1.363 a **37** sobre las mismas 5.595 detecciones: de unas 76 por boletín a unas 2.
+
+El resultado es un criterio **explicable**: cada nivel se puede reconstruir a partir del sumario, el tema y las reglas. Que marque menos no prueba que acierte más: todavía falta compararlo contra un conjunto de normas etiquetadas a mano.
 
 ## Controles de calidad
 
@@ -65,19 +85,32 @@ Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan l
 
 * **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
 * **Días con dos boletines:** a veces se publica una segunda edición el mismo día. El 02/07/2026 salieron el N° 7400 y el 7401, pero la consulta por fecha solo trae el primero: quedaron sin revisar los 2 decretos que están solo en el 7401. Es la única fecha con segunda edición entre las 18 procesadas.
-* **Búsqueda por número:** como deduce la fecha, puede no encontrar un boletín que existe. Pasó con el 7401 y con el 7101.
+* **Búsqueda por número:** como deduce la fecha, puede no encontrar un boletín que existe. Pasó con el 7401 y con el 7101. Si la API no responde, lo informa como una falla de consulta y no como un número inexistente.
 * **Períodos largos:** la primera descarga es lenta. Un boletín de 454 documentos tardó 100 segundos y ocupó 8 MB, así que un mes llevaría más de media hora (estimado). Una vez descargado, el tablero filtra en cerca de un segundo con 18 boletines; con varios meses cargados no se probó.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
-* **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa cuando un documento entero no tiene texto, pero no cuando la norma se lee bien y el escaneado es solo un anexo.
+* **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa qué anexos no tienen texto legible, pero hay que mirarlos a mano.
 
 **Qué puede estar mal clasificado**
 
-* **La regla anti-boilerplate no alcanza:** baja el piso de la norma, pero el puntaje suma por la misma materia y la vuelve a subir. Las 366 normas con una única mención de "datos personales" en el cuerpo quedaron en ALTA, casi siempre por una cláusula de contrato.
-* **Exceso de ALTA por puntaje:** una norma de materia MEDIA sube a ALTA cuando llega a 6 puntos, aunque el tema sea de rutina. Por esta vía llegan 1.190 de las 1.363 ALTA (87%).
-* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.595 detecciones se activa 4 veces y las 4 son correctas, pero una redacción distinta podría no detectarse.
+* **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 104 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
+* **Nombrar el tema no siempre es tratar sobre él:** cuatro de las 37 ALTA son renuncias o designaciones de rango menor cuyo sumario nombra el tema solo porque es el área donde trabaja la persona.
+* **Leyes:** ninguna de las 5.595 detecciones es una Ley. La regla se vio funcionar después, en los boletines del 22 y el 23/12/2026, que trajeron una cada uno (7044 y 7042).
+* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.595 detecciones se activa 5 veces y las 5 son correctas, pero una redacción distinta podría no detectarse.
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
 
 ## Cómo reproducirlo
+
+### Probarlo
+
+En Windows, con [Python 3.11 o posterior](https://www.python.org/downloads/) instalado (probado con 3.14):
+
+1. En la página principal del repositorio, tocar **Code → Download ZIP** y descomprimir el archivo.
+2. Entrar en `05-monitor-normativo-bocba` y abrir **`abrir_tablero.bat`** con doble clic. La primera vez instala lo necesario, en una carpeta aparte (`%LOCALAPPDATA%\MonitorBOCBA`). Windows puede pedir confirmación por ser un archivo descargado.
+3. En el navegador, tocar **Traer el último boletín**. Suele tardar entre uno y dos minutos.
+
+No necesita usuario ni contraseña, y los boletines quedan solo en esa computadora. Para desinstalarlo alcanza con borrar las dos carpetas.
+
+### Con comandos
 
 ```powershell
 py -m pip install -r requirements.txt
@@ -100,7 +133,7 @@ py -X utf8 buscar_bocba.py 6850 "obra publica"     # una palabra/frase en ese bo
 py -X utf8 buscar_palabra.py "datos personales"
 ```
 
-Cada corrida deja en `reportes_bocba/` (carpeta local, excluida del repo): el reporte JSON que alimenta la app, los PDFs de salida y el caché de texto, que hace casi instantáneas las búsquedas repetidas. De cada norma se guarda el enlace oficial, no una copia del PDF.
+Cada corrida deja en `reportes_bocba/` (carpeta local, excluida del repo): el reporte JSON que alimenta la app, los PDFs de salida y el caché de texto, que hace casi instantáneas las búsquedas repetidas. De cada norma se guarda el enlace oficial; de las ALTA se guarda también el PDF completo con todos sus anexos, en `reportes_bocba/normativas/`.
 
 La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
@@ -117,7 +150,7 @@ La función de cada archivo está en [Componentes](#componentes).
 
 ## Roadmap
 
-* **Medición del criterio:** etiquetar a mano un conjunto de normas y medir aciertos y errores antes de ajustar la matriz.
+* **Medición del criterio:** etiquetar a mano un conjunto de normas y medir aciertos y errores del criterio, empezando por las que bajaron de ALTA.
 * **Feedback del auditor:** botón en la app para marcar alertas como útiles/no útiles — construye el dataset etiquetado.
 * **Clasificador ML** (TF-IDF + scikit-learn, o embeddings) entrenado con ese feedback, como módulo opcional con *fallback* a la matriz de reglas — la relevancia nunca deja de ser explicable.
 * Búsqueda en vivo por palabra desde el tablero (por número de boletín ya está disponible).
