@@ -133,7 +133,7 @@ class TableroTest(unittest.TestCase):
         self.reporte("a", "2026-07-06T10:00:00", error="API caida")
         avisos = " ".join(w.value for w in self.abrir(buscar=False).warning)
         self.assertIn("NO SE PUDO CONSULTAR", avisos)
-        self.assertNotIn("No hay reportes", avisos)
+        self.assertNotIn("Todavía no hay boletines", avisos)
 
     def test_un_boletin_leido_sin_normas_no_es_falta_de_reportes(self):
         self.reporte("a", "2026-07-06T10:00:00", docs_detectados=9, docs_fallidos=[])
@@ -141,9 +141,20 @@ class TableroTest(unittest.TestCase):
         self.assertEqual([w.value for w in at.warning], [])
         self.assertTrue(any("no tienen normas detectadas" in i.value for i in at.info))
 
-    def test_sin_reportes_avisa_que_hay_que_correr_el_monitor(self):
+    def test_en_una_instalacion_nueva_se_trae_el_ultimo_boletin_con_un_boton(self):
         at = self.abrir(buscar=False)
-        self.assertTrue(any("No hay reportes" in w.value for w in at.warning))
+        self.assertTrue(any("Todavía no hay boletines" in i.value for i in at.info))
+        with self.simular_boletin():
+            self.tocar(at, "Traer el último boletín")
+        # Se ven los resultados, sin tener que tocar nada mas.
+        self.assertEqual(sorted(self.normas(at)), ["R 900001", "R 900002"])
+
+    def test_si_falla_traer_el_ultimo_lo_dice(self):
+        at = self.abrir(buscar=False)
+        with mock.patch.object(mon, "api_get", side_effect=IOError("API caida")):
+            self.tocar(at, "Traer el último boletín")
+        self.assertIn("No significa que no haya novedades",
+                      " ".join(m.value for m in at.markdown))
 
     def test_sin_normas_igual_se_puede_traer_un_boletin(self):
         with self.simular_boletin():
@@ -410,6 +421,16 @@ class TableroTest(unittest.TestCase):
         self.assertEqual(self.robot(at), ["contento"])
         self.assertIn("7500", " ".join(m.value for m in at.markdown))
         self.assertEqual(self.robot(at.run()), [])
+
+    def test_un_anexo_escaneado_se_avisa_sin_enojar_al_robot(self):
+        original = mon.procesar_dia
+        def con_escaneado(*a, **k):
+            return {**original(*a, **k), "anexos_sin_texto": [
+                {"doc_id": 1, "cita": "R 1", "fuentes": ["Anexo 1"]}]}
+        at = self.traer_con_robot(procesar_dia=con_escaneado)
+        self.assertEqual(self.robot(at), ["contento"])
+        self.assertIn("anexos escaneados", " ".join(m.value for m in at.markdown))
+        self.assertTrue(any("sin texto legible" in w.value for w in at.warning))
 
     def test_el_robot_se_enoja_y_el_error_se_sigue_leyendo(self):
         casos = (({"api_get": mock.Mock(side_effect=IOError("API caida"))}, "No se pudo consultar"),

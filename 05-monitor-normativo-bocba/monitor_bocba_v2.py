@@ -344,6 +344,28 @@ class ErrorConsulta(Exception):
     """No hubo respuesta util de la API: no dice nada sobre si el boletin existe."""
 
 
+def consultar_boletin(session, fecha):
+    """
+    (numero, fecha) del boletin que la API da para esa fecha. Si ese dia no
+    hubo, contesta con el ultimo publicado.
+    """
+    try:
+        data = api_get(session, f"/obtenerBoletin/{fecha.strftime('%d-%m-%Y')}/true")
+    except Exception as e:
+        raise ErrorConsulta(str(e)) from e
+    if not isinstance(data, dict):
+        raise ErrorConsulta("la respuesta no es un boletin")
+    b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
+    try:
+        numero = int(b.get("numero") or 0)
+    except (TypeError, ValueError):
+        raise ErrorConsulta("el numero de boletin no es legible") from None
+    publicado = leer_fecha(b.get("fecha_publicacion"))
+    if publicado is None:
+        raise ErrorConsulta("la fecha del boletin no es legible")
+    return numero, publicado
+
+
 def resolver_fecha_boletin(session, numero, max_intentos=12):
     """
     Encuentra la fecha de publicacion del boletin N `numero`.
@@ -358,27 +380,13 @@ def resolver_fecha_boletin(session, numero, max_intentos=12):
     fecha = date.today()
     consultadas = set()
     for _ in range(max_intentos):
-        clave = fecha.strftime("%d-%m-%Y")
-        if clave in consultadas:
+        if fecha in consultadas:
             # Estimacion repetida (tipico alrededor de feriados): probar un
             # dia habil hacia atras para salir del bucle.
             fecha = _sumar_habiles(fecha, -1)
             continue
-        consultadas.add(clave)
-        try:
-            data = api_get(session, f"/obtenerBoletin/{clave}/true")
-        except Exception as e:
-            raise ErrorConsulta(str(e)) from e
-        if not isinstance(data, dict):
-            raise ErrorConsulta("la respuesta no es un boletin")
-        b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
-        try:
-            n_actual = int(b.get("numero") or 0)
-        except (TypeError, ValueError):
-            raise ErrorConsulta("el numero de boletin no es legible") from None
-        f_actual = leer_fecha(b.get("fecha_publicacion"))
-        if f_actual is None:
-            raise ErrorConsulta("la fecha del boletin no es legible")
+        consultadas.add(fecha)
+        n_actual, f_actual = consultar_boletin(session, fecha)
         if n_actual == numero:
             return f_actual
         fecha = _sumar_habiles(f_actual, numero - n_actual)

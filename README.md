@@ -157,6 +157,8 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 - *Alcance:* 18 boletines procesados (16 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.033 documentos leídos y 4.763 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#límites).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
+**Últimos cambios (23/12/2026):** criterio de relevancia nuevo con muchas menos falsas alarmas, anexos de las normas ALTA guardados, avisos más claros cuando la API falla y funcionamiento con antivirus que revisan las conexiones. Además, ahora [cualquiera puede probarlo en Windows](05-monitor-normativo-bocba/README.md#probarlo) con doble clic.
+
 <details>
 <summary>Mejoras de diciembre de 2026</summary>
 
@@ -167,9 +169,11 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 - **Cargos altos mejor detectados**: la regla ahora mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas; al sumar 1.878 más se activó una sola vez, también bien.
 - **Evidencia visible**: cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
 - **Menos falsas alarmas**: una norma es de relevancia ALTA si su sumario trata sobre un tema sensible, no si el texto apenas lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones; falta medir cuánto acierta.
+- **Anexos de las normas ALTA**: se guardan todos junto con la norma, y se avisa si alguno está escaneado y no se puede leer.
+- **Fallas mejor explicadas**: al buscar por número, "la API no respondió" ya no se confunde con "ese boletín no existe". Los avisos muestran solo lo que se está buscando.
 - **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
-- **Más portable**: el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
-- **Controles automáticos**: 98 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+- **Más portable**: se abre con doble clic en Windows y funciona con antivirus que revisan las conexiones, como Avast. El tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
+- **Controles automáticos**: 100 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

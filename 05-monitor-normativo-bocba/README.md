@@ -8,6 +8,17 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 ![Tablero del Monitor Normativo BOCBA: resultados con semáforo de relevancia, etiquetas y filtros](docs/app_resultados.png)
 
+**¿Querés probarlo?** En Windows se abre con doble clic, sin escribir comandos: [cómo hacerlo](#probarlo).
+
+## Últimos cambios (23/12/2026)
+
+* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
+* **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
+* **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
+* **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
+* **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
+* **Más fácil de probar:** se abre con doble clic y un botón trae el último boletín publicado.
+
 ## Resultados
 
 **Alcance:** **18 boletines** procesados en diciembre de 2026 con la configuración actual: 16 del 08/06 al 06/07/2026 (sin los del 18 al 23/06) y uno de 2024 y otro de 2025, que sirvieron para probar la búsqueda por número. La API informó 8.033 documentos para esas fechas y se leyeron todos. Hay 5.595 detecciones, que corresponden a **4.763 normas distintas**: algunas se publican en varios boletines (una, en 15), y el monitor las cuenta en cada uno. Las salidas tienen errores conocidos, detallados en [Límites](#límites).
@@ -33,6 +44,7 @@ En lugar de depender de buscadores con retraso de indexación, consulta la **API
 | `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
 | `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** desde la propia interfaz (solo en Windows, con su Programador de tareas; el resto del tablero también funciona en Linux). Si una fecha está en varios reportes, muestra la corrida más nueva, salvo que haya leído menos que una anterior: en ese caso muestra la anterior y avisa. |
 | `buscar_bocba.py` | **Búsqueda por número de boletín.** Deduce a qué fecha corresponde el número pedido y trae el boletín de ese día. Probado con boletines puntuales de 2024 y 2025; no siempre encuentra el número (ver [Límites](#límites)). Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
+| `abrir_tablero.bat` | Abre el tablero en Windows con doble clic. La primera vez instala las dependencias. |
 | `robot.py` | El robot animado que acompaña la búsqueda de un boletín en el tablero: revuelve papeles mientras descarga, festeja si sale bien y se enoja si falla. Es un dibujo SVG, sin JavaScript. |
 | `buscar_palabra.py` | Búsqueda rápida de una palabra o frase libre en el boletín de hoy (o una fecha dada), reutilizando caché y motor. |
 
@@ -87,6 +99,18 @@ Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan l
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
 
 ## Cómo reproducirlo
+
+### Probarlo
+
+En Windows, con [Python 3.11 o posterior](https://www.python.org/downloads/) instalado (probado con 3.14):
+
+1. En la página principal del repositorio, tocar **Code → Download ZIP** y descomprimir el archivo.
+2. Entrar en `05-monitor-normativo-bocba` y abrir **`abrir_tablero.bat`** con doble clic. La primera vez instala lo necesario, en una carpeta aparte (`%LOCALAPPDATA%\MonitorBOCBA`). Windows puede pedir confirmación por ser un archivo descargado.
+3. En el navegador, tocar **Traer el último boletín**. Suele tardar entre uno y dos minutos.
+
+No necesita usuario ni contraseña, y los boletines quedan solo en esa computadora. Para desinstalarlo alcanza con borrar las dos carpetas.
+
+### Con comandos
 
 ```powershell
 py -m pip install -r requirements.txt

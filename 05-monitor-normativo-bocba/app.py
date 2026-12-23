@@ -473,33 +473,39 @@ def generar_gacetilla_bytes(informe):
     return datos
 
 
-def traer_boletin(numero):
+def traer_boletin(numero=None):
     """
-    Busqueda EN VIVO por numero de boletin: resuelve la fecha contra la API,
+    Busqueda EN VIVO por numero de boletin (sin numero, el ultimo publicado):
+    resuelve la fecha contra la API,
     procesa el boletin con el criterio completo del monitor y lo incorpora a
     la biblioteca de la app (mismo flujo que buscar_bocba.py, pero sin salir
     del tablero). Bloquea la app los minutos que dure la descarga: mientras
     tanto, el robot muestra que sigue trabajando.
     """
     escena = st.empty()
+    cual = f"el Boletín N° {numero}" if numero else "el último boletín"
 
     def mostrar(estado, titulo, detalle=""):
         escena.markdown(robot.tarjeta(estado, titulo, detalle), unsafe_allow_html=True)
 
     mostrar("buscando", "Revolviendo papeles…",
-            f"Busco el Boletín N° {numero}. Puede tardar unos minutos.")
-    with st.status(f"Buscando el Boletín N° {numero} en el BOCBA…",
+            f"Busco {cual}. Puede tardar unos minutos.")
+    with st.status(f"Buscando {cual} en el BOCBA…",
                    expanded=True) as status:
         session = requests.Session()
         st.write("Resolviendo la fecha de publicación…")
         try:
-            fecha = mon.resolver_fecha_boletin(session, numero)
+            if numero is None:
+                numero, fecha = mon.consultar_boletin(session, date.today())
+            else:
+                fecha = mon.resolver_fecha_boletin(session, numero)
         except mon.ErrorConsulta:
             status.update(label="No se pudo consultar el Boletín Oficial.",
                           state="error")
             mostrar("enojado", "¡Me cerraron el archivo en la cara!",
-                    "No me pude comunicar con el Boletín Oficial. No significa "
-                    f"que el Boletín N° {numero} no exista: puede ser una falla del "
+                    "No me pude comunicar con el Boletín Oficial. No significa que "
+                    + (f"el Boletín N° {numero} no exista" if numero
+                       else "no haya novedades") + ": puede ser una falla del "
                     "sitio o de tu conexión. Probá de nuevo más tarde.")
             return
         if fecha is None:
@@ -531,7 +537,9 @@ def traer_boletin(numero):
                             f"{len(res.get('hallazgos', []))} hallazgos",
                       state="complete")
     # El resultado se muestra al recargar, que es enseguida.
-    if mon.avisos_cobertura({"dias": [res]}):
+    # Un anexo escaneado se avisa, pero no es una falla: el boletin se leyo entero.
+    escaneados = res.get("anexos_sin_texto")
+    if mon.avisos_cobertura({"dias": [{**res, "anexos_sin_texto": []}]}):
         st.session_state["robot"] = (
             "enojado", "¡Algunos papeles no se dejaron leer!",
             f"Traje el Boletín N° {numero}, pero está incompleto: más abajo dice "
@@ -540,7 +548,9 @@ def traer_boletin(numero):
         st.session_state["robot"] = (
             "contento", "¡Lo encontré!",
             f"Boletín N° {numero} incorporado: {len(res.get('hallazgos', []))} "
-            "normas detectadas.")
+            "normas detectadas."
+            + (" Hay anexos escaneados para mirar a mano: abajo dice cuáles."
+               if escaneados else ""))
     # Pedir limpieza del filtro de fechas para la proxima corrida (no se
     # puede tocar el estado de un widget ya instanciado en esta) y recargar
     # los datos para que el boletin nuevo aparezca ya mismo.
@@ -593,16 +603,22 @@ def sin_normas():
                    "correr el monitor:  `py monitor_bocba_v2.py`",
                    icon=":material/warning:")
     else:
-        st.warning("No hay reportes en `reportes_bocba/`. Corré primero el monitor:  "
-                   "`py monitor_bocba_v2.py`", icon=":material/folder_off:")
+        st.info("Todavía no hay boletines cargados. Para empezar, traé el último "
+                "publicado: la primera vez puede tardar unos minutos.",
+                icon=":material/waving_hand:")
 
+    if st.button("Traer el último boletín", icon=":material/cloud_download:",
+                 type="primary"):
+        st.session_state["busqueda_activa"] = True   # al terminar, ver los resultados
+        traer_boletin()
     if st.button("Actualizar datos", icon=":material/refresh:"):
         st.cache_data.clear()
         st.rerun()
     st.write("También podés traer un boletín por su número:")
     numero = st.text_input("N° de Boletín", placeholder="ej: 7234").strip()
-    if st.button("Buscar en el BOCBA", icon=":material/cloud_download:", type="primary"):
+    if st.button("Buscar en el BOCBA", icon=":material/search:"):
         if numero.isdigit():
+            st.session_state["busqueda_activa"] = True
             traer_boletin(int(numero))
         else:
             st.error("Escribí el número del boletín, solo con dígitos.")
