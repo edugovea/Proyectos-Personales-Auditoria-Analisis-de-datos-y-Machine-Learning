@@ -12,8 +12,9 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 ## Últimos cambios (23/12/2026)
 
-* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
+* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 42 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
 * **Las Leyes aparecen siempre, como ALTA**, aunque no tengan ningún término vigilado. Antes se escapaban 4 de las 6 publicadas en los boletines procesados.
+* **Más normas de organización como ALTA:** las que regulan el uso de inteligencia artificial, los manuales y procedimientos administrativos, y los cambios de titulares de organismos.
 * **Edición reducida a elección:** viene con las normas ALTA marcadas, y desde el tablero se puede quitar o agregar cualquiera. Si se cambia, el PDF lo aclara al pie.
 * **Cualquier boletín se encuentra por su número:** se le pregunta directamente a la API, en lugar de deducir la fecha. Si un día tuvo dos boletines, se leen los dos.
 * **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
@@ -57,16 +58,18 @@ La decisión de diseño central del proyecto. La pregunta no es cuántas veces a
 
 | Nivel | Cuándo | Ejemplo real |
 | --- | --- | --- |
-| **ALTA** | El sumario nombra un tema sensible, o es una Ley, o designa, ratifica o acepta la renuncia de un Director General "para arriba" | "Modifica la estructura organizativa del Ministerio de Educación" |
+| **ALTA** | El sumario nombra un tema sensible, o es una Ley, o aprueba o cambia un manual o procedimiento administrativo, o designa, ratifica o acepta la renuncia de un Director General "para arriba" o del titular de un organismo | "Modifica la estructura organizativa del Ministerio de Educación" |
 | **MEDIA** | El sumario nombra un tema intermedio, o el texto repite un tema sensible o intermedio (2 menciones o más, contando los anexos) y no es una compra. Los cambios de estructura cuentan solo si están en el sumario | Reclamos por acceso a la información |
 | **BAJA** | El resto: una mención suelta, o compras y designaciones comunes | "Aprueba contrato de locación de servicios artísticos" |
 
 * **Temas sensibles e intermedios** (editables en `PISOS`): datos personales, ciberseguridad, control interno, auditoría, transparencia o cambios de estructura son sensibles; IA, sistemas o digitalización son intermedios.
+* **Inteligencia artificial:** es ALTA si el sumario la nombra, salvo en compras y designaciones. En los boletines revisados, 11 de cada 13 sumarios que la nombran son compras, muchas de una misma licitación.
+* **Procedimientos:** cuentan los "manuales de procedimientos" y los "procedimientos administrativos". La palabra "procedimiento" sola no alcanza, porque también aparece en compras y en protocolos médicos.
 * **Una compra común es BAJA**, aunque sus pliegos repitan temas como auditoría o datos personales, que suelen venir en las cláusulas. Una compra *de* ciberseguridad es ALTA, porque el sumario nombra el tema.
 * **Cargos altos:** la regla mira el **cargo** y no el organismo: designar a una psicóloga *en* una Subsecretaría no es designar a un Subsecretario.
 * **El score** (tema sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) solo ordena dentro de cada nivel. Hasta diciembre de 2026 también podía subir de nivel, y una sola cláusula estándar de contrato alcanzaba para llegar a ALTA.
 
-Ese cambio llevó las ALTA de 1.363 a **37** sobre las mismas 5.595 detecciones: de unas 76 por fecha a unas 2. Con las 4 leyes que antes no se detectaban, hoy son 41.
+Ese cambio llevó las ALTA de 1.363 a **42** sobre las mismas 5.595 detecciones: de unas 76 por fecha a unas 2. Con las 4 leyes que antes no se detectaban, hoy son 46.
 
 El resultado es un criterio **explicable**: cada nivel se puede reconstruir a partir del sumario, el tema y las reglas. Que marque menos no prueba que acierte más: todavía falta compararlo contra un conjunto de normas etiquetadas a mano.
 
@@ -93,8 +96,8 @@ Lo observado corresponde a los 19 boletines procesados. Las cantidades cuentan l
 
 **Qué puede estar mal clasificado**
 
-* **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 104 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
-* **Nombrar el tema no siempre es tratar sobre él:** cuatro de las 37 ALTA son renuncias o designaciones de rango menor cuyo sumario nombra el tema solo porque es el área donde trabaja la persona.
+* **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 102 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
+* **Nombrar el tema no siempre es tratar sobre él:** cuatro de las 42 ALTA son renuncias o designaciones de rango menor cuyo sumario nombra el tema solo porque es el área donde trabaja la persona.
 * **Leyes:** toda Ley es ALTA, también las que no tienen relación con auditoría, como la que crea el Mes de la Fertilidad: por eso se pueden quitar de la edición reducida. Una Ley de Aprobación Inicial todavía no es ley (falta una segunda votación) y se trata como cualquier otra norma.
 * **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.599 detecciones se activa 5 veces y las 5 son correctas, pero una redacción distinta podría no detectarse.
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".

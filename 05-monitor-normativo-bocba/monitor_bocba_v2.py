@@ -221,7 +221,23 @@ RE_CARGO_ALTO = re.compile(
     r"\b(?:como|cargo de|design\w*)\s+(?:"
     r"(?:director\w* general\w*|subsecretari[oa]s?|secretari[oa]s?|ministr[oa]s?)\b"
     r"|titular(?:es)? de(?:l| la)? (?:direccion general|subsecretaria|secretaria"
-    r"|ministerio|organismo fuera de nivel)\b)")
+    r"|ministerio|organismo fuera de nivel|oficina de integridad publica"
+    r"|agencia|ente|instituto)\b"
+    # "Designa autoridades en la Secretaria...": el sumario no dice que cargos
+    # son. Las autoridades de mesa son de una eleccion, no del organismo.
+    r"|(?:nuevas )?autoridades\b(?! de (?:mesa|comicio))"
+    r")")
+
+# Temas intermedios que suben a ALTA cuando el sumario los nombra, salvo que sea
+# una compra o un acto de personal: importa la norma que regula el uso de IA, no
+# cada licitacion de un curso o una consultoria.
+ALTA_SALVO_RUTINA = {"inteligencia artificial"}
+
+# Como tiene que trabajar un organismo. Pide "administrativo" o "manual" porque
+# "procedimiento" solo trae compras y protocolos medicos o tecnicos.
+RE_PROCEDIMIENTO = re.compile(
+    r"\b(?:aprueba|modifica|sustituye|actualiza|deroga)\W+(?:\w+\W+){0,4}"
+    r"(?:manual(?:es)? de procedimientos?|procedimientos? administrativos?)\b")
 
 # Una compra comun (sumario o tipo de norma). "contratacion" va en singular: el
 # plural suele ser el nombre de un area (Direccion General Compras y
@@ -736,11 +752,27 @@ def es_ley(cita):
     return bool(RE_LEY.fullmatch(" ".join(norm(cita or "").split())))
 
 
+def es_procedimiento(descripcion, cita=""):
+    d = norm(descripcion or "")
+    return bool(RE_PROCEDIMIENTO.search(d)) and not es_compra(d, cita)
+
+
+def es_compra(sumario_n, cita=""):
+    return bool(RE_COMPRA.search(sumario_n) or RE_COMPRA.search(norm(cita or "")))
+
+
+def se_informa_siempre(cita, descripcion):
+    """Normas que importan aunque no contengan ningun termino vigilado."""
+    return es_ley(cita) or es_procedimiento(descripcion, cita)
+
+
 def clasificar_relevancia(hits, descripcion="", cita=""):
     """
     La pregunta es si la norma trata SOBRE un tema o solo lo menciona:
-      ALTA:  el sumario nombra un tema de piso ALTA, o es una Ley, o una
-             designacion/renuncia de Director General "para arriba".
+      ALTA:  el sumario nombra un tema de piso ALTA, o es una Ley, o aprueba
+             o cambia un manual o procedimiento administrativo, o es una
+             designacion/renuncia de Director General "para arriba". Tambien
+             los temas de ALTA_SALVO_RUTINA, si no es compra ni personal.
       MEDIA: el sumario nombra un tema de piso MEDIA, o el texto repite un
              tema de piso ALTA o MEDIA (2 menciones o mas, contando anexos).
              En una compra esa repeticion no cuenta: los pliegos traen
@@ -774,12 +806,13 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
 
     orden = ["BAJA", "MEDIA", "ALTA"]
     d = norm(descripcion or "")
-    if es_ley(cita):
+    if se_informa_siempre(cita, descripcion):
         return "ALTA", score
-    if RE_ACTO_PERSONAL.search(d) and RE_CARGO_ALTO.search(d):
+    personal = bool(RE_ACTO_PERSONAL.search(d))
+    if personal and RE_CARGO_ALTO.search(d):
         return "ALTA", score
 
-    es_compra = bool(RE_COMPRA.search(d) or RE_COMPRA.search(norm(cita or "")))
+    compra = es_compra(d, cita)
     nivel = 0
     for kw, b in hits.items():
         piso = PISO_MATERIA.get(norm(kw))
@@ -788,8 +821,10 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
         elif piso == "BAJA":
             continue
         elif en_sumario(kw, d):
+            if kw in ALTA_SALVO_RUTINA and not (compra or personal):
+                piso = "ALTA"
             nivel = max(nivel, orden.index(piso))
-        elif (not es_compra and kw not in CUENTA_SOLO_EN_SUMARIO
+        elif (not compra and kw not in CUENTA_SOLO_EN_SUMARIO
               and len(b["cuerpo"]) + len(b["anexo"]) >= 2):
             nivel = max(nivel, 1)
     return orden[nivel], score
@@ -879,7 +914,7 @@ def generar_pdf(informe, ruta_pdf):
                 etqs.append(f"{k} ({detalle})")
             data.append([
                 Paragraph(cita_full, estilo_celda),
-                Paragraph(escape(", ".join(etqs) or "Ley, sin términos vigilados"),
+                Paragraph(escape(", ".join(etqs) or "Sin términos vigilados"),
                           estilo_celda),
                 Paragraph(str(d.get("score", "")), estilo_celda),
             ])
@@ -1509,11 +1544,12 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf, cambios=None):
 # MAIN
 # ----------------------------------------------------------------------
 
-def procesar_dia(session, fecha, keywords_norm, leyes_siempre=True):
+def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
     """
     Lee todo lo publicado en una fecha, aunque ese dia haya dos boletines.
-    leyes_siempre: una Ley se informa aunque no tenga ningun termino vigilado.
-    Va en False al buscar una palabra puntual.
+    incluir_siempre: las Leyes y los manuales o procedimientos administrativos
+    se informan aunque no tengan ningun termino vigilado. Va en False al buscar
+    una palabra puntual.
     """
     CARPETA.mkdir(parents=True, exist_ok=True)
     CACHE_PDF.mkdir(parents=True, exist_ok=True)
@@ -1630,11 +1666,11 @@ def procesar_dia(session, fecha, keywords_norm, leyes_siempre=True):
             log(f"    [{i}/{total}] ERROR doc {doc_id}: {e}")
             texto, fallos = {}, ["Norma"]
 
-        ley = leyes_siempre and es_ley(cita)
+        siempre = incluir_siempre and se_informa_siempre(cita, desc)
         estado = "analizado"
         if not any(p.strip() for paginas in texto.values() for p in paginas):
             estado = "fallido" if fallos else "sin_texto"
-            if not ley:
+            if not siempre:
                 return (estado, None, fallos)
 
         # La norma se lee bien pero un anexo no tiene texto: sin este aviso
@@ -1647,7 +1683,7 @@ def procesar_dia(session, fecha, keywords_norm, leyes_siempre=True):
                 {"doc_id": doc_id, "cita": cita, "fuentes": ilegibles})
 
         hits = buscar_keywords(texto, keywords_norm)
-        if not hits and not ley:
+        if not hits and not siempre:
             return (estado, None, fallos)
 
         etiqueta_doc = cita if cita else (desc[:60] if desc else f"Doc {doc_id}")
@@ -1663,7 +1699,7 @@ def procesar_dia(session, fecha, keywords_norm, leyes_siempre=True):
             detalle = f"{nc}c" + (f"+{na}a" if na else "")
             partes_log.append(f"{k} ({detalle})")
         log(f"    [{i}/{total}] >> [{relevancia}] {etiqueta_doc}: "
-            f"{', '.join(partes_log) or 'Ley, sin términos vigilados'}")
+            f"{', '.join(partes_log) or 'Sin términos vigilados'}")
 
         archivos = []
         if relevancia in NIVELES_A_GUARDAR:
@@ -1850,7 +1886,7 @@ def main():
                 pe[0] += nc
                 pe[1] += na
             titulo = d.get("cita") or f"Doc {d['doc_id']}"
-            marca = ("  [Ley, sin términos vigilados]" if not d["keywords"]
+            marca = ("  [Sin términos vigilados]" if not d["keywords"]
                      else "" if tiene_cuerpo else "  [solo en anexos]")
             print(f"  [{rel}] {titulo}{marca}")
             print(f"      {', '.join(partes)}")

@@ -85,9 +85,18 @@ class BoletinTest(unittest.TestCase):
         self.assertEqual(self.citas(dia), {"Ley N° 6945": "ALTA"})
         self.assertIn("1 de 1 documentos", " ".join(m.avisos_cobertura({"dias": [dia]})))
 
+    def test_un_manual_sin_terminos_vigilados_aparece_como_alta(self):
+        crudo = boletin(7400, None, d900001="Resolución N° 6/IGE/26")
+        crudo["normas"][0]["sumario"] = "Aprueba el Manual de Procedimientos"
+        self.api["02-07-2026"] = crudo
+        textos = {"900001": "Otra cosa"}
+        self.assertEqual(self.citas(self.procesar(textos)),
+                         {"Resolución N° 6/IGE/26": "ALTA"})
+        self.assertEqual(self.procesar(textos, incluir_siempre=False)["hallazgos"], [])
+
     def test_al_buscar_una_palabra_no_se_agregan_leyes(self):
         self.api["02-07-2026"] = boletin(7400, None, d900001="Ley N° 6945")
-        dia = self.procesar({"900001": "Mes de la Fertilidad"}, leyes_siempre=False)
+        dia = self.procesar({"900001": "Mes de la Fertilidad"}, incluir_siempre=False)
         self.assertEqual(dia["hallazgos"], [])
 
     # --- dos boletines el mismo dia ----------------------------------------

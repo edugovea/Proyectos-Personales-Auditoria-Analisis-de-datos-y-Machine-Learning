@@ -68,7 +68,7 @@ def main():
         print(f"Analizando el Boletin N {numero} con el criterio del monitor...\n")
 
     res = m.procesar_dia(session, fecha.strftime("%d-%m-%Y"), keywords,
-                         leyes_siempre=not palabra)
+                         incluir_siempre=not palabra)
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)
