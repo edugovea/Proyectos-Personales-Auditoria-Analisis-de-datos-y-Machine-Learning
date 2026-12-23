@@ -185,7 +185,7 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
   * El escalamiento se detecta cuando falta el ticket de aprobación, pero no se comprueba que el ticket informado exista.
   * Pasar a `supervisor` sin ticket no es hallazgo: A3 y A5 solo miran el paso a administrador. Es una decisión de alcance, aunque un supervisor también aprueba operaciones.
   * El horario (A2) se controla solo en los ingresos, no conoce los feriados y excluye a todo el departamento de IT.
-  * Un ingreso fuera de horario tampoco se marca si viene de la red de procesos automáticos (`10.10.0.0/24`): se supone que ninguna persona se conecta desde ahí, pero el proyecto no lo comprueba. Si falta la IP, sí se marca.
+  * Un ingreso fuera de horario tampoco se marca si viene de la red de procesos automáticos (`10.10.0.0/24`): se supone que ninguna persona se conecta desde ahí, pero el proyecto no lo comprueba. Si falta la IP, sí se marca ([por qué](docs/decisiones/0001-ingreso-sin-ip-se-marca.md)).
   * El ingreso de una persona dada de baja no se marca si viene de la red de procesos automáticos (`10.10.0.0/24`).
 * **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos) o cargar un hallazgo abierto con evidencia falsa. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
 * **La hora es la del cambio, no la de su confirmación:** si alguien cambia un estado y confirma la operación más tarde, la bitácora muestra la hora del cambio, pero los demás recién lo ven cuando se confirma.
@@ -286,6 +286,7 @@ Para actualizar una base creada con una versión anterior, sin perder datos: cre
 ├── tests/               # pruebas automatizadas del motor (pytest)
 │
 ├── docs/
+│   ├── decisiones/      # qué se decidió, por qué y qué se descartó
 │   └── img/             # capturas de los dashboards
 │
 ├── powerbi/
