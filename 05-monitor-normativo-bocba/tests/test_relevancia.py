@@ -31,6 +31,13 @@ SON_CARGO_ALTO = [
     ("Decreto 236",
      "Acepta la renuncia presentada por N. N. como titular de la Dirección General "
      "Desarrollo Sostenible y Economía Circular y designa en su lugar a N. N."),
+    # Estos dos quedaban en BAJA: otro organismo, y un sumario sin el cargo.
+    ("Decreto 210",
+     "Acepta la renuncia como titular de la Oficina de Integridad Pública "
+     "presentada por N. N."),
+    ("Decreto 224",
+     "Acepta renuncias, ratifica y designa autoridades en la Secretaría de Gobierno "
+     "y Vínculo Ciudadano"),
 ]
 
 # Nombran una Subsecretaria, Secretaria u organismo fuera de nivel, pero como
@@ -84,6 +91,10 @@ NO_SON_CARGO_ALTO = [
      "Acepta la renuncia presentada por la Dra. N. N., como Profesional de Guardia Médica "
      "Asistente, en carácter titular, de la Dirección General Sistema de Atención Médica "
      "de Emergencia"),
+    ("Resolución 107/MJGC/25",
+     "Designa como titular de la Subgerencia Operativa Mesa de Ayuda a N. N."),
+    # Inventado: son las de una eleccion.
+    ("Resolución 1", "Designa autoridades de mesa para la elección"),
 ]
 
 def menciones(**temas):
@@ -128,8 +139,37 @@ class SobreElTemaTest(unittest.TestCase):
         self.assertEqual(self.nivel(reclamo, menciones(acceso_a_la_informacion=(0, 2))), "MEDIA")
 
     def test_es_media_si_el_sumario_nombra_un_tema_intermedio(self):
-        self.assertEqual(self.nivel("Aprueba el curso de Inteligencia Artificial",
-                                    menciones(inteligencia_artificial=(1, 0))), "MEDIA")
+        self.assertEqual(self.nivel("Aprueba el plan de digitalización de legajos",
+                                    menciones(digitalizacion=(1, 0))), "MEDIA")
+
+    def test_regular_la_inteligencia_artificial_es_alta(self):
+        hits = menciones(inteligencia_artificial=(5, 5), Contratacion=(1, 0),
+                         Designacion_de_personal=(1, 0))
+        # Resolucion 98/SECITD/26: quedaba en MEDIA.
+        self.assertEqual(self.nivel(
+            "Aprueba los “Lineamientos Operativos para la Gobernanza y Uso Responsable "
+            "de Sistemas y Agentes de Inteligencia Artificial”", hits), "ALTA")
+        # Resolucion 222/ISSP/26: es un acto de personal.
+        self.assertEqual(self.nivel(
+            "Designa a capacitadores para el dictado de la Diplomatura de "
+            "Especialización en Inteligencia Artificial", hits), "MEDIA")
+        # Si solo la menciona el texto, tampoco sube.
+        self.assertEqual(self.nivel("Aprueba el calendario escolar", hits), "MEDIA")
+
+    def test_un_procedimiento_administrativo_es_alta(self):
+        for sumario, nivel in [
+            ("Aprueba el Manual de Procedimientos Administrativos del Instituto de "
+             "Gestión Electoral", "ALTA"),
+            ("Aprueba el procedimiento administrativo que deberá observarse para la "
+             "tramitación de comisiones de servicios", "ALTA"),
+            ("Modifica el Manual de Procedimientos", "ALTA"),
+            ("Aprueba el Procedimiento para el manejo de los carros de RCP", "BAJA"),
+            ("Aprueba y adjudica el procedimiento de contratación que tramita como "
+             "Licitación Pública N° 4/26", "BAJA"),
+            ("Aprueba el Manual de Isologo", "BAJA"),
+        ]:
+            with self.subTest(sumario):
+                self.assertEqual(self.nivel(sumario, RUTINA), nivel)
 
     def test_una_mencion_suelta_es_baja(self):
         # Clausula estandar de contrato: sumaba 6 puntos o mas y quedaba en ALTA.

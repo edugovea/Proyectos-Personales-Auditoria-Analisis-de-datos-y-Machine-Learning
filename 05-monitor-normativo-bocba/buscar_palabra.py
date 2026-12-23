@@ -45,7 +45,7 @@ def main():
     print(f"Buscando '{palabra}' en el boletin ({fecha.replace('-', '/')})...\n")
 
     # Esto hace TODO: baja el boletin, los PDFs y busca la palabra.
-    res = m.procesar_dia(session, fecha, keywords_norm, leyes_siempre=False)
+    res = m.procesar_dia(session, fecha, keywords_norm, incluir_siempre=False)
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)

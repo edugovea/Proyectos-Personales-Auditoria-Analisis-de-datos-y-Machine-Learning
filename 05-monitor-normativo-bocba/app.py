@@ -939,7 +939,7 @@ lo dice el **sumario**, la frase con la que el Boletín resume cada norma.
 
 | Nivel | Cuándo |
 |---|---|
-| **ALTA** | El sumario nombra un tema sensible, o es una **Ley**, o designa, ratifica o acepta la renuncia de un **Director General "para arriba"** (DG, subsecretarios, secretarios, ministros) |
+| **ALTA** | El sumario nombra un tema sensible, o es una **Ley**, o aprueba o cambia un **manual o procedimiento administrativo**, o designa, ratifica o acepta la renuncia de un **Director General "para arriba"** (DG, subsecretarios, secretarios, ministros, titulares de organismos) |
 | **MEDIA** | El sumario nombra un tema intermedio, o el texto repite un tema sensible o intermedio (2 menciones o más, contando los anexos) y no es una compra. Los cambios de estructura cuentan solo si están en el sumario |
 | **BAJA** | El resto: una mención suelta, o compras y designaciones comunes (aunque sus pliegos repitan un tema) |
 
@@ -949,10 +949,12 @@ la información, transparencia activa (DGAIGA), informes finales de gestión y
 cambios de estructura.
 
 **Temas intermedios:** inteligencia artificial, sistemas informáticos,
-digitalización, Análisis y Datos, mesa de entradas y Ley de Modernización.
+digitalización, Análisis y Datos, mesa de entradas y Ley de Modernización. La
+**inteligencia artificial** en el sumario sube a ALTA si no es una compra ni una
+designación.
 
-Las **Leyes** aparecen siempre. El resto de las normas, solo si contiene algún
-término vigilado.
+Las **Leyes** y los **manuales o procedimientos administrativos** aparecen
+siempre. El resto de las normas, solo si contiene algún término vigilado.
 
 **El score no cambia el nivel**, solo ordena dentro de cada uno: mención en el
 cuerpo (+2), cada tema sensible (+2), 5 o más menciones (+2), primeras 3
