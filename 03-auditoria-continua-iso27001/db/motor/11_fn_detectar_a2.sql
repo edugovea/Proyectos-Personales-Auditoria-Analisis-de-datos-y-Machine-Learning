@@ -4,7 +4,8 @@
 -- ------------------------------------------------------------
 -- Regla (contrato en generador/config.py -> REGLAS_DETECCION['A2']):
 --   login exitoso FUERA de la ventana laboral 08:00-18:15 (15 min de
---   tolerancia al cierre) O en fin de semana, EXCLUYENDO el depto IT (24x7).
+--   tolerancia al cierre) O en fin de semana, EXCLUYENDO el depto IT (24x7)
+--   y la red de procesos automaticos (10.10.0.0/24).
 --
 -- Notas de diseno:
 --   * La tolerancia se modela como un borde duro a las 18:15:00: un login
@@ -37,6 +38,9 @@ BEGIN
         WHERE e.event_type = 'login'
           AND e.success
           AND u.department <> 'IT'                        -- IT: acceso 24x7 autorizado
+          -- No marca lo que viene de la red de procesos automaticos.
+          -- Si falta la IP, lo marca igual: pudo haber sido una persona.
+          AND NOT COALESCE(e.source_ip << inet '10.10.0.0/24', false)
           AND (
                 EXTRACT(ISODOW FROM e.event_ts) >= 6      -- sabado (6) o domingo (7)
              OR e.event_ts::time <  TIME '08:00'          -- antes de la apertura

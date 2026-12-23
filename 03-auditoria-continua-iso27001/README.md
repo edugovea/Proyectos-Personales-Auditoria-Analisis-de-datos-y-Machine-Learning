@@ -185,6 +185,7 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
   * El escalamiento se detecta cuando falta el ticket de aprobación, pero no se comprueba que el ticket informado exista.
   * Pasar a `supervisor` sin ticket no es hallazgo: A3 y A5 solo miran el paso a administrador. Es una decisión de alcance, aunque un supervisor también aprueba operaciones.
   * El horario (A2) se controla solo en los ingresos, no conoce los feriados y excluye a todo el departamento de IT.
+  * Un ingreso fuera de horario tampoco se marca si viene de la red de procesos automáticos (`10.10.0.0/24`): se supone que ninguna persona se conecta desde ahí, pero el proyecto no lo comprueba. Si falta la IP, sí se marca.
   * El ingreso de una persona dada de baja no se marca si viene de la red de procesos automáticos (`10.10.0.0/24`).
 * **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos) o cargar un hallazgo abierto con evidencia falsa. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
 * **Cambios de estado sin motivo:** un hallazgo se puede cerrar, marcar como falso positivo o reabrir sin explicar por qué. La bitácora registra el cambio, pero no la justificación.
@@ -256,10 +257,10 @@ pytest
 Resultado esperado:
 
 ```text
-83 passed, 1 skipped
+86 passed, 1 skipped
 ```
 
-El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 84 passed.
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 87 passed.
 
 Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`.
 
