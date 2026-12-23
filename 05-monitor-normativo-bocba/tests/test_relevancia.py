@@ -173,6 +173,16 @@ class SobreElTemaTest(unittest.TestCase):
     def test_una_palabra_buscada_a_mano_es_media(self):
         self.assertEqual(self.nivel("Prueba", menciones(arbolado=(1, 0))), "MEDIA")
 
+    def test_solo_una_ley_sancionada_es_alta_por_ser_ley(self):
+        casos = (("Ley N° 7044", "ALTA"), ("Ley 6.960", "ALTA"),
+                 ("Ley 6009 - Regulación identificación de aparatos usados "
+                  "N° 27008846/DGLYTAGC/26", "BAJA"),
+                 ("Ley N° 1356 de Calidad Atmosférica N° 3/DGCONTA/26", "BAJA"),
+                 ("Ley de Aprobación Inicial N° 1075/LCABA/26", "BAJA"))
+        for cita, nivel in casos:
+            with self.subTest(cita):
+                self.assertEqual(m.clasificar_relevancia(RUTINA, "", cita)[0], nivel)
+
     def test_ratificar_a_un_director_general_es_alta(self):
         # Decreto 154/25: dice "ratifica" en lugar de "designa".
         self.assertEqual(self.nivel(

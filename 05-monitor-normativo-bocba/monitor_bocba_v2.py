@@ -330,27 +330,19 @@ def api_get(session, path):
         return r.text
 
 
-def _sumar_habiles(f, n):
-    """Suma (o resta) n dias habiles a una fecha, salteando fines de semana."""
-    paso = 1 if n > 0 else -1
-    while n != 0:
-        f = date.fromordinal(f.toordinal() + paso)
-        if f.weekday() < 5:
-            n -= paso
-    return f
-
-
 class ErrorConsulta(Exception):
     """No hubo respuesta util de la API: no dice nada sobre si el boletin existe."""
 
 
-def consultar_boletin(session, fecha):
+def consultar_boletin(session, clave):
     """
-    (numero, fecha) del boletin que la API da para esa fecha. Si ese dia no
-    hubo, contesta con el ultimo publicado.
+    (numero, fecha) del boletin que da la API para una fecha o un numero. Si no
+    existe, la API contesta igual, con el ultimo publicado: hay que comparar.
     """
+    if isinstance(clave, date):
+        clave = clave.strftime("%d-%m-%Y")
     try:
-        data = api_get(session, f"/obtenerBoletin/{fecha.strftime('%d-%m-%Y')}/true")
+        data = api_get(session, f"/obtenerBoletin/{clave}/true")
     except Exception as e:
         raise ErrorConsulta(str(e)) from e
     if not isinstance(data, dict):
@@ -366,31 +358,13 @@ def consultar_boletin(session, fecha):
     return numero, publicado
 
 
-def resolver_fecha_boletin(session, numero, max_intentos=12):
+def resolver_fecha_boletin(session, numero):
     """
-    Encuentra la fecha de publicacion del boletin N `numero`.
-    La API solo consulta por FECHA, pero cada respuesta trae el numero y la
-    fecha del boletin devuelto: con esa ancla se estima cuantos dias habiles
-    hay que moverse y se itera hasta dar con el numero pedido (los feriados
-    desvian la estimacion, pero cada consulta re-ancla y converge igual).
-    Devuelve un date, o None si la API respondio y el numero no aparecio. Si
-    no se la pudo consultar levanta ErrorConsulta: la API contesta incluso para
-    dias sin boletin, asi que un error es una falla y no un "no existe".
+    Fecha de publicacion del boletin N `numero`, o None si ese numero no existe.
+    Si no se pudo consultar levanta ErrorConsulta.
     """
-    fecha = date.today()
-    consultadas = set()
-    for _ in range(max_intentos):
-        if fecha in consultadas:
-            # Estimacion repetida (tipico alrededor de feriados): probar un
-            # dia habil hacia atras para salir del bucle.
-            fecha = _sumar_habiles(fecha, -1)
-            continue
-        consultadas.add(fecha)
-        n_actual, f_actual = consultar_boletin(session, fecha)
-        if n_actual == numero:
-            return f_actual
-        fecha = _sumar_habiles(f_actual, numero - n_actual)
-    return None
+    encontrado, publicado = consultar_boletin(session, int(numero))
+    return publicado if encontrado == int(numero) else None
 
 
 def extraer_ids(obj, encontrados=None):
@@ -753,6 +727,15 @@ def en_sumario(tema, sumario_n):
                for v in variantes)
 
 
+# "Ley N° 7044". No son leyes "Ley 6009 - ... N° 27008846/DGLYTAGC/26" (actas de
+# secuestro) ni "Ley de Aprobacion Inicial" (falta la segunda votacion).
+RE_LEY = re.compile(r"ley n? ?[\d.]+")
+
+
+def es_ley(cita):
+    return bool(RE_LEY.fullmatch(" ".join(norm(cita or "").split())))
+
+
 def clasificar_relevancia(hits, descripcion="", cita=""):
     """
     La pregunta es si la norma trata SOBRE un tema o solo lo menciona:
@@ -791,7 +774,7 @@ def clasificar_relevancia(hits, descripcion="", cita=""):
 
     orden = ["BAJA", "MEDIA", "ALTA"]
     d = norm(descripcion or "")
-    if norm(cita or "").lstrip().startswith("ley"):
+    if es_ley(cita):
         return "ALTA", score
     if RE_ACTO_PERSONAL.search(d) and RE_CARGO_ALTO.search(d):
         return "ALTA", score
@@ -896,7 +879,8 @@ def generar_pdf(informe, ruta_pdf):
                 etqs.append(f"{k} ({detalle})")
             data.append([
                 Paragraph(cita_full, estilo_celda),
-                Paragraph(escape(", ".join(etqs)), estilo_celda),
+                Paragraph(escape(", ".join(etqs) or "Ley, sin términos vigilados"),
+                          estilo_celda),
                 Paragraph(str(d.get("score", "")), estilo_celda),
             ])
         tabla = Table(data, colWidths=[5.5 * cm, 9 * cm, 1.5 * cm], repeatRows=1)
@@ -1209,7 +1193,7 @@ def generar_pdf_gacetilla(informe, ruta_pdf):
         for h in dia.get("hallazgos", []):
             it = dict(h)
             it["_fecha"] = dia.get("fecha", "")
-            it["_boletin"] = dia.get("nro_boletin", "")
+            it["_boletin"] = h.get("boletin") or dia.get("nro_boletin", "")
             todos.append(it)
 
     story += _parrafos_avisos(informe, st_intro)
@@ -1364,10 +1348,13 @@ def _seccion_de_cita(cita):
     return "PODER EJECUTIVO"
 
 
-def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
+def generar_pdf_gacetilla_reducida(informe, ruta_pdf, cambios=None):
     """
     Edicion reducida: SOLO las normas de relevancia ALTA, agrupadas por
     seccion y organismo. Complementa a la gacetilla completa.
+    cambios=(quitadas, agregadas): alguien eligio las normas a mano. Entran
+    todas las del informe y el pie dice cuanto se aparto de la seleccion
+    automatica.
     """
     if not REPORTLAB_OK:
         log("  (reportlab no instalado)")
@@ -1415,14 +1402,14 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
     else:
         sub = "Edición"
 
-    # Solo ALTA
+    # Solo ALTA, salvo que la seleccion ya venga hecha a mano
     altas = []
     for dia in informe.get("dias", []):
         for h in dia.get("hallazgos", []):
-            if h.get("relevancia") == "ALTA":
+            if cambios or h.get("relevancia") == "ALTA":
                 it = dict(h)
                 it["_fecha"] = dia.get("fecha", "")
-                it["_boletin"] = dia.get("nro_boletin", "")
+                it["_boletin"] = h.get("boletin") or dia.get("nro_boletin", "")
                 altas.append(it)
 
     story = []
@@ -1454,7 +1441,8 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
 
     if not altas:
         story.append(Paragraph(frase_sin_resultados(
-            informe, "Sin normas de relevancia alta en el período analizado."),
+            informe, "No se eligió ninguna norma para esta edición." if cambios
+            else "Sin normas de relevancia alta en el período analizado."),
             st_sumario))
     else:
         # Agrupar: seccion -> organismo -> normas (por score)
@@ -1500,12 +1488,16 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
     story.append(Spacer(1, 0.7 * cm))
     story.append(HRFlowable(width="100%", thickness=0.6,
                             color=colors.HexColor("#E6EBF0")))
+    seleccion = ("Incluye únicamente las normas clasificadas de relevancia ALTA "
+                 "por la matriz de riesgo por materia; la selección es inferida y "
+                 "requiere validación profesional.")
+    if cambios:
+        seleccion = ("Selección ajustada a mano sobre las normas de relevancia "
+                     f"ALTA: {cambios[0]} quitadas y {cambios[1]} agregadas.")
     story.append(Paragraph(
         "Edición generada automáticamente a partir de fuentes públicas del "
-        "Boletín Oficial de la Ciudad de Buenos Aires. Incluye únicamente "
-        "las normas clasificadas de relevancia ALTA por la matriz de riesgo "
-        "por materia; la selección es inferida y requiere validación "
-        "profesional. Herramienta no oficial.", st_pie))
+        f"Boletín Oficial de la Ciudad de Buenos Aires. {seleccion} "
+        "Herramienta no oficial.", st_pie))
 
     SimpleDocTemplate(str(ruta_pdf), pagesize=A4,
                       topMargin=1.4 * cm, bottomMargin=1.4 * cm,
@@ -1517,7 +1509,12 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf):
 # MAIN
 # ----------------------------------------------------------------------
 
-def procesar_dia(session, fecha, keywords_norm):
+def procesar_dia(session, fecha, keywords_norm, leyes_siempre=True):
+    """
+    Lee todo lo publicado en una fecha, aunque ese dia haya dos boletines.
+    leyes_siempre: una Ley se informa aunque no tenga ningun termino vigilado.
+    Va en False al buscar una palabra puntual.
+    """
     CARPETA.mkdir(parents=True, exist_ok=True)
     CACHE_PDF.mkdir(parents=True, exist_ok=True)
     pedida = leer_fecha(fecha)
@@ -1535,6 +1532,7 @@ def procesar_dia(session, fecha, keywords_norm):
         return {"fecha": fecha_disp, "error": str(e), "hallazgos": []}
 
     nro = ""
+    otro = None
     fecha_pub = ""
     if isinstance(boletin, dict):
         # El numero viene anidado: {"boletin": {"numero": 7388, ...}, ...}
@@ -1542,6 +1540,7 @@ def procesar_dia(session, fecha, keywords_norm):
         nro = (b.get("numero") or b.get("nro_boletin") or b.get("nroBoletin")
                or boletin.get("numero") or boletin.get("nro_boletin") or "")
         fecha_pub = str(b.get("fecha_publicacion") or "").strip()
+        otro = b.get("numero2")   # segunda edicion del mismo dia
     log(f"  Boletin Nro: {nro or '(no detectado)'}")
 
     # La API devuelve el ULTIMO boletin publicado cuando la fecha pedida no
@@ -1580,9 +1579,28 @@ def procesar_dia(session, fecha, keywords_norm):
         log(f"  (no se pudo obtener secciones: {e})")
         secciones = {}
 
-    ids = {}
-    ids.update(extraer_ids(boletin))
-    ids.update(extraer_ids(secciones))
+    ids = extraer_ids(boletin)
+    if otro:
+        try:
+            segundo = api_get(session, f"/obtenerBoletin/{otro}/true")
+            if str(segundo["boletin"]["numero"]) != str(otro):
+                raise ValueError("la API devolvio otro boletin")
+            ids2 = extraer_ids(segundo)
+        except Exception as e:
+            # Con una sola edicion el dia pareceria completo.
+            log(f"  ERROR consultando el Boletin {otro}, del mismo dia: {e}")
+            return {"fecha": fecha_disp, "hallazgos": [],
+                    "error": f"no se pudo consultar el Boletin {otro}: {e}"}
+        (CARPETA / f"raw_boletin_{fecha}_2.json").write_text(
+            json.dumps(segundo, ensure_ascii=False, indent=2), encoding="utf-8")
+        ambos = " y ".join(sorted((str(nro), str(otro)), key=int))
+        log(f"  Segunda edicion del dia: Boletin {otro}")
+        for i in ids.keys() | ids2.keys():
+            en = ambos if i in ids and i in ids2 else str(nro if i in ids else otro)
+            ids.setdefault(i, ids2.get(i))["boletin"] = en
+        nro = ambos
+    for i, info in extraer_ids(secciones).items():
+        ids.setdefault(i, info)
     log(f"  Documentos detectados: {len(ids)}")
 
     if not ids:
@@ -1610,10 +1628,14 @@ def procesar_dia(session, fecha, keywords_norm):
             texto, fallos = descargar_texto(session_h, doc_id, info)
         except Exception as e:
             log(f"    [{i}/{total}] ERROR doc {doc_id}: {e}")
-            return ("fallido", None, ["Norma"])
+            texto, fallos = {}, ["Norma"]
 
+        ley = leyes_siempre and es_ley(cita)
+        estado = "analizado"
         if not any(p.strip() for paginas in texto.values() for p in paginas):
-            return ("fallido" if fallos else "sin_texto", None, fallos)
+            estado = "fallido" if fallos else "sin_texto"
+            if not ley:
+                return (estado, None, fallos)
 
         # La norma se lee bien pero un anexo no tiene texto: sin este aviso
         # parecia revisado.
@@ -1625,8 +1647,8 @@ def procesar_dia(session, fecha, keywords_norm):
                 {"doc_id": doc_id, "cita": cita, "fuentes": ilegibles})
 
         hits = buscar_keywords(texto, keywords_norm)
-        if not hits:
-            return ("analizado", None, fallos)
+        if not hits and not ley:
+            return (estado, None, fallos)
 
         etiqueta_doc = cita if cita else (desc[:60] if desc else f"Doc {doc_id}")
         # Se puntua sobre lo mismo que se guarda: el tablero recalcula con el
@@ -1641,7 +1663,7 @@ def procesar_dia(session, fecha, keywords_norm):
             detalle = f"{nc}c" + (f"+{na}a" if na else "")
             partes_log.append(f"{k} ({detalle})")
         log(f"    [{i}/{total}] >> [{relevancia}] {etiqueta_doc}: "
-            f"{', '.join(partes_log)}")
+            f"{', '.join(partes_log) or 'Ley, sin términos vigilados'}")
 
         archivos = []
         if relevancia in NIVELES_A_GUARDAR:
@@ -1663,9 +1685,11 @@ def procesar_dia(session, fecha, keywords_norm):
             "archivos": [str(a.relative_to(CARPETA.parent)) for a in archivos],
             "keywords": guardadas,
         }
+        if info.get("boletin"):
+            hallazgo["boletin"] = info["boletin"]
         if fallos:
             hallazgo["incompleto"] = fallos
-        return ("analizado", hallazgo, fallos)
+        return (estado, hallazgo, fallos)
 
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
         futuros = {ex.submit(procesar_doc, i, doc_id, info): doc_id
@@ -1716,7 +1740,7 @@ def imprimir_gacetilla_consola(informe):
         for h in dia.get("hallazgos", []):
             item = dict(h)
             item["_fecha"] = dia.get("fecha", "")
-            item["_boletin"] = dia.get("nro_boletin", "")
+            item["_boletin"] = h.get("boletin") or dia.get("nro_boletin", "")
             todos.append(item)
 
     orden = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
@@ -1826,7 +1850,8 @@ def main():
                 pe[0] += nc
                 pe[1] += na
             titulo = d.get("cita") or f"Doc {d['doc_id']}"
-            marca = "" if tiene_cuerpo else "  [solo en anexos]"
+            marca = ("  [Ley, sin términos vigilados]" if not d["keywords"]
+                     else "" if tiene_cuerpo else "  [solo en anexos]")
             print(f"  [{rel}] {titulo}{marca}")
             print(f"      {', '.join(partes)}")
             print(f"      {d['url']}")

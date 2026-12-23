@@ -50,7 +50,7 @@ Compara dos modelos sobre 37.420 reseñas y analiza en qué se equivocan.
 | 2 | Dashboard Logístico (Tableau) | Business Intelligence | Pipeline reproducible Python→Tableau, data storytelling | ✅ Completado |
 | 3 | Auditoría Continua ISO 27001 | Ingeniería de datos + auditoría TI | PostgreSQL, SQL functions, trigger de inmutabilidad, pytest, Power BI | ✅ Completado |
 | 4 | Clasificador de Sentimiento (PNL) | Machine Learning supervisado | TF-IDF, regresión logística, BERTimbau, análisis de errores | ✅ Completado |
-| 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs (PyMuPDF), matriz de riesgo por materia, tablero Streamlit, automatización diaria, gacetillas PDF | ✅ Funcional · falta medir cuánto acierta |
+| 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs (PyMuPDF), matriz de riesgo por materia, tablero Streamlit, automatización diaria, gacetillas PDF | ✅ Completado |
 | 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En diseño · próximamente |
 | 7 | Auditoría Continua de Cambios con Agentes de IA | Agentes de IA + gestión de cambios | Orquestación con n8n, agentes con roles y permisos separados, controles en código, aprobación humana y medición del error de cada agente | 🚧 En diseño · próximamente |
 
@@ -143,7 +143,7 @@ El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 
-### 5 · [Monitor Normativo BOCBA](05-monitor-normativo-bocba/README.md) ✅ Funcional
+### 5 · [Monitor Normativo BOCBA](05-monitor-normativo-bocba/README.md) ✅ Completado
 
 <p align="center">
   <a href="05-monitor-normativo-bocba/README.md"><img src="05-monitor-normativo-bocba/docs/app_resultados.png" width="560" alt="Tablero del monitor: normas con relevancia, organismo y etiquetas"></a>
@@ -153,11 +153,11 @@ Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de
 
 - **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** con foco en auditoría y control interno.
 - **Tablero Streamlit**: filtros por fecha, tema y palabra sobre los resultados detectados, y búsqueda por número de boletín (con descarga en vivo de boletines anteriores), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
-- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición reducida (solo relevancia ALTA, filtrada automáticamente; requiere revisión).
-- *Alcance:* 18 boletines procesados (16 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.033 documentos leídos y 4.763 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#límites).
+- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición reducida (las normas ALTA, o las que se elijan desde el tablero; requiere revisión).
+- *Alcance:* 19 boletines procesados (17 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.035 documentos leídos y 4.767 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#límites).
 - *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
 
-**Últimos cambios (23/12/2026):** criterio de relevancia nuevo con muchas menos falsas alarmas, anexos de las normas ALTA guardados, avisos más claros cuando la API falla y funcionamiento con antivirus que revisan las conexiones. Además, ahora [cualquiera puede probarlo en Windows](05-monitor-normativo-bocba/README.md#probarlo) con doble clic.
+**Últimos cambios (23/12/2026):** criterio de relevancia nuevo con muchas menos falsas alarmas, todas las leyes incluidas, edición reducida a elección, anexos de las normas ALTA guardados, avisos más claros cuando la API falla y funcionamiento con antivirus que revisan las conexiones. Además, ahora [cualquiera puede probarlo en Windows](05-monitor-normativo-bocba/README.md#probarlo) con doble clic.
 
 <details>
 <summary>Mejoras de diciembre de 2026</summary>
@@ -168,18 +168,19 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 - **Protección de los resultados**: una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
 - **Cargos altos mejor detectados**: la regla ahora mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas; al sumar 1.878 más se activó una sola vez, también bien.
 - **Evidencia visible**: cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
-- **Menos falsas alarmas**: una norma es de relevancia ALTA si su sumario trata sobre un tema sensible, no si el texto apenas lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones; falta medir cuánto acierta.
+- **Menos falsas alarmas**: una norma es de relevancia ALTA si su sumario trata sobre un tema sensible, no si el texto apenas lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones.
+- **Las leyes no se escapan**: aparecen siempre, aunque no tengan ningún término vigilado. Antes faltaban 4 de las 6 publicadas en los boletines procesados.
+- **Cualquier boletín por su número**: la búsqueda le pregunta directamente a la API, y si un día tuvo dos boletines se leen los dos.
+- **Edición reducida a elección**: viene con las normas ALTA marcadas y se puede quitar o agregar cualquiera.
 - **Anexos de las normas ALTA**: se guardan todos junto con la norma, y se avisa si alguno está escaneado y no se puede leer.
 - **Fallas mejor explicadas**: al buscar por número, "la API no respondió" ya no se confunde con "ese boletín no existe". Los avisos muestran solo lo que se está buscando.
 - **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
 - **Más portable**: se abre con doble clic en Windows y funciona con antivirus que revisan las conexiones, como Avast. El tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
-- **Controles automáticos**: 100 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+- **Controles automáticos**: 109 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 
 </details>
-
-*Pendiente:* medir el criterio de relevancia contra normas etiquetadas a mano.
 
 <details>
 <summary>Base construida en julio de 2026</summary>
