@@ -22,7 +22,9 @@ venv/
 
 # Configuracion local del editor / herramientas (rutas propias de esta maquina)
 .vscode/
-.claude/
+**/.claude/*
+# Las skills si se publican: muestran como se controla el trabajo con IA
+!/.claude/skills/
 
 # Credenciales (importante para cuando agregues el mail)
 .env
