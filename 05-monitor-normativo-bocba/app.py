@@ -373,9 +373,10 @@ def cargar_datos():
             # URLs de anexos: del reporte nuevo si estan, si no del raw.
             anexos_urls = (h.get("anexos_urls")
                            or anexos_por_doc.get(h.get("doc_id"), []))
-            anexo_url = (anexos_urls[0] if anexos_urls else "")
-            if anexo_url.startswith("http://"):
-                anexo_url = "https://" + anexo_url[len("http://"):]
+            # Todos los anexos, separados por espacios: una norma puede tener varios.
+            anexo_url = " ".join(
+                "https://" + u[len("http://"):] if u.startswith("http://") else u
+                for u in anexos_urls)
             tiene_anexo = (bool(anexos_urls)
                            or any("_anexo" in a.lower() for a in archivos)
                            or any(b.get("anexo") for b in kws.values()))
@@ -491,13 +492,22 @@ def traer_boletin(numero):
                    expanded=True) as status:
         session = requests.Session()
         st.write("Resolviendo la fecha de publicación…")
-        fecha = mon.resolver_fecha_boletin(session, numero)
+        try:
+            fecha = mon.resolver_fecha_boletin(session, numero)
+        except mon.ErrorConsulta:
+            status.update(label="No se pudo consultar el Boletín Oficial.",
+                          state="error")
+            mostrar("enojado", "¡Me cerraron el archivo en la cara!",
+                    "No me pude comunicar con el Boletín Oficial. No significa "
+                    f"que el Boletín N° {numero} no exista: puede ser una falla del "
+                    "sitio o de tu conexión. Probá de nuevo más tarde.")
+            return
         if fecha is None:
             status.update(label=f"No se encontró el Boletín N° {numero} "
                                 "(¿número correcto?)", state="error")
             mostrar("enojado", "¡Di vuelta todo el archivo y no lo veo!",
-                    f"No pude encontrar el Boletín N° {numero}. Revisá el número "
-                    "o probá de nuevo más tarde.")
+                    f"No pude encontrar el Boletín N° {numero}. El Boletín Oficial "
+                    "respondió, pero ese número no apareció: revisalo.")
             return
         st.write(f"Boletín N° {numero} → publicado el "
                  f"**{fecha.strftime('%d/%m/%Y')}**. Descargando y "
@@ -832,10 +842,21 @@ st.caption(f":material/event_available: Datos al "
 
 # ---------------- COBERTURA: lo que el monitor no pudo leer ----------------
 def _fecha_visible(fecha, dia):
-    """Dentro del filtro, o una consulta fallida posterior a los datos cargados."""
+    """
+    Solo lo que se esta mirando: el N° de boletin buscado y el rango elegido. Si
+    el rango llega hasta lo ultimo cargado, tambien una consulta fallida
+    posterior: sin ese aviso, el boletin anterior pasaria por el de hoy.
+    """
+    buscado = nro_bol.strip()
+    if buscado:
+        numeros = set(df.loc[df["fecha"] == fecha, "nro_boletin"])
+        numeros.add(str(dia.get("nro_boletin") or ""))
+        if not any(buscado in n for n in numeros):
+            return False
     d = datetime.strptime(fecha, "%d/%m/%Y").date()
     return (not (desde and hasta) or desde <= d <= hasta
-            or (bool(dia.get("error") or dia.get("ultima_fallida")) and d > fecha_max))
+            or (bool(dia.get("error") or dia.get("ultima_fallida"))
+                and d > fecha_max and hasta >= fecha_max))
 
 
 _cobertura = cargar_cobertura()
@@ -883,26 +904,29 @@ with st.expander("Indicadores del período (KPIs)",
 with st.expander("Cómo se calcula la relevancia",
                  icon=":material/calculate:"):
     st.markdown("""
-La clasificación usa una **matriz de riesgo por materia** (definida en
-`monitor_bocba_v2.py`): el tema define el piso del que nace cada norma, y
-los agravantes ajustan como máximo un nivel.
+La pregunta es si la norma trata **sobre** un tema o solo lo **menciona**. Eso
+lo dice el **sumario**, la frase con la que el Boletín resume cada norma.
 
-**1 · Piso por materia** — el tema más delicado manda:
-
-| Nace en | Materias |
+| Nivel | Cuándo |
 |---|---|
-| **ALTA** | datos personales, ciberseguridad, seguridad informática, control interno, auditoría, Sindicatura General (SGCBA), DGAYD, OFIP, acceso a la información, transparencia activa (DGAIGA), informes finales de gestión, cambios de estructura |
-| **MEDIA** | inteligencia artificial, sistemas informáticos, digitalización, Análisis y Datos, contrataciones, mesa de entradas, Ley de Modernización |
-| **BAJA** | designaciones y renuncias/ceses de rutina |
+| **ALTA** | El sumario nombra un tema sensible, o es una **Ley**, o designa, ratifica o acepta la renuncia de un **Director General "para arriba"** (DG, subsecretarios, secretarios, ministros) |
+| **MEDIA** | El sumario nombra un tema intermedio, o el texto repite un tema sensible o intermedio (2 menciones o más, contando los anexos) y no es una compra. Los cambios de estructura cuentan solo si están en el sumario |
+| **BAJA** | El resto: una mención suelta, o compras y designaciones comunes (aunque sus pliegos repitan un tema) |
 
-**2 · Reglas por tipo de norma** — son siempre **ALTA**: las **Leyes** y las
-designaciones/renuncias de **Director General "para arriba"** (DG,
-subsecretarios, secretarios, ministros, autoridades fuera de nivel).
+**Temas sensibles:** datos personales, ciberseguridad, seguridad informática,
+control interno, auditoría, Sindicatura General (SGCBA), DGAYD, OFIP, acceso a
+la información, transparencia activa (DGAIGA), informes finales de gestión y
+cambios de estructura.
 
-**3 · Agravantes (score)** — mención en el cuerpo (+2), materia de piso ALTA
-(+2 c/u), 5+ menciones (+2), primeras 3 páginas (+1), 2+ materias (+1).
-Con **6 o más puntos la norma sube un nivel** (nunca dos); una mención débil
-solo en anexos baja de MEDIA a BAJA. El score ordena dentro de cada nivel.
+**Temas intermedios:** inteligencia artificial, sistemas informáticos,
+digitalización, Análisis y Datos, mesa de entradas y Ley de Modernización.
+
+Solo se clasifican las normas que contienen algún término vigilado: una ley que
+no contiene ninguno no aparece.
+
+**El score no cambia el nivel**, solo ordena dentro de cada uno: mención en el
+cuerpo (+2), cada tema sensible (+2), 5 o más menciones (+2), primeras 3
+páginas (+1) y 2 o más temas (+1).
 """)
 
 # ---------------- RESULTADOS ----------------
@@ -943,7 +967,7 @@ else:
         "Etiquetas": f["etiquetas"].apply(lambda lst: ", ".join(lst)),
         "Boletín": f["nro_boletin"].replace("", "s/n"),
         "BOCBA": f["url"],
-        "Anexo": f["anexo_url"],   # URL directa al PDF del anexo (o "")
+        "Anexo": f["anexo_url"],   # URL de cada anexo, separadas por espacio (o "")
         "Score": f["score"],
     })
 
@@ -1009,10 +1033,13 @@ else:
                          sortable=False, cellRenderer=JsCode("""
         class AnexoRenderer {
             init(p){ this.e=document.createElement('span');
-                if(p.value){ var a=document.createElement('a');
-                    a.innerText='Ver ↗'; a.href=p.value; a.target='_blank';
-                    a.style.color='#336ACC'; a.style.fontWeight='600';
-                    a.style.textDecoration='none'; this.e.appendChild(a); }
+                if(p.value){ var urls=p.value.split(' '), e=this.e;
+                    urls.forEach(function(u, i){ var a=document.createElement('a');
+                        a.innerText=urls.length>1 ? (i+1)+'↗' : 'Ver ↗';
+                        a.title='Anexo '+(i+1)+' de '+urls.length;
+                        a.href=u; a.target='_blank'; a.style.marginRight='6px';
+                        a.style.color='#336ACC'; a.style.fontWeight='600';
+                        a.style.textDecoration='none'; e.appendChild(a); }); }
                 else { this.e.innerText='—'; this.e.style.color='#9EAAB8'; } }
             getGui(){ return this.e; }
         }"""))

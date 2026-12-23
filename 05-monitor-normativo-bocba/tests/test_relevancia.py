@@ -1,6 +1,7 @@
 """
-Pruebas de la relevancia: la regla de cargos altos mira el cargo y no el
-organismo, y el monitor y el tablero llegan al mismo nivel.
+Pruebas de la relevancia: importa si la norma trata sobre un tema o solo lo
+menciona, la regla de cargos altos mira el cargo y no el organismo, y el
+monitor y el tablero llegan al mismo nivel.
 
 Los sumarios son de normas reales del Boletin Oficial; los nombres de las
 personas se reemplazaron por N. N.
@@ -85,9 +86,122 @@ NO_SON_CARGO_ALTO = [
      "de Emergencia"),
 ]
 
-# Una materia de rutina, sin agravantes: si da ALTA es solo por el cargo.
-RUTINA = {"Designacion de personal": {
-    "cuerpo": [{"pagina": 9, "ctx": "", "fuente": ""}], "anexo": []}}
+def menciones(**temas):
+    """hits de prueba: menciones(tema=(veces en el cuerpo, veces en anexos))."""
+    m1 = {"pagina": 1, "ctx": "", "fuente": ""}
+    return {t.replace("_", " "): {"cuerpo": [m1] * c, "anexo": [m1] * a}
+            for t, (c, a) in temas.items()}
+
+
+# Una materia de rutina: si da ALTA es solo por el cargo.
+RUTINA = menciones(Designacion_de_personal=(1, 0))
+
+
+class SobreElTemaTest(unittest.TestCase):
+    """El sumario dice de que trata la norma; el texto puede solo mencionarlo."""
+
+    def nivel(self, sumario, hits):
+        return m.clasificar_relevancia(hits, sumario, "Resolución N° 1")[0]
+
+    def test_es_alta_si_el_sumario_nombra_un_tema_sensible(self):
+        for sumario, hits in [
+            ("Modifica la estructura organizativa del Ministerio de Educación",
+             menciones(Cambio_de_estructura=(1, 0))),
+            # Con "aprueba" quedaba en MEDIA: es el mismo tema con otro verbo.
+            ("Aprueba la estructura organizativa del Ministerio de Educación",
+             menciones(Cambio_de_estructura=(1, 0))),
+            ("Aprueba las estructuras organizativas de dos Ministerios",
+             menciones(Cambio_de_estructura=(1, 0))),
+            # Resolucion 2917/EATC/26: quedaba en MEDIA por la redaccion.
+            ("Aprueba la estructura orgánico funcional de Jefaturas y niveles inferiores",
+             menciones(Cambio_de_estructura=(1, 0))),
+            # Es una compra, pero de un tema sensible.
+            ("Llama a Licitación Pública para la renovación de plataforma de ciberseguridad",
+             menciones(Contratacion=(5, 0), ciberseguridad=(1, 0))),
+        ]:
+            with self.subTest(sumario):
+                self.assertEqual(self.nivel(sumario, hits), "ALTA")
+
+    def test_es_media_si_el_texto_repite_el_tema_pero_el_sumario_no(self):
+        reclamo = "Rechaza el reclamo presentado contra la Dirección General Fiscalización"
+        self.assertEqual(self.nivel(reclamo, menciones(acceso_a_la_informacion=(5, 0))), "MEDIA")
+        self.assertEqual(self.nivel(reclamo, menciones(acceso_a_la_informacion=(0, 2))), "MEDIA")
+
+    def test_es_media_si_el_sumario_nombra_un_tema_intermedio(self):
+        self.assertEqual(self.nivel("Aprueba el curso de Inteligencia Artificial",
+                                    menciones(inteligencia_artificial=(1, 0))), "MEDIA")
+
+    def test_una_mencion_suelta_es_baja(self):
+        # Clausula estandar de contrato: sumaba 6 puntos o mas y quedaba en ALTA.
+        self.assertEqual(self.nivel(
+            "Aprueba contrato de locación de servicios artísticos",
+            menciones(datos_personales=(1, 0), sistema_informatico=(1, 0),
+                      Contratacion=(5, 0))), "BAJA")
+
+    def test_una_compra_comun_es_baja_aunque_se_repita(self):
+        self.assertEqual(self.nivel("Aprueba pliegos y llama a Licitación Pública",
+                                    menciones(Contratacion=(5, 5),
+                                              Designacion_de_personal=(5, 5))), "BAJA")
+
+    def test_en_una_compra_no_cuenta_que_el_texto_repita_un_tema(self):
+        # Los pliegos repiten clausulas estandar: antes quedaban en MEDIA.
+        hits = menciones(Contratacion=(5, 5), auditoria=(1, 5), datos_personales=(0, 5))
+        for sumario in ["Aprueba y autoriza el llamado a la Licitación Pública Nº 35/25",
+                        "Aprueba la documentación licitatoria para recuperar fachadas",
+                        "Aprueba pliegos para el servicio de publicidad exterior",
+                        "Aprueba y adjudica los renglones 1 a 5",
+                        "Prorroga la Orden de Compra N° 8056-1841-OC23"]:
+            with self.subTest(sumario):
+                self.assertEqual(self.nivel(sumario, hits), "BAJA")
+
+    def test_reconoce_la_compra_por_el_tipo_de_norma(self):
+        # El sumario no dice que es una compra; la cita si.
+        self.assertEqual(m.clasificar_relevancia(
+            menciones(auditoria=(0, 5)), "Adquisición de un Tomógrafo Digital",
+            "Licitación Pública / Circular con consulta N° 466/DGADCYP/26")[0], "BAJA")
+
+    def test_una_compra_de_un_tema_intermedio_es_media(self):
+        self.assertEqual(self.nivel(
+            "Llama a Licitación Pública para el servicio de Consultoría en Inteligencia Artificial",
+            menciones(Contratacion=(5, 0), inteligencia_artificial=(1, 0))), "MEDIA")
+
+    def test_nombrar_el_area_de_compras_no_es_una_compra(self):
+        self.assertEqual(self.nivel(
+            "Rechaza el reclamo contra la Dirección General Compras y Contrataciones",
+            menciones(acceso_a_la_informacion=(5, 0))), "MEDIA")
+
+    def test_una_palabra_buscada_a_mano_es_media(self):
+        self.assertEqual(self.nivel("Prueba", menciones(arbolado=(1, 0))), "MEDIA")
+
+    def test_ratificar_a_un_director_general_es_alta(self):
+        # Decreto 154/25: dice "ratifica" en lugar de "designa".
+        self.assertEqual(self.nivel(
+            "Ratifica como Director General de la Dirección General Relación con "
+            "Organismos Multilaterales a una persona", RUTINA), "ALTA")
+        self.assertEqual(self.nivel(
+            "Ratifica la designación transitoria como Gerente Operativo", RUTINA), "BAJA")
+
+    def test_citar_la_estructura_en_el_texto_no_sube_el_nivel(self):
+        # Resolucion 5609/MHFGC/26: el texto cita el decreto de estructura.
+        self.assertEqual(self.nivel("Designa como Jefe de Sección Radiología A",
+                                    menciones(Cambio_de_estructura=(3, 2))), "BAJA")
+        # Los demas temas siguen contando si el texto los repite.
+        self.assertEqual(self.nivel("Designa como Jefe de Sección Radiología A",
+                                    menciones(Cambio_de_estructura=(3, 0),
+                                              auditoria=(2, 0))), "MEDIA")
+
+    def test_una_frase_con_dos_variantes_cuenta_una_vez(self):
+        kws = [("Cambio de estructura", m.norm(v), False)
+               for v in m.SINONIMOS["Cambio de estructura"]]
+        hits = m.buscar_keywords({"Norma": [
+            "Que el Decreto modifica la estructura organizativa del Ministerio"]}, kws)
+        self.assertEqual(len(hits["Cambio de estructura"]["cuerpo"]), 1)
+
+    def test_cada_tema_vigilado_tiene_un_piso(self):
+        # Sin piso contaria como busqueda a mano y quedaria siempre en MEDIA.
+        for tema in [*m.KEYWORDS, *m.SIGLAS, *m.SINONIMOS]:
+            with self.subTest(tema):
+                self.assertIn(m.norm(tema), m.PISO_MATERIA)
 
 
 class CargosTest(unittest.TestCase):
@@ -119,7 +233,7 @@ class MonitorYTableroTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.multiple(
                     m, CARPETA=Path(tmp), CACHE_PDF=Path(tmp),
-                    NORMATIVAS=Path(tmp), GUARDAR_NORMATIVAS=False,
+                    NORMATIVAS=Path(tmp), NIVELES_A_GUARDAR=(),
                     _http_get=lambda *a, **k: respuesta,
                     api_get=lambda *a: crudo), \
                 contextlib.redirect_stdout(io.StringIO()):

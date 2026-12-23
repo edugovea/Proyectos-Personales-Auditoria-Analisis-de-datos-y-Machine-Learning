@@ -166,20 +166,21 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 - **Protección de los resultados**: una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
 - **Cargos altos mejor detectados**: la regla ahora mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas; al sumar 1.878 más se activó una sola vez, también bien.
 - **Evidencia visible**: cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
+- **Menos falsas alarmas**: una norma es de relevancia ALTA si su sumario trata sobre un tema sensible, no si el texto apenas lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones; falta medir cuánto acierta.
 - **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
 - **Más portable**: el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
-- **Controles automáticos**: 75 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+- **Controles automáticos**: 98 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 
 </details>
 
-*Pendiente:* medir el criterio de relevancia contra normas etiquetadas a mano. Hoy marca demasiadas normas como ALTA.
+*Pendiente:* medir el criterio de relevancia contra normas etiquetadas a mano.
 
 <details>
 <summary>Base construida en julio de 2026</summary>
 
-- **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Hoy no lo logra del todo: el puntaje suele volver a subirlas (ver limitaciones).
+- **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Esa regla no alcanzaba y se reemplazó en diciembre.
 - **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
 - **Automatización diaria** con el Programador de tareas de Windows, que omite fines de semana y feriados sin boletín propio.
 - **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa por organismo y edición reducida (solo relevancia ALTA).

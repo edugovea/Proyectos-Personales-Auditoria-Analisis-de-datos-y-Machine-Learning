@@ -6,5 +6,6 @@ streamlit==1.64.0
 streamlit-aggrid==1.2.1.post2  # tabla tipo Excel con filtros por columna (AgGrid)
 pandas==3.0.6
 requests==2.34.2
+truststore==0.10.4     # usa los certificados de Windows (antivirus que revisan conexiones)
 pymupdf==1.28.2        # extraccion de texto de PDFs (import fitz)
 reportlab==5.0.1       # generacion de PDF ejecutivo y gacetilla

@@ -56,7 +56,7 @@ class TableroTest(unittest.TestCase):
                   mock.patch.multiple(mon, CARPETA=self.reportes,
                                       CACHE_PDF=self.reportes / "cache_pdf",
                                       NORMATIVAS=self.reportes / "normativas",
-                                      GUARDAR_NORMATIVAS=False)):
+                                      NIVELES_A_GUARDAR=())):
             p.start()
             self.addCleanup(p.stop)
 
@@ -180,6 +180,24 @@ class TableroTest(unittest.TestCase):
         avisos = " ".join(w.value for w in self.abrir().warning)
         self.assertIn("NO SE PUDO CONSULTAR", avisos)
         self.assertIn("2 de 9 documentos", avisos)
+
+    def test_al_buscar_un_boletin_no_avisa_lo_de_otros_dias(self):
+        self.reporte("a", "2026-07-06T10:00:00", self.COMPLETA, **self.fallidos(2))
+        self.reporte("b", "2026-07-07T10:00:00", [hallazgo(7, "R 7")],
+                     fecha="07/07/2026", nro_boletin="7404", docs_detectados=8,
+                     docs_fallidos=[{"doc_id": 95, "cita": "Otra"}])
+        self.reporte("c", "2026-07-08T10:00:00", fecha="08/07/2026",
+                     nro_boletin="", error="API caida")
+        def avisos(**kw):
+            return " ".join(w.value for w in self.abrir(**kw).warning)
+        uno = avisos(boletin="7403")
+        self.assertIn("2 de 9 documentos", uno)
+        self.assertNotIn("1 de 8 documentos", uno)
+        self.assertNotIn("NO SE PUDO CONSULTAR", uno)
+        # Sin filtros se ve todo, y entonces se avisa todo.
+        todos = avisos()
+        for esperado in ("2 de 9 documentos", "1 de 8 documentos", "NO SE PUDO CONSULTAR"):
+            self.assertIn(esperado, todos)
 
     COMPLETA = [hallazgo(1, "R 1"), hallazgo(2, "R 2"), hallazgo(3, "R 3")]
 
@@ -395,6 +413,8 @@ class TableroTest(unittest.TestCase):
 
     def test_el_robot_se_enoja_y_el_error_se_sigue_leyendo(self):
         casos = (({"api_get": mock.Mock(side_effect=IOError("API caida"))}, "No se pudo consultar"),
+                 ({"resolver_fecha_boletin": mock.Mock(side_effect=mon.ErrorConsulta("caida"))},
+                  "No me pude comunicar"),
                  ({"resolver_fecha_boletin": lambda *a, **k: None}, "No pude encontrar"))
         for simulado, mensaje in casos:
             with self.subTest(mensaje):
