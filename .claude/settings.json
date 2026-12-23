@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Agent(claude)",
+      "Agent(general-purpose)",
+      "Agent(fork)",
+      "Agent(Explore)",
+      "Agent(Plan)",
+      "Agent(statusline-setup)",
+      "Agent(cockroachdb:cockroachdb-dba)",
+      "Agent(cockroachdb:cockroachdb-developer)",
+      "Agent(cockroachdb:cockroachdb-operator)"
+    ]
+  }
+}
