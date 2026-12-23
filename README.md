@@ -184,6 +184,8 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 Trabajo con **Claude (Anthropic)** como asistente. Escribió parte del código, de las pruebas y de la documentación de estos proyectos, y casi toda la interfaz del Proyecto 5. Desde julio de 2026, los commits hechos con su ayuda lo indican en la firma, y los cambios entran por *pull request*.
 
+Antes de subir un cambio, Claude sigue una [checklist](.claude/skills/antes-de-subir/SKILL.md) de pruebas, cifras y datos privados, y tiene que informar lo que no pudo comprobar.
+
 Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma y qué se integra. Cada proyecto documenta sus límites, incluidos los errores que todavía tiene.
 
 ## 🛠️ Stack general
