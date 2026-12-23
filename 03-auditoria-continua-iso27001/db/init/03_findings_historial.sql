@@ -27,9 +27,10 @@ CREATE TABLE IF NOT EXISTS findings_historial (
     cambiado_en     TIMESTAMP   NOT NULL         -- hora argentina (ver el DEFAULT, abajo)
 );
 
--- Zona escrita, igual que findings.detected_at: no depende de la sesion.
+-- Hora del momento exacto y zona escrita, igual que findings.detected_at: no
+-- depende de cuando empezo la transaccion ni de la zona de la sesion.
 ALTER TABLE findings_historial ALTER COLUMN cambiado_en
-    SET DEFAULT (now() AT TIME ZONE 'America/Argentina/Buenos_Aires');
+    SET DEFAULT (clock_timestamp() AT TIME ZONE 'America/Argentina/Buenos_Aires');
 
 CREATE INDEX IF NOT EXISTS idx_historial_finding ON findings_historial(finding_id);
 

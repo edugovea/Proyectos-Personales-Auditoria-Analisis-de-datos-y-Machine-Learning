@@ -139,7 +139,7 @@ La tabla `findings` cuenta con triggers de inmutabilidad: un hallazgo registrado
 
 Tampoco se puede esconder un incumplimiento cargando antes un hallazgo falso. Como un evento no se marca dos veces con el mismo código, el falso taparía al verdadero. Lo impiden dos controles:
 
-* **Todo hallazgo nace abierto y con la fecha actual.** La base rechaza los que se quieran cargar ya cerrados, como falso positivo o con otra fecha, porque no dejarían rastro en la bitácora. La fecha se guarda siempre en hora argentina: no depende de la zona horaria que cada usuario elige para su sesión.
+* **Todo hallazgo nace abierto y con la fecha actual.** La base rechaza los que se quieran cargar ya cerrados, como falso positivo o con otra fecha, porque no dejarían rastro en la bitácora. La fecha la pone la base, en hora argentina y con el momento exacto: no depende de la zona horaria que cada usuario elige para su sesión ni de cuándo empezó la operación. La bitácora usa el mismo criterio.
 * **Quien opera no puede fabricar resultados.** El rol `operador_auditoria` corre el motor, ve los hallazgos y les cambia el estado, pero no puede cargarlos a mano, editarlos ni tocar los eventos de origen. Es segregación de funciones, el mismo principio que controla la regla A4.
 
 El alcance real de esta protección está en la sección [Límites](#límites).
@@ -171,7 +171,7 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 | Que un hallazgo no se pueda borrar ni vaciar, ni se alteren su evidencia, severidad, control ISO o fecha | Que la fecha de origen de los eventos sea verdadera |
 | Que toda acción de una persona dada de baja sea un hallazgo, y que una operación no se pueda cargar sin número de transacción | Los feriados y la actividad fuera de horario que no es un ingreso: A2 no los mira |
 | Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los ingresos fallidos en A2: la regla los excluye, pero no hay un caso de prueba |
-| Que un hallazgo no pueda nacer cerrado ni con otra fecha, aunque la sesión use otra zona horaria, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver [Límites](#límites)) |
+| Que un hallazgo no pueda nacer cerrado ni con otra fecha, aunque la sesión use otra zona horaria o la operación haya empezado antes, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver [Límites](#límites)) |
 | Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
 
 ## Límites
@@ -188,6 +188,7 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
   * Un ingreso fuera de horario tampoco se marca si viene de la red de procesos automáticos (`10.10.0.0/24`): se supone que ninguna persona se conecta desde ahí, pero el proyecto no lo comprueba. Si falta la IP, sí se marca.
   * El ingreso de una persona dada de baja no se marca si viene de la red de procesos automáticos (`10.10.0.0/24`).
 * **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos) o cargar un hallazgo abierto con evidencia falsa. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
+* **La hora es la del cambio, no la de su confirmación:** si alguien cambia un estado y confirma la operación más tarde, la bitácora muestra la hora del cambio, pero los demás recién lo ven cuando se confirma.
 * **Cambios de estado sin motivo:** un hallazgo se puede cerrar, marcar como falso positivo o reabrir sin explicar por qué. La bitácora registra el cambio, pero no la justificación.
 * Las conclusiones deben interpretarse dentro del alcance del dataset sintético y las reglas implementadas.
 
@@ -257,10 +258,10 @@ pytest
 Resultado esperado:
 
 ```text
-86 passed, 1 skipped
+89 passed, 1 skipped
 ```
 
-El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 87 passed.
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 90 passed.
 
 Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`.
 

@@ -211,7 +211,9 @@ def test_un_hallazgo_no_puede_nacer_con_otra_fecha(motor):
 # el hallazgo y el cambio de estado con una fecha de la semana siguiente.
 @pytest.mark.parametrize("zona", ["+167", "-167", "UTC"])
 def test_la_zona_horaria_de_la_sesion_no_cambia_las_fechas(motor, zona):
-    fecha_correcta = "= now() AT TIME ZONE 'America/Argentina/Buenos_Aires'"
+    # Entre el comienzo de la transaccion y este momento, en hora argentina.
+    fecha_correcta = ("BETWEEN (now() AT TIME ZONE 'America/Argentina/Buenos_Aires') "
+                      "AND (clock_timestamp() AT TIME ZONE 'America/Argentina/Buenos_Aires')")
     with motor.transaccion_descartable() as tx:
         evento = tx.cambio_a_admin_sin_ticket()
         tx.como_operador()
@@ -233,6 +235,44 @@ def test_un_hallazgo_a_mano_no_puede_usar_la_hora_de_otra_zona(motor):
             "INSERT INTO findings "
             "(event_id, anomaly_code, control_iso, severidad, evidencia, detected_at) "
             "VALUES (%s, 'A3', 'A.8.2', 'Critica', 'x', now());", (evento,))
+
+
+# El ataque: now() es la hora en que empezo la transaccion. Quien la abria a las
+# 14 y cerraba el hallazgo a las 15 quedaba registrado a las 14. La espera va en
+# el mismo envio que la operacion: asi tampoco alcanza con statement_timestamp().
+ESPERA = "SELECT pg_sleep(0.5); "
+PASO_LA_ESPERA = (">= now() AT TIME ZONE 'America/Argentina/Buenos_Aires' "
+                  "+ interval '0.5 seconds'")
+
+
+def test_la_bitacora_guarda_la_hora_real_del_cambio(motor):
+    fid = motor.un_finding_id()
+    with motor.transaccion_descartable() as tx:
+        tx.como_operador()
+        tx.cur.execute(ESPERA + "UPDATE findings SET estado='cerrado' "
+                       "WHERE finding_id=%s;", (fid,))
+        assert tx.scalar(f"SELECT cambiado_en {PASO_LA_ESPERA} FROM findings_historial "
+                         "WHERE finding_id=%s;", (fid,))
+
+
+def test_el_hallazgo_guarda_la_hora_real_de_la_deteccion(motor):
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        tx.como_operador()
+        tx.cur.execute(ESPERA + "SELECT * FROM ejecutar_auditoria();")
+        assert tx.scalar(f"SELECT detected_at {PASO_LA_ESPERA} FROM findings "
+                         "WHERE event_id=%s;", (evento,))
+
+
+def test_la_fecha_de_un_hallazgo_no_se_puede_elegir(motor):
+    # Ni siquiera la del comienzo de la transaccion, que antes se aceptaba.
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        assert tx.bloqueada(
+            "INSERT INTO findings "
+            "(event_id, anomaly_code, control_iso, severidad, evidencia, detected_at) "
+            "VALUES (%s, 'A3', 'A.8.2', 'Critica', 'x', "
+            "now() AT TIME ZONE 'America/Argentina/Buenos_Aires');", (evento,))
 
 
 def test_el_operador_no_puede_tapar_un_incumplimiento(motor):
