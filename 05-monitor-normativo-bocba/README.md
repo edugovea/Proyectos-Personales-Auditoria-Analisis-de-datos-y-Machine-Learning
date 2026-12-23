@@ -10,18 +10,7 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 **¿Querés probarlo?** En Windows se abre con doble clic, sin escribir comandos: [cómo hacerlo](#probarlo).
 
-## Últimos cambios (23/12/2026)
-
-* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 42 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
-* **Las Leyes aparecen siempre, como ALTA**, aunque no tengan ningún término vigilado. Antes se escapaban 4 de las 6 publicadas en los boletines procesados.
-* **Más normas de organización como ALTA:** las que regulan el uso de inteligencia artificial, los manuales y procedimientos administrativos, y los cambios de titulares de organismos.
-* **Edición reducida a elección:** viene con las normas ALTA marcadas, y desde el tablero se puede quitar o agregar cualquiera. Si se cambia, el PDF lo aclara al pie.
-* **Cualquier boletín se encuentra por su número:** se le pregunta directamente a la API, en lugar de deducir la fecha. Si un día tuvo dos boletines, se leen los dos.
-* **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
-* **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
-* **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
-* **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
-* **Más fácil de probar:** se abre con doble clic y un botón trae el último boletín publicado.
+**¿Qué cambió en la última versión?** Está en el [historial de cambios](#historial-de-cambios).
 
 ## Resultados
 
@@ -151,6 +140,49 @@ La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 * Automatización con el **Programador de tareas de Windows**
 
 La función de cada archivo está en [Componentes](#componentes).
+
+## Historial de cambios
+
+### Diciembre de 2026
+
+Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa. Última actualización: 23/12/2026.
+
+**Qué normas destaca**
+
+* **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 42 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
+* **Las Leyes aparecen siempre, como ALTA**, aunque no tengan ningún término vigilado. Antes se escapaban 4 de las 6 publicadas en los boletines procesados.
+* **Más normas de organización como ALTA:** las que regulan el uso de inteligencia artificial, los manuales y procedimientos administrativos, y los cambios de titulares de organismos.
+* **Cargos altos mejor detectados:** la regla mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas; al sumar 1.878 más se activó una sola vez, también bien.
+* **Motor y tablero con el mismo criterio:** los dos calculan la relevancia con la misma regla y los mismos datos.
+
+**Qué informa y qué avisa**
+
+* **Control de cobertura:** cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. "No se pudo leer" ya no se confunde con "sin novedades": el aviso aparece en la consola, en los PDF y en el tablero.
+* **Protección de los resultados:** una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
+* **Evidencia visible:** cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
+* **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
+* **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
+* **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
+
+**Cómo se usa**
+
+* **Edición reducida a elección:** viene con las normas ALTA marcadas, y desde el tablero se puede quitar o agregar cualquiera. Si se cambia, el PDF lo aclara al pie.
+* **Cualquier boletín se encuentra por su número:** se le pregunta directamente a la API, en lugar de deducir la fecha. Si un día tuvo dos boletines, se leen los dos.
+* **Más fácil de probar:** se abre con doble clic en Windows y un botón trae el último boletín publicado.
+* **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
+* **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
+
+**Controles automáticos:** 112 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+
+Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
+
+### Julio de 2026
+
+* **Matriz de riesgo por materia**, con una regla que buscaba separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Esa regla no alcanzaba y se reemplazó en diciembre.
+* **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
+* **Automatización diaria** con el Programador de tareas de Windows, que omite fines de semana y feriados sin boletín propio.
+* **Tres salidas PDF por corrida:** informe ejecutivo, gacetilla completa por organismo y edición reducida.
+* **Tablero:** pantalla de bienvenida, filtros neutros que decide el usuario y tabla tipo Excel con badges y selección de filas.
 
 ## Roadmap
 

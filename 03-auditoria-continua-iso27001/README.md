@@ -271,7 +271,7 @@ Para actualizar una base creada con una versión anterior, sin perder datos: cre
 * **SQL / PLpgSQL** — funciones de detección, orquestación y controles.
 * **pytest** — validación automatizada del motor.
 * **Power BI** — visualización ejecutiva y operativa sobre vistas SQL.
-* **Jira** — planificación y gestión del proyecto.
+* **Jira** — planificación y gestión del proyecto, con un tablero Kanban y un orden definido: arquitectura → backlog → diseño → implementación → validación.
 
 ```text
 03-auditoria-continua-iso27001/

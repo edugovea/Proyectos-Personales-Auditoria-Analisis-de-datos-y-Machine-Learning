@@ -124,3 +124,9 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 ├── README.md
 └── requirements.txt
 ```
+
+## Evolución prevista: versión 2.0
+
+La versión actual describe: agrupa a los clientes y muestra quiénes ya se están enfriando. La 2.0 va a buscar **predecir qué clientes van a dejar de comprar**, con los mismos datos y la misma limpieza.
+
+Todavía no hay código ni resultados de esa etapa.

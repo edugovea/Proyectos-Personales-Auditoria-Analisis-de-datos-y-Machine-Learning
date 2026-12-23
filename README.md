@@ -50,7 +50,7 @@ Compara dos modelos sobre 37.420 reseñas y analiza en qué se equivocan.
 | 2 | Dashboard Logístico (Tableau) | Business Intelligence | Pipeline reproducible Python→Tableau, data storytelling | ✅ Completado |
 | 3 | Auditoría Continua ISO 27001 | Ingeniería de datos + auditoría TI | PostgreSQL, SQL functions, trigger de inmutabilidad, pytest, Power BI | ✅ Completado |
 | 4 | Clasificador de Sentimiento (PNL) | Machine Learning supervisado | TF-IDF, regresión logística, BERTimbau, análisis de errores | ✅ Completado |
-| 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs (PyMuPDF), matriz de riesgo por materia, tablero Streamlit, automatización diaria, gacetillas PDF | ✅ Completado |
+| 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs, matriz de riesgo por materia, tablero Streamlit | ✅ Completado |
 | 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En diseño · próximamente |
 | 7 | Auditoría Continua de Cambios con Agentes de IA | Agentes de IA + gestión de cambios | Orquestación con n8n, agentes con roles y permisos separados, controles en código, aprobación humana y medición del error de cada agente | 🚧 En diseño · próximamente |
 
@@ -73,6 +73,10 @@ Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de fa
 
 **Insight destacado:** 619 de los 1.348 clientes "leales" se estaban enfriando: suman £1,14M en compras netas de anulaciones y llevaban en promedio unos 3,6 meses sin comprar. Los señaló el K-Means, pero el 95% ya tenía un puntaje de recencia más bajo en las reglas: la etiqueta "Leales" los ocultaba por juntar a clientes activos con otros que se estaban yendo.
 
+> 🔗 **Evolución prevista (versión 2.0):** predecir qué clientes van a dejar de comprar, con los mismos datos. La versión actual muestra quiénes ya se están enfriando; la 2.0 avisaría antes.
+
+📖 **Para más información:** cómo se limpiaron los datos y cómo se armaron los grupos está en el [README del proyecto](01-ecommerce-customer-analytics/README.md).
+
 `Python` · `Pandas` · `SQL (SQLite)` · `Scikit-Learn` · `Matplotlib/Seaborn`
 
 ### 2 · [Dashboard Logístico — Tableau](02-dashboard-logistica-tableau/README.md) ✅ Completado
@@ -83,18 +87,13 @@ Segmentación RFM y clustering K-Means sobre Online Retail II (1M+ líneas de fa
 
 Dashboard interactivo en Tableau Public para analizar la cadena de entrega de Olist (~100.000 pedidos, 9 tablas). El proyecto utiliza un pipeline reproducible en Python/Pandas (`data_preparation.py`) que consolida los datos logísticos y genera la tabla final utilizada por Tableau.
 
-<details>
-<summary>Cómo está armado</summary>
-
-Arquitectura de dos capas: **Python prepara los datos, Tableau los presenta**. El script de preparación, la documentación del pipeline y el dashboard quedan versionados juntos, asegurando trazabilidad entre transformación de datos e insights visuales.
-
-</details>
-
 **Insight destacado:** velocidad y confiabilidad logística no son lo mismo. Amazonas (145 pedidos) tarda 26 días en promedio y cumple el 97% de las fechas prometidas; Río de Janeiro tarda 15 y cumple el 88%.
+
+> 🔗 **Evolución:** el mismo dataset Olist se retoma en el **Proyecto 4**, dando el salto de la visualización descriptiva (BI) al modelado predictivo (NLP).
 
 🔗 **[Ver dashboard en Tableau Public](https://public.tableau.com/app/profile/eduardo.govea/viz/DashboardLogsticoOlist/DashboardLogsticoOlistEntregasenBrasil2017-2018)**
 
-> 🔗 **Evolución:** el mismo dataset Olist se retoma en el **Proyecto 4**, dando el salto de la visualización descriptiva (BI) al modelado predictivo (NLP).
+📖 **Para más información:** cómo se prepararon los datos y se calculó cada indicador está en el [README del proyecto](02-dashboard-logistica-tableau/README.md).
 
 `Python` · `Pandas` · `Tableau Public`
 
@@ -104,30 +103,13 @@ Arquitectura de dos capas: **Python prepara los datos, Tableau los presenta**. E
   <a href="03-auditoria-continua-iso27001/README.md"><img src="03-auditoria-continua-iso27001/docs/img/dashboard_ejecutivo.png" width="560" alt="Dashboard ejecutivo: 22 hallazgos por control ISO, severidad y estado"></a>
 </p>
 
-Sistema de auditoría continua sobre logs de acceso sintéticos, orientado a detectar posibles no conformidades vinculadas a controles de ISO 27001:2022. El proyecto combina generación de eventos, motor de detección en PostgreSQL, trazabilidad de hallazgos y validación automatizada con `pytest`.
+Motor de auditoría continua en PostgreSQL que revisa registros de acceso sintéticos y detecta posibles incumplimientos de ISO 27001:2022, como el ingreso de una persona dada de baja o un cambio a administrador sin aprobación. Cada hallazgo queda guardado con su evidencia, su severidad y su control ISO, y está protegido contra borrados y cambios: solo se actualiza su estado, y cada actualización queda registrada.
 
-<details>
-<summary>Cómo funciona y qué criterio de auditoría aplica</summary>
+**Insight destacado:** un intento que el sistema frenó no es lo mismo que un incumplimiento consumado, y el motor los registra por separado. Detectó los 22 casos plantados (16 incumplimientos y 6 intentos) sin marcar ninguno de los legítimos. Son datos sintéticos: muestra que las reglas hacen lo que se diseñó, no cómo rendirían con registros reales.
 
-El generador produce logs realistas con ruido operativo y casos ambiguos, no anomalías limpias. Sobre esos eventos se inyectan cuatro tipos de incumplimiento (acceso post-baja, horario anómalo, escalamiento de privilegios y violación de segregación de funciones) y dos tipos de intento rechazado (escalamiento y acceso de un usuario dado de baja). El motor los registra por separado: un intento que el sistema frenó no es un incumplimiento consumado, pero se investiga. Cada anomalía queda mapeada a un control del Anexo A de ISO 27001:2022 (A.5.18, A.8.16, A.8.2, A.5.3).
+> 🔗 **Evolución:** este motor es la base del **Proyecto 6** (AI Assurance + seguridad).
 
-El núcleo del proyecto es el criterio de auditoría aplicado a datos:
-
-- **Motor SQL en PostgreSQL:** funciones de detección y orquestación para registrar hallazgos.
-- **Tabla `findings`:** registro de hallazgos con severidad, evidencia, estado y trazabilidad.
-- **Triggers de inmutabilidad:** un hallazgo no puede borrarse ni editarse su evidencia; solo cambia su estado de tratamiento, y cada cambio queda en una bitácora que tampoco se puede alterar. El dueño de la base puede desactivar esta protección (ver limitaciones en el README del proyecto).
-- **Segregación de funciones en la base:** quien opera el motor puede ver y tratar los hallazgos, pero no cargarlos a mano: así nadie tapa un incumplimiento con un hallazgo falso.
-- **Mapeo anomalía → control ISO:** detección con sentido de cumplimiento, no solo análisis técnico de logs.
-- **Tests automatizados:** verifican la detección, la ausencia de falsos positivos, los intentos rechazados y la bitácora sobre datos sintéticos; todavía no verifican el control ISO ni la severidad.
-- **Dashboards Power BI:** vista ejecutiva (KPIs y agregados por control/severidad/estado) y vista operativa (detalle por hallazgo con filtros), conectadas por *Import* a dos vistas SQL.
-
-El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deliberado: arquitectura → backlog → diseño → implementación → validación.
-
-</details>
-
-> 🔗 **Evolución:** este motor de auditoría continua es la base del **Proyecto 6** (AI Assurance + seguridad).
-
-*Estado: completo (MVP). Motor SQL, generador, trigger de inmutabilidad, tests y dashboards Power BI finalizados y documentados.*
+📖 **Para más información:** qué detecta cada regla, cómo se protegen los hallazgos, los límites y cómo reproducirlo está en el [README del proyecto](03-auditoria-continua-iso27001/README.md).
 
 `Python` · `PostgreSQL` · `pytest` · `Power BI` · `Jira`
 
@@ -137,9 +119,13 @@ El proyecto se gestiona con un tablero Kanban en Jira, siguiendo un proceso deli
   <a href="04-clasificador-sentimiento-nlp/README.md"><img src="04-clasificador-sentimiento-nlp/reports/comparacion_modelos.png" width="560" alt="Con la misma precisión, BERTimbau detecta el 92% de las quejas y el modelo lineal el 78%"></a>
 </p>
 
-**Evolución del Proyecto 2 sobre el mismo dataset Olist.** Si el P2 *describe* la operación logística con BI, el P4 da el salto al *modelado predictivo*: clasifica 37.420 reseñas reales de Olist (portugués; las que tienen texto, sin las de 3 estrellas, de un total de ~100k) en positivas/negativas, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado).
+Clasifica como positivas o negativas 37.420 reseñas reales de Olist, escritas en portugués, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado). Son las que tienen texto, sin las de 3 estrellas, de un total de ~100k. Compara un modelo lineal con BERTimbau, un modelo de lenguaje preentrenado en portugués.
 
-El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau es consistente con esa lectura: el transformer resuelve el 54% de los errores del modelo lineal (y comete 112 nuevos), pero el 46% persiste en los dos modelos probados, y entre esos casos aparecen etiquetas que contradicen al texto.
+**Insight destacado:** el valor no está en la métrica de accuracy (0.93 vs baseline 0.71), sino en el **análisis de errores**: la categorización de una muestra de 30 fallas del modelo (hecha con ayuda de una IA) sugiere que una parte de los errores es *ruido de etiquetado* (el texto contradice a las estrellas), no errores de modelado. La comparación contra BERTimbau es consistente con esa lectura: el transformer resuelve el 54% de los errores del modelo lineal (y comete 112 nuevos), pero el 46% persiste en los dos modelos probados, y entre esos casos aparecen etiquetas que contradicen al texto.
+
+> 🔗 **Evolución:** continúa el **Proyecto 2** sobre el mismo dataset. El P2 describe la operación con BI; este da el salto al modelado predictivo.
+
+📖 **Para más información:** cómo se entrenaron los dos modelos y el análisis completo de errores está en el [README del proyecto](04-clasificador-sentimiento-nlp/README.md).
 
 `Python` · `Scikit-Learn` · `TF-IDF` · `Regresión Logística` · `Hugging Face` · `BERTimbau` · `Google Colab`
 
@@ -149,53 +135,17 @@ El valor del proyecto no está en la métrica de accuracy (0.93 vs baseline 0.71
   <a href="05-monitor-normativo-bocba/README.md"><img src="05-monitor-normativo-bocba/docs/app_resultados.png" width="560" alt="Tablero del monitor: normas con relevancia, organismo y etiquetas"></a>
 </p>
 
-Proyecto original de vigilancia y búsqueda de normativa del Boletín Oficial de la Ciudad de Buenos Aires sobre **fuentes públicas** (API REST oficial), con criterio de relevancia explicable orientado a auditoría. Es la carta de automatización del portfolio.
+Consulta el Boletín Oficial de la Ciudad de Buenos Aires desde su API pública, lee el texto de cada norma y clasifica las que tocan temas vigilados como ALTA, MEDIA o BAJA, con una **matriz de riesgo por materia** pensada para auditoría. Los resultados se consultan en un tablero web y se descargan como gacetilla en PDF. Hasta ahora procesó 19 boletines: 8.035 documentos leídos y 4.767 normas distintas detectadas. Es un proyecto personal sobre información pública, no una herramienta oficial del Gobierno de la Ciudad.
 
-- **Motor de vigilancia**: consume la API del Boletín, descarga los PDFs en paralelo (caché + reintentos), extrae texto con PyMuPDF y clasifica con una **matriz de riesgo por materia** con foco en auditoría y control interno.
-- **Tablero Streamlit**: filtros por fecha, tema y palabra sobre los resultados detectados, y búsqueda por número de boletín (con descarga en vivo de boletines anteriores), tabla tipo Excel, y **automatización diaria** vía Programador de tareas desde la propia interfaz.
-- **Salidas**: reporte JSON, informe ejecutivo PDF, gacetilla completa y edición reducida (las normas ALTA, o las que se elijan desde el tablero; requiere revisión).
-- *Alcance:* 19 boletines procesados (17 de junio y julio de 2026, uno de 2024 y otro de 2025), con 8.035 documentos leídos y 4.767 normas distintas detectadas; detalle y limitaciones en el [README del proyecto](05-monitor-normativo-bocba/README.md#límites).
-- *Evolución prevista:* botón de feedback del auditor → dataset etiquetado → clasificador ML con fallback a reglas.
+**Insight destacado:** que una norma nombre un tema no significa que trate sobre él. Al mirar el sumario en lugar de contar menciones, las normas de relevancia ALTA bajaron de 1.363 a 42 sobre las mismas detecciones.
 
-**Últimos cambios (23/12/2026):** criterio de relevancia nuevo con muchas menos falsas alarmas, todas las leyes incluidas, edición reducida a elección, anexos de las normas ALTA guardados, avisos más claros cuando la API falla y funcionamiento con antivirus que revisan las conexiones. Además, ahora [cualquiera puede probarlo en Windows](05-monitor-normativo-bocba/README.md#probarlo) con doble clic.
+> 🔗 **Evolución prevista:** que el auditor marque qué alertas le sirvieron y, con esas marcas, entrenar un clasificador que complemente las reglas.
 
-<details>
-<summary>Mejoras de diciembre de 2026</summary>
+🔗 **[Cómo probarlo en Windows](05-monitor-normativo-bocba/README.md#probarlo)**
 
-Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa.
+📖 **Para más información:** cómo clasifica cada norma, los límites y el [historial de cambios](05-monitor-normativo-bocba/README.md#historial-de-cambios) está en el [README del proyecto](05-monitor-normativo-bocba/README.md).
 
-- **Control de cobertura**: cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. "No se pudo leer" ya no se confunde con "sin novedades": el aviso aparece en la consola, en los PDF y en el tablero.
-- **Protección de los resultados**: una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
-- **Cargos altos mejor detectados**: la regla ahora mira el cargo y no el organismo donde trabaja la persona. Sobre 3.717 normas pasó de 15 activaciones (2 correctas) a 3, todas correctas. Se ajustó con esas mismas normas; al sumar 1.878 más se activó una sola vez, también bien.
-- **Evidencia visible**: cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
-- **Menos falsas alarmas**: una norma es de relevancia ALTA si su sumario trata sobre un tema sensible, no si el texto apenas lo menciona. Las ALTA bajaron de 1.363 a 42 sobre las mismas detecciones.
-- **Las leyes no se escapan**: aparecen siempre, aunque no tengan ningún término vigilado. Antes faltaban 4 de las 6 publicadas en los boletines procesados.
-- **Cualquier boletín por su número**: la búsqueda le pregunta directamente a la API, y si un día tuvo dos boletines se leen los dos.
-- **Edición reducida a elección**: viene con las normas ALTA marcadas y se puede quitar o agregar cualquiera.
-- **Anexos de las normas ALTA**: se guardan todos junto con la norma, y se avisa si alguno está escaneado y no se puede leer.
-- **Fallas mejor explicadas**: al buscar por número, "la API no respondió" ya no se confunde con "ese boletín no existe". Los avisos muestran solo lo que se está buscando.
-- **Motor y tablero con el mismo criterio**: los dos calculan la relevancia con la misma regla y los mismos datos.
-- **Más portable**: se abre con doble clic en Windows y funciona con antivirus que revisan las conexiones, como Avast. El tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
-- **Controles automáticos**: 112 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
-
-Los 18 boletines se volvieron a procesar con esta versión: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
-
-</details>
-
-<details>
-<summary>Base construida en julio de 2026</summary>
-
-- **Matriz de riesgo por materia** con una regla *anti-boilerplate* que busca separar las normas *sobre* datos personales de las cláusulas estándar de contrato. Esa regla no alcanzaba y se reemplazó en diciembre.
-- **Búsqueda en vivo por número de boletín** desde la app: si no está en la biblioteca local, lo trae del BOCBA al momento (probado con boletines puntuales de 2024 y 2025).
-- **Automatización diaria** con el Programador de tareas de Windows, que omite fines de semana y feriados sin boletín propio.
-- **Tres salidas PDF por corrida**: informe ejecutivo, gacetilla completa por organismo y edición reducida (solo relevancia ALTA).
-- **UX de buscador**: pantalla de bienvenida, filtros neutros que decide el usuario, tabla tipo Excel con badges y selección de filas, y capturas reales en el README del proyecto.
-
-</details>
-
-> Proyecto personal y educativo, basado en información pública. No es una herramienta oficial del Gobierno de la Ciudad. Desarrollado con asistencia de IA (detalle en [Uso de IA](#-uso-de-ia)).
-
-`Python` · `Requests` · `PyMuPDF` · `ReportLab` · `Streamlit` · `AgGrid` · `Git/GitHub` · *(evolución: `scikit-learn` · `embeddings`)*
+`Python` · `Requests` · `PyMuPDF` · `ReportLab` · `Streamlit` · `AgGrid`
 
 ### 6 · [Auditoría Continua de IA + Seguridad](06-auditoria-continua-ia-seguridad/README.md) 🚧 En diseño · próximamente
 
