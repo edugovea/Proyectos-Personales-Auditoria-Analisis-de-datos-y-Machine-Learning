@@ -1,6 +1,6 @@
 """
 Revision automatica antes de subir: archivos que no van, posibles claves o datos
-privados y enlaces internos rotos. No modifica nada.
+privados, enlaces internos rotos y agentes con permisos de mas. No modifica nada.
 
 Mira lo que cambio respecto de origin/main, incluidos los archivos sin commit.
 Sale con 1 si encuentra algo, con 0 si no.
@@ -25,6 +25,7 @@ PRIVADO = {
     "mail": re.compile(r"\b[\w.+-]+@(?!example\.|users\.noreply)[\w-]+\.[a-z]{2,}\b", re.I),
     "carpeta personal": re.compile(r"[A-Z]:[\\/]+Users[\\/]+\w+", re.I),
 }
+SOLO_LECTURA = {"Read", "Grep", "Glob"}
 PRUEBAS = {
     "03-": "P3: .venv\\Scripts\\python.exe -m pytest -q",
     "05-": "P5: py -m unittest discover tests",
@@ -91,6 +92,18 @@ def enlaces_rotos():
     return rotos
 
 
+def agentes_con_permisos():
+    """Todo agente declara sus herramientas y solo puede leer. Sin 'tools' las hereda todas."""
+    malos = []
+    for archivo in sorted(Path(".claude/agents").rglob("*.md")):
+        partes = archivo.read_text(encoding="utf-8-sig").split("---")
+        campos = dict(re.findall(r"^([\w-]+)[ \t]*:[ \t]*(.*)$", partes[1], re.M)) if len(partes) > 2 else {}
+        tiene = {x.strip() for x in campos.get("tools", "").split(",")}
+        if not tiene <= SOLO_LECTURA or set(campos) != {"name", "description", "tools"}:
+            malos.append(archivo.as_posix())
+    return malos
+
+
 def main():
     os.chdir(git("rev-parse", "--show-toplevel").strip())    # desde una subcarpeta veria solo una parte
     archivos, lineas = cambios()
@@ -104,6 +117,7 @@ def main():
             f"{a}: {que}" for a, texto in lineas for que, patron in PRIVADO.items()
             if patron.search(texto)}),
         "Enlaces internos rotos": enlaces_rotos(),
+        "Agentes que pueden hacer algo mas que leer": agentes_con_permisos(),
     }
     for titulo, lista in problemas.items():
         print(f"[{'FALLA' if lista else 'PASA'}] {titulo}")

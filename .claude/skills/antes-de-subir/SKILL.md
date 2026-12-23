@@ -19,7 +19,7 @@ Desde la raíz del repositorio:
 
     py -X utf8 .claude/skills/antes-de-subir/revisar.py
 
-Busca archivos que no van, posibles claves o datos privados y enlaces internos rotos. Al final dice qué pruebas corresponden. Un aviso puede ser una falsa alarma: mirarlo y explicarlo, no saltearlo.
+Busca archivos que no van, posibles claves o datos privados, enlaces internos rotos y agentes que puedan hacer algo más que leer. Al final dice qué pruebas corresponden. Un aviso puede ser una falsa alarma: mirarlo y explicarlo, no saltearlo.
 
 ## 2. Pruebas del proyecto que cambió
 
