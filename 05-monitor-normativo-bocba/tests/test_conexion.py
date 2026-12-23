@@ -49,6 +49,11 @@ class BuscarPorNumeroTest(unittest.TestCase):
             self.assertEqual(m.resolver_fecha_boletin(None, 7519).isoformat(), "2026-12-22")
             self.assertIsNone(m.resolver_fecha_boletin(None, 99999))
 
+    def test_pregunta_por_el_numero_y_no_adivina_la_fecha(self):
+        with mock.patch.object(m, "api_get", return_value=self.BOLETIN) as api:
+            m.resolver_fecha_boletin(None, 7519)
+        api.assert_called_once_with(None, "/obtenerBoletin/7519/true")
+
     def test_la_consola_avisa_y_termina_con_error(self):
         salida = io.StringIO()
         with mock.patch.object(sys, "argv", ["buscar_bocba", "7519"]), \

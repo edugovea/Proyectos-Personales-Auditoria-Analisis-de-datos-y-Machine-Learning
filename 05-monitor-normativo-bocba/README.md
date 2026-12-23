@@ -1,6 +1,6 @@
 # 🔎 05 - Monitor Normativo BOCBA
 
-✅ **Estado:** funcional — motor de vigilancia, buscador por número de boletín y tablero web operativos, en evolución continua.
+✅ **Estado:** completado — motor de vigilancia, buscador por número de boletín y tablero web operativos.
 
 Herramienta de **vigilancia y búsqueda de normativa** publicada en el Boletín Oficial de la Ciudad de Buenos Aires (BOCBA), pensada desde la lógica del auditor: convierte publicaciones normativas dispersas en información consultable, filtrable y documentada, con un **criterio de relevancia explicable** orientado a auditoría, tecnología, datos y control interno.
 
@@ -13,6 +13,9 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 ## Últimos cambios (23/12/2026)
 
 * **Criterio de relevancia nuevo:** el nivel depende de si la norma trata **sobre** un tema, no de cuántas veces lo menciona. Las ALTA bajaron de 1.363 a 37 sobre las mismas detecciones ([detalle](#el-criterio-de-relevancia-matriz-de-riesgo-por-materia)).
+* **Las Leyes aparecen siempre, como ALTA**, aunque no tengan ningún término vigilado. Antes se escapaban 4 de las 6 publicadas en los boletines procesados.
+* **Edición reducida a elección:** viene con las normas ALTA marcadas, y desde el tablero se puede quitar o agregar cualquiera. Si se cambia, el PDF lo aclara al pie.
+* **Cualquier boletín se encuentra por su número:** se le pregunta directamente a la API, en lugar de deducir la fecha. Si un día tuvo dos boletines, se leen los dos.
 * **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
 * **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
 * **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
@@ -21,11 +24,11 @@ El usuario de referencia es un **equipo legal / de control** que necesita una ga
 
 ## Resultados
 
-**Alcance:** **18 boletines** procesados en diciembre de 2026 con la configuración actual: 16 del 08/06 al 06/07/2026 (sin los del 18 al 23/06) y uno de 2024 y otro de 2025, que sirvieron para probar la búsqueda por número. La API informó 8.033 documentos para esas fechas y se leyeron todos. Hay 5.595 detecciones, que corresponden a **4.763 normas distintas**: algunas se publican en varios boletines (una, en 15), y el monitor las cuenta en cada uno. Las salidas tienen errores conocidos, detallados en [Límites](#límites).
+**Alcance:** **19 boletines** de 18 fechas, procesados en diciembre de 2026 con la configuración actual: 17 del 08/06 al 06/07/2026 (sin los del 18 al 23/06; el 02/07 salieron dos) y uno de 2024 y otro de 2025, que sirvieron para probar la búsqueda por número. La API informó 8.035 documentos para esas fechas y se leyeron todos. Hay 5.599 detecciones, que corresponden a **4.767 normas distintas**: algunas se publican en varios boletines (una, en 15), y el monitor las cuenta en cada uno. Las salidas tienen errores conocidos, detallados en [Límites](#límites).
 
 ### Salidas en PDF
 
-Tres productos por corrida del motor — la **edición reducida** (solo relevancia ALTA, filtrada automáticamente; requiere revisión antes de circular), la **gacetilla completa** agrupada por organismo, y el **informe ejecutivo** con tablas por nivel:
+Tres productos por corrida del motor — la **edición reducida** (las normas ALTA, o las que se elijan desde el tablero; requiere revisión antes de circular), la **gacetilla completa** agrupada por organismo, y el **informe ejecutivo** con tablas por nivel:
 
 <p align="center">
   <img src="docs/gacetilla_reducida.png" width="32%" alt="Edición reducida (solo ALTA)">
@@ -43,7 +46,7 @@ En lugar de depender de buscadores con retraso de indexación, consulta la **API
 |---|---|
 | `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
 | `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** desde la propia interfaz (solo en Windows, con su Programador de tareas; el resto del tablero también funciona en Linux). Si una fecha está en varios reportes, muestra la corrida más nueva, salvo que haya leído menos que una anterior: en ese caso muestra la anterior y avisa. |
-| `buscar_bocba.py` | **Búsqueda por número de boletín.** Deduce a qué fecha corresponde el número pedido y trae el boletín de ese día. Probado con boletines puntuales de 2024 y 2025; no siempre encuentra el número (ver [Límites](#límites)). Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
+| `buscar_bocba.py` | **Búsqueda por número de boletín.** Le pregunta a la API la fecha del número pedido y trae lo publicado ese día. La consulta se probó con números de 1996 a 2026. Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
 | `abrir_tablero.bat` | Abre el tablero en Windows con doble clic. La primera vez instala las dependencias. |
 | `robot.py` | El robot animado que acompaña la búsqueda de un boletín en el tablero: revuelve papeles mientras descarga, festeja si sale bien y se enoja si falla. Es un dibujo SVG, sin JavaScript. |
 | `buscar_palabra.py` | Búsqueda rápida de una palabra o frase libre en el boletín de hoy (o una fecha dada), reutilizando caché y motor. |
@@ -63,7 +66,7 @@ La decisión de diseño central del proyecto. La pregunta no es cuántas veces a
 * **Cargos altos:** la regla mira el **cargo** y no el organismo: designar a una psicóloga *en* una Subsecretaría no es designar a un Subsecretario.
 * **El score** (tema sensible, mención en el cuerpo, cantidad, ubicación y más de un tema) solo ordena dentro de cada nivel. Hasta diciembre de 2026 también podía subir de nivel, y una sola cláusula estándar de contrato alcanzaba para llegar a ALTA.
 
-Ese cambio llevó las ALTA de 1.363 a **37** sobre las mismas 5.595 detecciones: de unas 76 por boletín a unas 2.
+Ese cambio llevó las ALTA de 1.363 a **37** sobre las mismas 5.595 detecciones: de unas 76 por fecha a unas 2. Con las 4 leyes que antes no se detectaban, hoy son 41.
 
 El resultado es un criterio **explicable**: cada nivel se puede reconstruir a partir del sumario, el tema y las reglas. Que marque menos no prueba que acierte más: todavía falta compararlo contra un conjunto de normas etiquetadas a mano.
 
@@ -79,13 +82,11 @@ py -m unittest discover tests -v
 
 ## Límites
 
-Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan las 5.595 detecciones, incluidas las normas que se repiten de un boletín a otro.
+Lo observado corresponde a los 19 boletines procesados. Las cantidades cuentan las 5.599 detecciones, incluidas las normas que se repiten de un boletín a otro.
 
 **Qué puede faltar**
 
-* **Normas sin términos vigilados:** la clasificación solo se aplica a lo que detecta la búsqueda. Una Ley que no contenga ninguno de los términos no aparece en los reportes.
-* **Días con dos boletines:** a veces se publica una segunda edición el mismo día. El 02/07/2026 salieron el N° 7400 y el 7401, pero la consulta por fecha solo trae el primero: quedaron sin revisar los 2 decretos que están solo en el 7401. Es la única fecha con segunda edición entre las 18 procesadas.
-* **Búsqueda por número:** como deduce la fecha, puede no encontrar un boletín que existe. Pasó con el 7401 y con el 7101. Si la API no responde, lo informa como una falla de consulta y no como un número inexistente.
+* **Normas sin términos vigilados:** salvo las Leyes, que entran siempre, una norma que no contenga ninguno de los términos no aparece en los reportes. En las fechas procesadas quedaron afuera algunos decretos, como el que fija las tarifas de estacionamiento.
 * **Períodos largos:** la primera descarga es lenta. Un boletín de 454 documentos tardó 100 segundos y ocupó 8 MB, así que un mes llevaría más de media hora (estimado). Una vez descargado, el tablero filtra en cerca de un segundo con 18 boletines; con varios meses cargados no se probó.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
 * **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa qué anexos no tienen texto legible, pero hay que mirarlos a mano.
@@ -94,8 +95,8 @@ Lo observado corresponde a los 18 boletines procesados. Las cantidades cuentan l
 
 * **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 104 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
 * **Nombrar el tema no siempre es tratar sobre él:** cuatro de las 37 ALTA son renuncias o designaciones de rango menor cuyo sumario nombra el tema solo porque es el área donde trabaja la persona.
-* **Leyes:** ninguna de las 5.595 detecciones es una Ley. La regla se vio funcionar después, en los boletines del 22 y el 23/12/2026, que trajeron una cada uno (7044 y 7042).
-* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.595 detecciones se activa 5 veces y las 5 son correctas, pero una redacción distinta podría no detectarse.
+* **Leyes:** toda Ley es ALTA, también las que no tienen relación con auditoría, como la que crea el Mes de la Fertilidad: por eso se pueden quitar de la edición reducida. Una Ley de Aprobación Inicial todavía no es ley (falta una segunda votación) y se trata como cualquier otra norma.
+* **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.599 detecciones se activa 5 veces y las 5 son correctas, pero una redacción distinta podría no detectarse.
 * **Falsos positivos en "Renuncia / Cese":** la búsqueda ignora tildes y admite sufijos, así que el término "cesar" también detecta el nombre "César".
 
 ## Cómo reproducirlo

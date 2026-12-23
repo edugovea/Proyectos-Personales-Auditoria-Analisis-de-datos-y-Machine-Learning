@@ -1,9 +1,8 @@
 """
 Buscar por NUMERO de Boletin (BOCBA)
 ====================================
-La API oficial solo consulta por fecha, pero este script resuelve a que fecha
-corresponde el numero pedido (ver resolver_fecha_boletin en el monitor) y
-despues reutiliza toda la maquinaria de monitor_bocba_v2.py.
+Le pregunta a la API que fecha tiene el numero pedido (ver
+resolver_fecha_boletin en el monitor) y despues reutiliza toda la maquinaria de monitor_bocba_v2.py.
 
 Doble funcion:
   1. Sin palabra -> analiza el boletin completo con las keywords, siglas y
@@ -68,7 +67,8 @@ def main():
         keywords = keywords_del_monitor()
         print(f"Analizando el Boletin N {numero} con el criterio del monitor...\n")
 
-    res = m.procesar_dia(session, fecha.strftime("%d-%m-%Y"), keywords)
+    res = m.procesar_dia(session, fecha.strftime("%d-%m-%Y"), keywords,
+                         leyes_siempre=not palabra)
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)

@@ -396,7 +396,8 @@ def cargar_datos():
             filas.append({
                 "fecha": fecha,
                 "fecha_dt": fecha_dt,
-                "nro_boletin": str(boletin or ""),
+                # "7400 y 7401" si salio en las dos ediciones de ese dia.
+                "nro_boletin": str(h.get("boletin") or boletin or ""),
                 "doc_id": h.get("doc_id"),
                 "cita": h.get("cita") or f"Doc {h.get('doc_id')}",
                 "organismo": mon.nombre_organismo(h.get("cita", "")),
@@ -446,15 +447,28 @@ def cargar_cobertura():
     return mon.cobertura_por_fecha(CARPETA)
 
 
-def informe_desde_df(fdf, etiquetas, siglas, avisos=()):
-    """Reconstruye la estructura que espera generar_pdf_gacetilla, ya filtrada."""
-    dias_map = {}
-    for _, row in fdf.iterrows():
-        dias_map.setdefault((row["fecha"], row["nro_boletin"]), []).append(row["_raw"])
+def _numeros(nros):
+    """Los numeros sueltos de una lista de N° de boletin ("7400 y 7401" son dos)."""
+    return {n for nro in nros for n in re.findall(r"\d+", str(nro or ""))}
+
+
+def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None):
+    """
+    Reconstruye la estructura que espera generar_pdf_gacetilla, ya filtrada.
+    elegidas: indices de las filas que entran (las fechas quedan todas, porque
+    el periodo revisado es el mismo).
+    """
+    dias_map, nros = {}, {}
+    for idx, row in fdf.iterrows():
+        normas = dias_map.setdefault(row["fecha"], [])
+        nros.setdefault(row["fecha"], []).append(row["nro_boletin"])
+        if elegidas is None or idx in elegidas:
+            normas.append(row["_raw"])
     # La tabla viene por relevancia; el periodo del PDF se lee de estas fechas.
-    dias = [{"fecha": f, "nro_boletin": b, "hallazgos": hs}
-            for (f, b), hs in sorted(dias_map.items(),
-                                     key=lambda d: mon.leer_fecha(d[0][0]) or date.min)]
+    dias = [{"fecha": f, "hallazgos": hs,
+             "nro_boletin": " y ".join(sorted(_numeros(nros[f]), key=int))}
+            for f, hs in sorted(dias_map.items(),
+                                key=lambda d: mon.leer_fecha(d[0]) or date.min)]
     return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias,
             "avisos": list(avisos)}
 
@@ -560,11 +574,11 @@ def traer_boletin(numero=None):
 
 
 @st.cache_data(show_spinner=False)
-def generar_reducida_bytes(informe):
-    """Edicion reducida: solo las normas ALTA."""
+def generar_reducida_bytes(informe, cambios=None):
+    """Edicion reducida: las ALTA, o las elegidas a mano si hubo cambios."""
     with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
         ruta = Path(tmp.name)
-    mon.generar_pdf_gacetilla_reducida(informe, ruta)
+    mon.generar_pdf_gacetilla_reducida(informe, ruta, cambios)
     datos = ruta.read_bytes()
     try:
         ruta.unlink()
@@ -937,8 +951,8 @@ cambios de estructura.
 **Temas intermedios:** inteligencia artificial, sistemas informáticos,
 digitalización, Análisis y Datos, mesa de entradas y Ley de Modernización.
 
-Solo se clasifican las normas que contienen algún término vigilado: una ley que
-no contiene ninguno no aparece.
+Las **Leyes** aparecen siempre. El resto de las normas, solo si contiene algún
+término vigilado.
 
 **El score no cambia el nivel**, solo ordena dentro de cada uno: mención en el
 cuerpo (+2), cada tema sensible (+2), 5 o más menciones (+2), primeras 3
@@ -957,8 +971,8 @@ st.subheader(
 if f.empty:
     nro_txt = nro_bol.strip()
     # Un boletin sin normas detectadas no tiene filas, pero ya fue procesado.
-    procesados = set(df["nro_boletin"]) | {
-        str(dia.get("nro_boletin") or "") for dia in _cobertura.values()}
+    procesados = _numeros(df["nro_boletin"]) | _numeros(
+        dia.get("nro_boletin") for dia in _cobertura.values())
     if nro_txt.isdigit() and nro_txt not in procesados:
         if buscar:
             traer_boletin(int(nro_txt))
@@ -1145,12 +1159,41 @@ else:
                            help="Todas las normas filtradas, agrupadas por "
                                 "organismo (estilo Obelisco). Se arma al "
                                 "tocarla: con muchos boletines puede tardar.")
+    # Se lee del estado porque el selector se dibuja debajo de los botones.
+    altas = set(f.index[f["relevancia"] == "ALTA"])
+    clave_sel = f"f_reducida_{hash(tuple(f.index))}_{GEN}"
+    elegidas = set(st.session_state.get(clave_sel, altas))
+    cambios = (len(altas - elegidas), len(elegidas - altas))
+
+    def reducida():
+        informe = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, elegidas)
+        return generar_reducida_bytes(informe, cambios if any(cambios) else None)
+
     c_inst.download_button("Edición reducida", icon=":material/download:",
-                           data=lambda: generar_reducida_bytes(informe_f()),
+                           data=reducida,
                            file_name="gacetilla_reducida.pdf",
                            mime="application/pdf", use_container_width=True,
-                           help="Solo las normas ALTA. Requiere revisión "
-                                "antes de circular.")
+                           help="Las normas ALTA, o las que elijas abajo. "
+                                "Requiere revisión antes de circular.")
+
+    # El titulo no lleva la cantidad: si cambia, el panel se cierra solo.
+    with st.expander("Elegir las normas de la edición reducida",
+                     icon=":material/checklist:"):
+        st.caption(f"**{len(elegidas)} elegidas.** Vienen marcadas las ALTA. Quitá una con la **×**, o agregá "
+                   "cualquier otra escribiendo parte del número o del sumario. "
+                   "Si cambiás los filtros, vuelve a la selección inicial.")
+        textos = {}
+        for i, r in f.iterrows():
+            texto = f"{r.relevancia} · {r.cita} · {r.fecha} · {r.descripcion[:90]}"
+            textos[i] = f"{texto} (doc {r.doc_id})" if texto in textos.values() else texto
+        st.multiselect("Normas de la edición reducida", list(f.index),
+                       default=sorted(altas, key=list(f.index).index),
+                       format_func=textos.get, key=clave_sel,
+                       placeholder="Ninguna: la edición saldría vacía",
+                       label_visibility="collapsed")
+        if any(cambios):
+            st.caption(f"Cambiaste la selección automática: {cambios[0]} quitadas y "
+                       f"{cambios[1]} agregadas. El PDF lo aclara al pie.")
 
     # ---------------- GRAFICO: HALLAZGOS POR DIA ----------------
     with st.expander("Hallazgos por día", icon=":material/bar_chart:"):

@@ -375,6 +375,48 @@ class TableroTest(unittest.TestCase):
                 self.assertIn("ya está en tu biblioteca",
                               " ".join(m.value for m in at.markdown))
 
+    def test_un_dia_con_dos_boletines_se_encuentra_por_los_dos_numeros(self):
+        normas = [{**hallazgo(1, "R 1"), "boletin": "7400"},
+                  {**hallazgo(2, "R 2"), "boletin": "7400 y 7401"},
+                  {**hallazgo(3, "R 3"), "boletin": "7401"}]
+        self.reporte("a", "2026-07-06T10:00:00", normas, nro_boletin="7400 y 7401")
+        self.assertEqual(self.normas(self.abrir(boletin="7400")), ["R 1", "R 2"])
+        self.assertEqual(self.normas(self.abrir(boletin="7401")), ["R 2", "R 3"])
+
+    # --- edicion reducida elegida a mano -----------------------------------
+    def reducida(self, at):
+        """Texto del PDF que bajaria el boton, con la seleccion actual."""
+        with mock.patch.object(st, "download_button"), \
+                mock.patch("streamlit.delta_generator.DeltaGenerator.download_button",
+                           autospec=True) as boton:
+            at.run()
+        datos = next(c.kwargs["data"] for c in boton.call_args_list
+                     if c.args[1] == "Edición reducida")()
+        with fitz.open(stream=datos, filetype="pdf") as doc:
+            return " ".join("".join(p.get_text() for p in doc).split())
+
+    def test_se_puede_quitar_y_agregar_normas_a_la_edicion_reducida(self):
+        self.reporte("a", "2026-07-06T10:00:00", [
+            hallazgo(1, "Ley N° 7001"), hallazgo(2, "Ley N° 7002"),
+            hallazgo(3, "Resolución N° 3/X/26")])
+        at = self.abrir()
+        selector = next(s for s in at.multiselect
+                        if s.label == "Normas de la edición reducida")
+        self.assertEqual(len(selector.value), 2)   # arranca con las ALTA
+        texto = self.reducida(at)
+        self.assertIn("Ley N° 7001", texto)
+        self.assertNotIn("Resolución N° 3/X/26", texto)
+        self.assertNotIn("ajustada a mano", texto)
+
+        selector = next(s for s in at.multiselect
+                        if s.label == "Normas de la edición reducida")
+        selector.set_value([1, 2])   # filas del reporte: fuera la 7001, entra la 3
+        texto = self.reducida(at.run())
+        self.assertNotIn("Ley N° 7001", texto)
+        self.assertIn("Ley N° 7002", texto)
+        self.assertIn("Resolución N° 3/X/26", texto)
+        self.assertIn("1 quitadas y 1 agregadas", texto)
+
     # --- panel de filtros ---------------------------------------------------
     def solapas(self, at):
         # AppTest llama "status" a los expander que tienen icono.
