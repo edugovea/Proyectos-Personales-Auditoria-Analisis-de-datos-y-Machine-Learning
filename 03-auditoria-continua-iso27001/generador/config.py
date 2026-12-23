@@ -99,7 +99,9 @@ REGLAS_DETECCION = {
         "descripcion": (
             "Horario anomalo: login exitoso fuera de la ventana laboral "
             "(08:00 a 18:15, con 15 min de tolerancia) o en fin de semana. "
-            "Se EXCLUYE el departamento IT, con acceso autorizado 24x7."
+            "Se EXCLUYEN el departamento IT, con acceso autorizado 24x7, y el "
+            "login desde el rango de IP batch (10.10.0.0/24). Un login sin IP "
+            "registrada NO se excluye."
         ),
     },
     "A3": {

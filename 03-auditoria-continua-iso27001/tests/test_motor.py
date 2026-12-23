@@ -406,6 +406,27 @@ def test_la_evidencia_dice_que_hizo_el_ex_empleado(motor):
     assert evidencia.endswith("desde IP no registrada")
 
 
+# --- ingresos fuera de horario: personas y procesos automaticos -------------
+# Tres ingresos iguales, un martes a las 03:00. Solo cambia la IP.
+@pytest.mark.parametrize("descripcion, ip, esperado", [
+    ("desde la oficina: es hallazgo", "192.168.10.50", 1),
+    ("desde la red de procesos automaticos: no es hallazgo", IP_BATCH, 0),
+    ("sin IP registrada: es hallazgo, pudo ser una persona", None, 1),
+])
+def test_a2_ingreso_de_madrugada_segun_la_ip(motor, descripcion, ip, esperado):
+    with motor.transaccion_descartable() as tx:
+        evento = tx.scalar(
+            "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
+            "role_at_event, source_ip) "
+            "SELECT user_id, '2026-01-13 03:00', 'login', 'erp_finanzas', role, %s "
+            "FROM users WHERE status='activo' AND department <> 'IT' "
+            "ORDER BY user_id LIMIT 1 RETURNING event_id;", (ip,))
+        tx.cur.execute("SELECT detectar_a2();")
+        hallazgos = tx.scalar(
+            "SELECT count(*) FROM findings WHERE event_id=%s AND anomaly_code='A2';", (evento,))
+    assert hallazgos == esperado, descripcion
+
+
 # --- operaciones sin numero de transaccion ----------------------------------
 # A4 compara creador y aprobador por transaccion: sin el numero, no veia nada.
 @pytest.mark.parametrize("tipo", ["create_record", "approve_record"])
