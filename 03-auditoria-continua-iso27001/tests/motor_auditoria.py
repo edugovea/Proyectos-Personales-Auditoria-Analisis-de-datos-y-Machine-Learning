@@ -206,8 +206,9 @@ class Transaccion:
     def cambio_a_admin_sin_ticket(self):
         """Agrega un incumplimiento A3 que el motor todavia no vio. Devuelve su event_id."""
         return self.scalar(
-            "INSERT INTO access_events (user_id, event_ts, event_type, resource, role_at_event) "
-            "SELECT user_id, '2026-01-15 10:00', 'role_change', 'erp_finanzas', 'admin' "
+            "INSERT INTO access_events "
+            "(user_id, event_ts, event_type, resource, role_at_event, success) "
+            "SELECT user_id, '2026-01-15 10:00', 'role_change', 'erp_finanzas', 'admin', true "
             "FROM users WHERE status='activo' ORDER BY user_id LIMIT 1 RETURNING event_id;")
 
     def bloqueada(self, sql, params=None):
@@ -217,6 +218,10 @@ class Transaccion:
     def viola_restriccion(self, sql, params=None):
         """True solo si un CHECK de la tabla rechazo la fila."""
         return self._rechazada(errors.CheckViolation, sql, params)
+
+    def falta_un_dato(self, sql, params=None):
+        """True solo si la base rechazo la fila porque falta un dato obligatorio."""
+        return self._rechazada(errors.NotNullViolation, sql, params)
 
     def sin_permiso(self, sql, params=None):
         """True solo si la base rechazo la operacion por falta de permisos."""

@@ -34,7 +34,7 @@ El motor distingue dos tipos de hallazgo: el **incumplimiento consumado**, cuand
 
 Por qué se separan: si un intento rechazado se registrara como A3, la evidencia diría que el cambio a administrador ocurrió, y no es cierto. En el intento, el control funcionó, pero alguien intentó algo que no le corresponde y hay que investigar quién y por qué.
 
-No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket en blanco cuenta como ausente.
+No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket sin ninguna letra ni número (vacío, espacios, un guion) cuenta como ausente ([por qué](docs/decisiones/0002-ticket-con-letra-o-numero.md)).
 
 A una persona dada de baja no se le acepta ninguna acción, ni siquiera con ticket. Hay dos excepciones: el ingreso desde la red de procesos automáticos, que corresponde a un servicio, y el cierre de sesión, que puede ser automático.
 
@@ -169,10 +169,12 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 | Que no marque los casos de ruido legítimo, también con otras 20 semillas aleatorias además de la que usa el proyecto | Que la severidad asignada sea la correcta |
 | Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
 | Que un hallazgo no se pueda borrar ni vaciar, ni se alteren su evidencia, severidad, control ISO o fecha | Que la fecha de origen de los eventos sea verdadera |
-| Que toda acción de una persona dada de baja sea un hallazgo, y que una operación no se pueda cargar sin número de transacción | Los feriados y la actividad fuera de horario que no es un ingreso: A2 no los mira |
+| Que toda acción de una persona dada de baja sea un hallazgo, y que no se pueda cargar una operación sin número de transacción ni un evento sin decir si salió bien | Los feriados y la actividad fuera de horario que no es un ingreso: A2 no los mira |
 | Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los ingresos fallidos en A2: la regla los excluye, pero no hay un caso de prueba |
 | Que un hallazgo no pueda nacer cerrado ni con otra fecha, aunque la sesión use otra zona horaria o la operación haya empezado antes, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver [Límites](#límites)) |
-| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los bordes de horario: no hay casos entre las 18:15 y las 20:00, ni entre las 06:00 y las 08:00 |
+| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los cambios de rol repetidos: con algunas semillas, alguien que ya es administrador vuelve a pasar a administrador |
+| Los bordes del horario (08:00 y 18:15, al segundo), y que la evidencia diga el motivo correcto y escriba la fecha siempre igual | Que el rol informado en un evento real sea el verdadero: el motor confía en el dato |
+| Que en los datos generados cada evento lleve el rol que la persona tenía en ese momento, con 100 semillas | |
 
 ## Límites
 
@@ -258,12 +260,12 @@ pytest
 Resultado esperado:
 
 ```text
-89 passed, 1 skipped
+113 passed, 1 skipped
 ```
 
-El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 90 passed.
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 114 passed.
 
-Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`.
+Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`. Los eventos ya cargados conservan el rol con el que se generaron: para corregirlo hay que regenerar los datos (paso 8), y eso vacía los hallazgos y sus estados.
 
 ## Herramientas y estructura
 

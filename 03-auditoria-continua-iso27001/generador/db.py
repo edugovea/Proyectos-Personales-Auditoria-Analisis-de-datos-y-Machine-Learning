@@ -95,7 +95,7 @@ def insertar_eventos(cur, eventos):
         (
             e["user_id"], e["event_ts"], e["event_type"], e["resource"],
             e.get("transaction_id"), e["role_at_event"],
-            e.get("approval_ticket_id"), e["source_ip"], e.get("success", True),
+            e.get("approval_ticket_id"), e["source_ip"], e["success"],
         )
         for e in eventos
     ]

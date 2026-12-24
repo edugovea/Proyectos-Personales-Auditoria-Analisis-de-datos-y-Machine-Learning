@@ -15,6 +15,21 @@ def _activos(usuarios):
     return [u for u in usuarios if u["status"] == "activo"]
 
 
+def poner_rol_vigente(usuarios, eventos):
+    """Cada evento lleva el rol que la persona tenia en ese momento.
+
+    El rol de `usuarios` es el del comienzo del periodo, y cambia con cada
+    role_change exitoso. `eventos` tiene que venir en orden cronologico. No usa
+    el azar: los eventos son los mismos, solo se corrige role_at_event.
+    """
+    rol = {u["user_id"]: u["role"] for u in usuarios}
+    for e in eventos:
+        if e["event_type"] != "role_change":
+            e["role_at_event"] = rol[e["user_id"]]
+        elif e["success"]:
+            rol[e["user_id"]] = e["role_at_event"]
+
+
 def generar_eventos_normales(rng: random.Random, usuarios, tx_seq):
     """Genera el trafico de fondo. Ningun evento lleva anomaly_code.
 

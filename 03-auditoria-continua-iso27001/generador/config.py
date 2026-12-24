@@ -110,7 +110,7 @@ REGLAS_DETECCION = {
         "descripcion": (
             "Escalamiento de privilegios: evento role_change exitoso cuyo rol "
             "resultante (role_at_event) es 'admin' y NO tiene approval_ticket_id "
-            "(un ticket en blanco cuenta como ausente). "
+            "(un ticket sin ninguna letra ni numero cuenta como ausente). "
             "Los cambios a admin CON ticket son legitimos; los cambios a "
             "supervisor quedan fuera de esta regla."
         ),
@@ -133,8 +133,8 @@ REGLAS_DETECCION = {
         "severidad": "Alta",
         "descripcion": (
             "Intento de escalamiento rechazado: evento role_change FALLIDO hacia "
-            "'admin' sin approval_ticket_id (un ticket en blanco cuenta como "
-            "ausente). El sistema lo freno, pero alguien intento obtener "
+            "'admin' sin approval_ticket_id (un ticket sin ninguna letra ni numero "
+            "cuenta como ausente). El sistema lo freno, pero alguien intento obtener "
             "privilegios sin autorizacion. Con ticket, el fallo se toma como "
             "tecnico; hacia supervisor queda fuera de la regla, igual que en A3."
         ),

@@ -4,7 +4,7 @@
 -- ------------------------------------------------------------
 -- Regla (contrato en generador/config.py -> REGLAS_DETECCION['A5']):
 --   evento role_change FALLIDO (success = false) hacia 'admin' y sin
---   approval_ticket_id (un ticket en blanco cuenta como ausente).
+--   approval_ticket_id (sin ninguna letra ni numero cuenta como ausente, igual que A3).
 --   * Es la contracara de A3: en A3 el cambio OCURRIO (incumplimiento
 --     consumado); en A5 el sistema lo FRENO. El control funciono, pero
 --     alguien intento obtener privilegios sin autorizacion: hay que
@@ -36,7 +36,7 @@ BEGIN
         WHERE e.event_type = 'role_change'
           AND e.role_at_event = 'admin'
           AND NOT e.success
-          AND NULLIF(BTRIM(e.approval_ticket_id), '') IS NULL
+          AND COALESCE(e.approval_ticket_id, '') !~ '[[:alnum:]]'  -- ni una letra ni un numero
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )

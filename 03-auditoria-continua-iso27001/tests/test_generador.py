@@ -63,6 +63,20 @@ def test_toda_sesion_termina_despues_de_empezar(datasets):
         assert cortas == [], f"semilla {semilla}"
 
 
+def test_cada_evento_lleva_el_rol_que_la_persona_tenia(datasets):
+    # Despues de pasar a admin, sus ingresos seguian figurando como empleado.
+    for semilla, (usuarios, eventos) in datasets.items():
+        rol = {i: u["role"] for i, u in usuarios.items()}
+        viejos = []
+        for e in eventos:                          # vienen en orden cronologico
+            if e["event_type"] != "role_change":
+                if e["role_at_event"] != rol[e["user_id"]]:
+                    viejos.append((e["user_id"], e["event_ts"]))
+            elif e["success"]:                     # un cambio rechazado no cambia el rol
+                rol[e["user_id"]] = e["role_at_event"]
+        assert viejos == [], f"semilla {semilla}"
+
+
 def test_los_nombres_de_usuario_no_se_repiten_ni_se_pasan_de_largo(monkeypatch):
     # Dos nombres larguisimos que solo se distinguen al final.
     nombres = iter(["a" * 60 + str(i) for i in range(config.N_USUARIOS)])

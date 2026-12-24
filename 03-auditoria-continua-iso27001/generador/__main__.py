@@ -46,6 +46,7 @@ def generar_eventos(rng, usuarios):
     eventos += anomalias.inyectar_a5(rng, usuarios)
     eventos += anomalias.inyectar_a6(rng, usuarios)
     eventos.sort(key=lambda e: e["event_ts"])  # orden cronologico realista
+    mod_eventos.poner_rol_vigente(usuarios, eventos)
     return eventos
 
 

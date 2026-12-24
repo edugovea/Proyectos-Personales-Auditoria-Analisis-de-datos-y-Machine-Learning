@@ -9,8 +9,8 @@
 --   * role_change a supervisor         -> fuera de esta regla (no es admin).
 --   * role_change FALLIDO (success = false) -> no se marca: el cambio no
 --     ocurrio. Mismo criterio que A1 y A2.
---   * ticket en blanco ('', '   ')     -> cuenta como SIN ticket: un campo
---     vacio no es una aprobacion.
+--   * ticket sin ninguna letra ni numero ('', '   ', un tabulador, '-')
+--     -> cuenta como SIN ticket: no identifica ninguna aprobacion.
 --
 -- Mismo patron que A1/A2: FUNCTION que devuelve los hallazgos nuevos,
 -- idempotente via ON CONFLICT, sin leer expected_findings.
@@ -36,7 +36,7 @@ BEGIN
         WHERE e.event_type = 'role_change'
           AND e.role_at_event = 'admin'
           AND e.success
-          AND NULLIF(BTRIM(e.approval_ticket_id), '') IS NULL
+          AND COALESCE(e.approval_ticket_id, '') !~ '[[:alnum:]]'  -- ni una letra ni un numero
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )
