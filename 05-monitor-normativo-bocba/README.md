@@ -176,7 +176,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
 * **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
 
-**Controles automáticos:** 133 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+**Controles automáticos:** 134 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

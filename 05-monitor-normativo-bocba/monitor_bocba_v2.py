@@ -631,7 +631,7 @@ def _parrafo_filtros(informe, estilo):
         return []
     cuantas = ("quedó afuera 1 norma detectada" if total == 1
                else f"quedaron afuera {total} normas detectadas")
-    return [Paragraph(f"<b>Armada con filtros:</b> {cuantas} en las fechas elegidas, "
+    return [Paragraph(f"<b>Armada con filtros:</b> {cuantas} en las fechas o el boletín elegidos, "
                       f"{altas or 'ninguna'} de relevancia ALTA.", estilo),
             Spacer(1, 0.4 * cm)]
 
@@ -1998,8 +1998,9 @@ def main():
               f"{NORMATIVAS.resolve()}")
 
     # Si un PDF esta abierto en el visor, Windows lo bloquea y la escritura
-    # falla: avisamos y seguimos con los demas (clave para que la corrida
-    # automatica del Programador de tareas nunca muera por esto).
+    # falla: avisamos y seguimos con los demas. La corrida no se corta, pero tampoco
+    # termina con 0: ese PDF quedo viejo, y volver a correr lo arregla.
+    pdf_abierto = False
     for generador, ruta, etiqueta in (
             (generar_pdf, CARPETA / f"informe_{tag}.pdf",
              "Informe PDF ejecutivo"),
@@ -2012,14 +2013,15 @@ def main():
             if generador(informe, ruta):
                 print(f"{etiqueta}: {ruta.resolve()}")
         except PermissionError:
+            pdf_abierto = True
             print(f"AVISO: no se pudo escribir {ruta.name} porque esta "
                   f"ABIERTO en el visor de PDF. Cerralo y volve a correr "
                   f"el monitor (el resto se genero igual).")
 
     # Con 0, la tarea diaria figura como "terminó bien": no alcanza con que la API
     # haya respondido, tambien hay que haber leido todos los documentos y guardado
-    # los PDF de las ALTA. Un anexo escaneado no cuenta: volver a correr no lo arregla.
-    return 1 if n_error or incompleto else 0
+    # los PDF. Un anexo escaneado no cuenta: volver a correr no lo arregla.
+    return 1 if n_error or incompleto or pdf_abierto else 0
 
 
 if __name__ == "__main__":

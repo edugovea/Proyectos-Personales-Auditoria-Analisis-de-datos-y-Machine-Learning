@@ -414,6 +414,17 @@ class CoberturaTest(unittest.TestCase):
             self.web["https://x/anexo2"] = pdf("dos " * 70)
             self.assertEqual(self.correr(FECHA)[0], 0)
 
+    # Con el PDF abierto en el visor, Windows no deja reemplazarlo: queda el viejo.
+    def test_si_un_pdf_esta_abierto_la_corrida_no_termina_bien(self):
+        self.api = boletin(norma(900001))
+        self.web = {"https://x/norma/900001": pdf("plan de auditoria " * 20)}
+        self.assertEqual(self.correr(FECHA)[0], 0)      # sin nada abierto, termina bien
+        with mock.patch.object(m, "generar_pdf", side_effect=PermissionError):
+            codigo, consola = self.correr(FECHA)
+        self.assertEqual(codigo, 1)
+        self.assertIn("ABIERTO en el visor", consola)
+        self.assertIn("Gacetilla PDF:", consola)        # los demas se generan igual
+
     # La tarea diaria se entera por este codigo: con 0, el tablero dice "terminó bien".
     def test_si_falla_una_descarga_la_corrida_no_termina_bien(self):
         self.api = boletin(norma(900001), norma(900002))

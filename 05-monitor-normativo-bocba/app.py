@@ -40,7 +40,7 @@ BAT_AUTO = DIR_PROY / "automatizar_bocba.bat"
 # no son un resultado (constantes SCHED_S_TASK_* de Microsoft). Cualquier otro codigo es
 # una falla.
 RESULTADOS = {"0": "Última corrida: {}, terminó bien.",
-              "": "No se pudo saber cómo terminó la última corrida.",
+              "": "",       # Windows no lo informa: se avisa aparte
               "267009": "Está corriendo ahora.",
               "267011": "Todavía no corrió.",
               "267008": "Lista para la próxima corrida.",
@@ -733,6 +733,7 @@ with st.sidebar:
     # Que la tarea exista no quiere decir que funcione. El aviso va fuera del panel,
     # que arranca cerrado: adentro, la falla seguiria sin verse.
     fallo = resultado not in RESULTADOS
+    sin_resultado = estado == "activa" and not resultado
     if fallo:
         st.error(f"La última búsqueda automática ({ultima}) **no terminó bien**: puede "
                  "faltar el boletín de ese día, una parte o un PDF.\n\nEl motivo suele estar al "
@@ -744,6 +745,12 @@ with st.sidebar:
     if estado == "sin datos":
         st.warning("La búsqueda diaria existe, pero no se pudo consultar en Windows: "
                    "no se sabe cuándo corre ni cómo terminó la última vez.")
+    elif estado == "deshabilitada":
+        st.warning("La búsqueda diaria está **deshabilitada** en Windows: no va a correr. "
+                   "Podés volver a activarla en **Automatizar**.")
+    elif sin_resultado:
+        st.warning("Windows no informa cómo terminó la última búsqueda automática"
+                   f"{f' ({ultima})' if ultima else ''}: puede faltar el boletín de ese día.")
     with solapa("Automatizar", ":material/smart_toy:"):
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
@@ -754,6 +761,9 @@ with st.sidebar:
             elif fallo:
                 st.warning("Activada, pero la última corrida falló.\n\nPróxima "
                            f"ejecución: **{proxima}**")
+            elif sin_resultado:
+                st.warning("Activada, pero no se pudo saber cómo terminó la última "
+                           f"corrida.\n\nPróxima ejecución: **{proxima}**")
             else:
                 st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
                 st.caption(RESULTADOS[resultado].format(ultima))
@@ -767,9 +777,6 @@ with st.sidebar:
                 else:
                     st.error(msg)
         else:
-            if estado == "deshabilitada":
-                st.warning("La tarea diaria existe, pero está deshabilitada en "
-                           "Windows: hoy no corre. Podés volver a activarla acá.")
             st.write("Programá una búsqueda **diaria** automática del BOCBA.")
             hora = st.time_input("Hora", value=dtime(7, 0), step=1800)
             if st.button("Activar automatización", type="primary",
