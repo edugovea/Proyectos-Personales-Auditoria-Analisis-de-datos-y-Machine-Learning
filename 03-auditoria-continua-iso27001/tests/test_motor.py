@@ -352,12 +352,21 @@ def test_la_bitacora_registra_a_la_persona_que_entro(motor):
      [{"event_type": "role_change", "role_at_event": "admin", "success": False}], 0),
     ("cambio a admin sin ticket, exitoso (control positivo)",
      [{"event_type": "role_change", "role_at_event": "admin", "success": True}], 1),
-    ("cambio a admin con ticket en blanco: cuenta como sin ticket",
-     [{"event_type": "role_change", "role_at_event": "admin",
-       "approval_ticket_id": "   ", "success": True}], 1),
 ])
-def test_a3_eventos_fallidos_y_ticket_en_blanco(motor, descripcion, eventos, esperado):
+def test_a3_eventos_fallidos(motor, descripcion, eventos, esperado):
     assert motor.detectar_con_eventos("detectar_a3", eventos) == esperado, descripcion
+
+
+# Un ticket sin ninguna letra ni numero no identifica nada. Un tabulador o un guion
+# alcanzaban para que el cambio pareciera aprobado.
+@pytest.mark.parametrize("ticket, sin_ticket", [
+    (None, 1), ("", 1), ("   ", 1), ("\t", 1), ("\n", 1), ("\u00a0", 1), ("-", 1), ("...", 1),
+    ("TCK-1234", 0), (" TCK-1234 ", 0), ("7", 0),
+])
+def test_a3_y_a5_un_ticket_tiene_que_decir_algo(motor, ticket, sin_ticket):
+    cambio = {"event_type": "role_change", "role_at_event": "admin", "approval_ticket_id": ticket}
+    assert motor.detectar_con_eventos("detectar_a3", [{**cambio, "success": True}]) == sin_ticket
+    assert motor.detectar_con_eventos("detectar_a5", [{**cambio, "success": False}]) == sin_ticket
 
 
 @pytest.mark.parametrize("descripcion, eventos, esperado", [
@@ -420,6 +429,8 @@ IP_BATCH = "10.10.0.77"
      {**INTENTO_ADMIN, "approval_ticket_id": "TCK-1234"}, 1),
     ("aprueba desde la red de procesos", {"event_type": "approve_record", "source_ip": IP_BATCH}, 1),
     ("ingresa desde la red de procesos: es un servicio", {"event_type": "login", "source_ip": IP_BATCH}, 0),
+    ("lo mismo, con la IP escrita con su mascara",
+     {"event_type": "login", "source_ip": IP_BATCH + "/24"}, 0),
     ("se cierra su sesion: no es una accion de la persona", {"event_type": "logout"}, 0),
 ])
 def test_a1_y_a6_toda_accion_de_un_ex_empleado(motor, descripcion, evento, es_hallazgo):
@@ -437,8 +448,8 @@ def test_la_evidencia_dice_que_hizo_el_ex_empleado(motor):
     with motor.transaccion_descartable() as tx:
         evento = tx.scalar(
             "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
-            "transaction_id, role_at_event) "
-            "SELECT user_id, termination_date + 1, 'approve_record', 'erp_finanzas', 4321, role "
+            "transaction_id, role_at_event, success) "
+            "SELECT user_id, termination_date + 1, 'approve_record', 'erp_finanzas', 4321, role, true "
             "FROM users WHERE status='baja' ORDER BY user_id LIMIT 1 RETURNING event_id;")
         tx.cur.execute("SELECT detectar_a1();")
         evidencia = tx.scalar("SELECT evidencia FROM findings WHERE event_id=%s;", (evento,))
@@ -447,24 +458,48 @@ def test_la_evidencia_dice_que_hizo_el_ex_empleado(motor):
 
 
 # --- ingresos fuera de horario: personas y procesos automaticos -------------
-# Tres ingresos iguales, un martes a las 03:00. Solo cambia la IP.
+def evidencia_a2(tx, momento, ip):
+    """Carga un ingreso exitoso de alguien que no es de IT. Devuelve la evidencia, o None."""
+    evento = tx.scalar(
+        "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
+        "role_at_event, source_ip, success) "
+        "SELECT user_id, %s, 'login', 'erp_finanzas', role, %s, true "
+        "FROM users WHERE status='activo' AND department <> 'IT' "
+        "ORDER BY user_id LIMIT 1 RETURNING event_id;", (momento, ip))
+    tx.cur.execute("SELECT detectar_a2();")
+    return tx.scalar("SELECT max(evidencia) FROM findings "
+                     "WHERE event_id=%s AND anomaly_code='A2';", (evento,))
+
+
+# Ingresos iguales, un martes a las 03:00. Solo cambia la IP.
 @pytest.mark.parametrize("descripcion, ip, esperado", [
-    ("desde la oficina: es hallazgo", "192.168.10.50", 1),
-    ("desde la red de procesos automaticos: no es hallazgo", IP_BATCH, 0),
-    ("sin IP registrada: es hallazgo, pudo ser una persona", None, 1),
+    ("desde la oficina: es hallazgo", "192.168.10.50", True),
+    ("desde la red de procesos automaticos: no es hallazgo", IP_BATCH, False),
+    ("lo mismo, con la IP escrita con su mascara", IP_BATCH + "/24", False),
+    ("sin IP registrada: es hallazgo, pudo ser una persona", None, True),
 ])
 def test_a2_ingreso_de_madrugada_segun_la_ip(motor, descripcion, ip, esperado):
     with motor.transaccion_descartable() as tx:
-        evento = tx.scalar(
-            "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
-            "role_at_event, source_ip) "
-            "SELECT user_id, '2026-01-13 03:00', 'login', 'erp_finanzas', role, %s "
-            "FROM users WHERE status='activo' AND department <> 'IT' "
-            "ORDER BY user_id LIMIT 1 RETURNING event_id;", (ip,))
-        tx.cur.execute("SELECT detectar_a2();")
-        hallazgos = tx.scalar(
-            "SELECT count(*) FROM findings WHERE event_id=%s AND anomaly_code='A2';", (evento,))
-    assert hallazgos == esperado, descripcion
+        evidencia = evidencia_a2(tx, "2026-01-13 03:00", ip)
+    assert (evidencia is not None) == esperado, descripcion
+
+
+# Los bordes de la regla, y que la evidencia no llame "nocturno" a un ingreso de las 07:59.
+@pytest.mark.parametrize("momento, motivo", [
+    ("2026-01-13 05:59:59", "horario nocturno"),
+    ("2026-01-13 06:00:00", "antes de las 08:00"),
+    ("2026-01-13 07:59:59", "antes de las 08:00"),
+    ("2026-01-13 08:00:00", None),
+    ("2026-01-13 18:14:59", None),
+    ("2026-01-13 18:15:00", "despues de las 18:15"),
+    ("2026-01-13 19:59:59", "despues de las 18:15"),
+    ("2026-01-13 20:00:00", "horario nocturno"),
+    ("2026-01-17 10:00:00", "fin de semana"),
+])
+def test_a2_bordes_del_horario_y_motivo(motor, momento, motivo):
+    with motor.transaccion_descartable() as tx:
+        evidencia = evidencia_a2(tx, momento, "192.168.10.50")
+    assert evidencia is None if motivo is None else (evidencia or "").endswith(f"({motivo})")
 
 
 # --- operaciones sin numero de transaccion ----------------------------------
@@ -472,8 +507,30 @@ def test_a2_ingreso_de_madrugada_segun_la_ip(motor, descripcion, ip, esperado):
 @pytest.mark.parametrize("tipo", ["create_record", "approve_record"])
 def test_una_operacion_no_se_carga_sin_numero_de_transaccion(motor, tipo):
     alta = ("INSERT INTO access_events (user_id, event_ts, event_type, resource, "
-            "transaction_id, role_at_event) "
-            "SELECT min(user_id), '2026-01-15', %s, 'erp_finanzas', %s, 'supervisor' FROM users;")
+            "transaction_id, role_at_event, success) "
+            "SELECT min(user_id), '2026-01-15', %s, 'erp_finanzas', %s, 'supervisor', true FROM users;")
     with motor.transaccion_descartable() as tx:
         assert tx.viola_restriccion(alta, (tipo, None))
         assert not tx.viola_restriccion(alta, (tipo, 4321))   # control positivo
+
+
+# --- datos que no se pueden suponer -----------------------------------------
+def test_un_evento_no_se_carga_sin_decir_si_salio_bien(motor):
+    # La base completaba "exitoso": un intento rechazado pasaba por incumplimiento.
+    alta = ("INSERT INTO access_events (user_id, event_ts, event_type, resource, "
+            "role_at_event{}) SELECT min(user_id), '2026-01-15', 'login', 'erp_finanzas', "
+            "'empleado'{} FROM users;")
+    with motor.transaccion_descartable() as tx:
+        assert tx.falta_un_dato(alta.format("", ""))
+        assert not tx.falta_un_dato(alta.format(", success", ", false"))   # control positivo
+
+
+def test_la_evidencia_escribe_la_fecha_siempre_igual(motor):
+    # Cada sesion elige como ve las fechas: 15/01 y 01/15 quedaban en la evidencia,
+    # que despues no se puede corregir.
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        tx.cur.execute("SET LOCAL datestyle = 'SQL, DMY';")
+        tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
+        evidencia = tx.scalar("SELECT evidencia FROM findings WHERE event_id=%s;", (evento,))
+    assert evidencia.endswith("2026-01-15 10:00:00")

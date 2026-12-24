@@ -19,8 +19,9 @@
 --     correrla muchas veces sin duplicar.
 --   * La comparacion es por FECHA (event_ts::date > termination_date): un login
 --     el mismo dia de la baja es el ultimo dia valido, NO un hallazgo.
---   * La exclusion de IP usa el operador de red <<  ("contenida en la subred"),
---     mas robusto que comparar texto y aprovechando el tipo INET.
+--   * La exclusion de IP usa el operador de red <<= ("contenida en la subred, o
+--     igual"), mas robusto que comparar texto. Con << no alcanzaba: una IP escrita
+--     con su mascara (10.10.0.5/24) no quedaba excluida.
 -- ============================================================
 CREATE OR REPLACE FUNCTION detectar_a1()
 RETURNS INTEGER AS $$
@@ -53,7 +54,7 @@ BEGIN
           AND e.event_ts::date > u.termination_date
           -- excluye los login batch; COALESCE: si la IP es NULL, NO los excluye
           AND NOT (e.event_type = 'login'
-                   AND COALESCE(e.source_ip << inet '10.10.0.0/24', false))
+                   AND COALESCE(e.source_ip <<= inet '10.10.0.0/24', false))
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )

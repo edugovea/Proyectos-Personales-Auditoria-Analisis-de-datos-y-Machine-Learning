@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     username         VARCHAR(50)  NOT NULL UNIQUE,
     full_name        VARCHAR(120) NOT NULL,
     department       VARCHAR(60)  NOT NULL,
-    role             VARCHAR(20)  NOT NULL
+    role             VARCHAR(20)  NOT NULL      -- al comienzo del periodo (ver role_at_event)
                        CHECK (role IN ('empleado', 'supervisor', 'admin')),
     status           VARCHAR(10)  NOT NULL DEFAULT 'activo'
                        CHECK (status IN ('activo', 'baja')),
@@ -39,11 +39,12 @@ CREATE TABLE IF NOT EXISTS access_events (
                            ('login','logout','role_change','create_record','approve_record')),
     resource           VARCHAR(60) NOT NULL,
     transaction_id     BIGINT,                 -- agrupa create/approve de una operacion (A4)
+    -- el rol que la persona tenia en ese momento; en un role_change, el rol pedido
     role_at_event      VARCHAR(20) NOT NULL
                          CHECK (role_at_event IN ('empleado','supervisor','admin')),
     approval_ticket_id VARCHAR(20),            -- ticket de aprobacion (A3); NULL = sin aprobacion
     source_ip          INET,
-    success            BOOLEAN     NOT NULL DEFAULT true
+    success            BOOLEAN     NOT NULL    -- sin valor por defecto: hay que informarlo
 );
 
 -- Indices para acelerar las detecciones del motor (EPIC 3)
@@ -58,6 +59,10 @@ CREATE INDEX IF NOT EXISTS idx_events_transaction ON access_events(transaction_i
 ALTER TABLE access_events DROP CONSTRAINT IF EXISTS chk_operacion_con_transaccion;
 ALTER TABLE access_events ADD CONSTRAINT chk_operacion_con_transaccion
     CHECK (event_type NOT IN ('create_record','approve_record') OR transaction_id IS NOT NULL);
+
+-- Si falta el resultado, la carga se rechaza. Antes se completaba con "exitoso", y un
+-- intento rechazado pasaba por incumplimiento. Tambien para las bases ya creadas.
+ALTER TABLE access_events ALTER COLUMN success DROP DEFAULT;
 
 -- ------------------------------------------------------------
 -- 3) expected_findings : ground truth (verdad conocida)
