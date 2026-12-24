@@ -186,6 +186,8 @@ Trabajo con **Claude (Anthropic)** como asistente. Escribió parte del código, 
 
 Antes de subir un cambio, Claude sigue una [checklist](.claude/skills/antes-de-subir/SKILL.md) de pruebas, cifras y datos privados, y tiene que informar lo que no pudo comprobar.
 
+En diciembre de 2026 revisaron el portfolio tres IA: **Claude, ChatGPT (OpenAI) y Gemini (Google)**. Encontraron errores distintos, y también se señalaron algunos que no existían. Por eso, cada corrección se hizo después de comprobar la observación contra el código o los datos.
+
 Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma y qué se integra. Cada proyecto documenta sus límites, incluidos los errores que todavía tiene.
 
 ## 🛠️ Stack general
@@ -193,7 +195,7 @@ Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma
 - **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 - **Análisis y ML:** Pandas, NumPy, Scikit-Learn, Hugging Face Transformers · *(próximamente: LLM / embeddings)*
 - **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn, Streamlit
-- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3 y del P5 en cada cambio) · *(previsto: n8n y Docker en el P7)*
+- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3, del P5 y de la checklist en cada cambio) · *(previsto: n8n y Docker en el P7)*
 - **Gestión:** Git, GitHub, Jira
 
 ## 📄 Licencia
