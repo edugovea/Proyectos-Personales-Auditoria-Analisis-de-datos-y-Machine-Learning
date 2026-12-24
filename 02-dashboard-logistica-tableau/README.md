@@ -1,4 +1,4 @@
-# 📦 Dashboard Logístico Olist — Entregas en Brasil 2017-2018
+# 📦 Dashboard Logístico Olist — Entregas en Brasil 2016-2018
 
 ✅ **Estado:** completado.
 
@@ -21,9 +21,9 @@ El dashboard convierte ~100.000 pedidos, distribuidos en 9 tablas relacionales, 
 - **Brecha geográfica:** São Paulo recibe en 8,3 días promedio; Roraima en 29 días.
 - **Velocidad y confiabilidad no son lo mismo:** Amazonas (145 pedidos) tarda 26 días en promedio y cumple el 97% de las fechas prometidas; Río de Janeiro tarda 15 y cumple el 88%.
 - **Crisis y recuperación:** la demora aumentó entre noviembre de 2017 y marzo de 2018, y luego mejoró de forma sostenida.
-- **Distribución general:** 93,2% de entregas a tiempo; solo 4,3% de pedidos superan los 30 días. Las dos cifras miran solo pedidos entregados (ver [Límites](#límites)).
+- **Distribución general:** 93,2% de entregas a tiempo; solo 4,3% de pedidos tardan más de 30 días completos (4,7% si se cuentan las horas). Las cifras miran solo pedidos entregados (ver [Límites](#límites)).
 
-El principal aporte analítico es distinguir entre **velocidad de entrega** y **confiabilidad logística**. Algunos estados presentan mayores tiempos promedio por distancia o complejidad geográfica, pero cumplen el plazo prometido; otros muestran incumplimientos aun con tiempos menos extremos. El dashboard separa ambas dimensiones para evitar conclusiones simplistas.
+El principal aporte analítico es distinguir entre **velocidad de entrega** y **confiabilidad logística**. Algunos estados presentan mayores tiempos promedio, pero cumplen el plazo prometido; otros muestran incumplimientos aun con tiempos menos extremos. El dashboard separa ambas dimensiones para evitar conclusiones simplistas.
 
 ## Cómo funciona
 
@@ -102,6 +102,8 @@ Lección general: el estado declarado y los timestamps pueden contradecirse. Por
 ## Límites
 
 - El dataset es público, histórico y anonimizado.
+- Los totales incluyen 267 pedidos de 2016 (0,3%), casi todos de octubre. El gráfico de evolución mensual empieza en enero de 2017.
+- El tablero muestra dónde se tarda más, no por qué. La distancia puede influir, pero no se midió.
 - El 93,2% a tiempo no incluye lo que nunca llegó. Hay 1.729 pedidos que figuran en curso con la fecha prometida vencida al 17/10/2018, el último día con datos (sin sumar los cancelados ni los no disponibles): contándolos como incumplidos, el resultado baja a 91,6%.
 - No se dispone de información operativa interna de transportistas.
 - No se puede verificar si algunos registros representan entrega real o cierre administrativo.
