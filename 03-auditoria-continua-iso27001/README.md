@@ -34,7 +34,7 @@ El motor distingue dos tipos de hallazgo: el **incumplimiento consumado**, cuand
 
 Por qué se separan: si un intento rechazado se registrara como A3, la evidencia diría que el cambio a administrador ocurrió, y no es cierto. En el intento, el control funcionó, pero alguien intentó algo que no le corresponde y hay que investigar quién y por qué.
 
-No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket sin ninguna letra ni número (vacío, espacios, un guion) cuenta como ausente.
+No todo evento fallido es un intento indebido. Un empleado activo que escribe mal su clave no genera hallazgo, porque es un error común. Tampoco lo genera un intento de cambio de rol que tenía ticket (falla técnica), ni un proceso de servicio que usa una credencial vieja (mismo criterio que A1). En el escalamiento, un ticket sin ninguna letra ni número (vacío, espacios, un guion) cuenta como ausente ([por qué](docs/decisiones/0002-ticket-con-letra-o-numero.md)).
 
 A una persona dada de baja no se le acepta ninguna acción, ni siquiera con ticket. Hay dos excepciones: el ingreso desde la red de procesos automáticos, que corresponde a un servicio, y el cierre de sesión, que puede ser automático.
 
