@@ -36,6 +36,12 @@ CARPETA = mon.CARPETA   # la misma que usa el monitor
 # --- Automatizacion (Windows Task Scheduler) ---
 TASK_NAME = "MonitorBOCBA_Diario"
 BAT_AUTO = DIR_PROY / "automatizar_bocba.bat"
+# Como termino la ultima corrida, segun el codigo que guarda Windows. Los dos ultimos
+# no son un resultado. Cualquier otro codigo es una falla.
+RESULTADOS = {"0": "Última corrida: {}, terminó bien.",
+              "": "No se pudo saber cómo terminó la última corrida.",
+              "267009": "Está corriendo ahora.",
+              "267011": "Todavía no corrió."}
 
 
 def hay_programador():
@@ -51,18 +57,20 @@ def _schtasks(args):
 
 
 def estado_automatizacion():
-    """Devuelve (estado, proxima_ejecucion) de la tarea diaria del monitor. El
-    estado es "activa", "deshabilitada" o "" si la tarea no existe."""
+    """Devuelve (estado, proxima, ultima, resultado) de la tarea diaria del monitor.
+    El estado es "activa", "deshabilitada" o "" si la tarea no existe; el resultado,
+    el codigo con que termino la ultima corrida ("0" si termino bien)."""
     r = _schtasks(["/Query", "/TN", TASK_NAME, "/XML"])
     if r.returncode != 0:
-        return "", ""
+        return "", "", "", ""
     # Que exista no alcanza. Se mira el XML porque el estado que muestra
     # schtasks ("Deshabilitado") cambia con el idioma de Windows.
     if "<Enabled>false</Enabled>" in r.stdout:
-        return "deshabilitada", ""
-    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
-    campos = [c.strip('"') for c in r.stdout.strip().split('","')]
-    return "activa", (campos[1] if len(campos) > 1 else "")
+        return "deshabilitada", "", "", ""
+    # Por posicion y no por nombre: los titulos tambien cambian con el idioma.
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH", "/V"])
+    campos = [c.strip('"') for c in r.stdout.strip().split('","')] + [""] * 7
+    return "activa", campos[2], campos[5], campos[6]
 
 
 def activar_automatizacion(hhmm):
@@ -712,14 +720,27 @@ with st.sidebar:
     st.header("Filtros")
 
     # ---------------- AUTOMATIZACIÓN (arriba, siempre a mano) ----------------
+    programador = hay_programador()
+    estado, proxima, ultima, resultado = (
+        estado_automatizacion() if programador else ("", "", "", ""))
+    # Que la tarea exista no quiere decir que funcione. El aviso va fuera del panel,
+    # que arranca cerrado: adentro, la falla seguiria sin verse.
+    fallo = resultado not in RESULTADOS
+    if fallo:
+        st.error(f"La última búsqueda automática ({ultima}) **no terminó bien**: puede "
+                 "faltar el boletín de ese día.\n\nEl motivo suele estar al final de "
+                 "`reportes_bocba/log_automatizacion.txt`.")
     with solapa("Automatizar", ":material/smart_toy:"):
-        programador = hay_programador()
-        estado, proxima = estado_automatizacion() if programador else ("", "")
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
                     "Programador de tareas. El resto del tablero funciona igual.")
         elif estado == "activa":
-            st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
+            if fallo:
+                st.warning("Activada, pero la última corrida falló.\n\nPróxima "
+                           f"ejecución: **{proxima}**")
+            else:
+                st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
+                st.caption(RESULTADOS[resultado].format(ultima))
             st.caption("Todos los días corre el monitor sobre el boletín del día "
                        "y actualiza los reportes automáticamente.")
             if st.button("Desactivar automatización", use_container_width=True):

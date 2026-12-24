@@ -106,11 +106,13 @@ class TableroTest(unittest.TestCase):
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
         self.assertIn("Activar automatización", [b.label for b in self.abrir().button])
 
-    def tarea(self, habilitada, proxima):
-        """Simula la tarea diaria ya creada en Windows."""
+    def tarea(self, habilitada, proxima, ultima="18/12/2026 07:00:00", resultado="0"):
+        """Simula la tarea diaria ya creada en Windows. `resultado` es el codigo con
+        que termino la ultima corrida, como lo muestra schtasks."""
         xml = ("<Task><Settings><Enabled>" + str(habilitada).lower()
                + "</Enabled></Settings></Task>")
-        csv = f'"\\MonitorBOCBA_Diario","{proxima}","Estado en cualquier idioma"'
+        csv = (f'"PC","\\MonitorBOCBA_Diario","{proxima}","Estado en cualquier idioma",'
+               f'"Solo interactivo","{ultima}","{resultado}","PC\\ana",""C:\\a.bat" "')
         self.run_mock.side_effect = lambda args, **_: mock.Mock(
             returncode=0, stdout=xml if "/XML" in args else csv, stderr="")
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
@@ -126,7 +128,39 @@ class TableroTest(unittest.TestCase):
         at = self.tarea(True, "19/12/2026 07:00:00")
         self.assertTrue(any("Activada" in x.value and "19/12/2026 07:00:00" in x.value
                             for x in at.success))
+        self.assertTrue(any("terminó bien" in c.value and "18/12/2026 07:00:00" in c.value
+                            for c in at.caption))
         self.assertFalse(any("deshabilitada" in w.value for w in at.warning))
+
+    # "Activada" no quiere decir que funcione: la tarea puede existir y fallar todos
+    # los dias. El codigo negativo es de Windows: no llego a iniciarla.
+    def test_si_la_ultima_corrida_fallo_no_muestra_todo_en_orden(self):
+        for codigo in ("1", "9009", "-2147020576"):
+            with self.subTest(codigo):
+                at = self.tarea(True, "19/12/2026 07:00:00", resultado=codigo)
+                self.assertFalse(any("Activada" in x.value for x in at.success))
+                self.assertTrue(any("no terminó bien" in e.value
+                                    and "18/12/2026 07:00:00" in e.value
+                                    and "log_automatizacion.txt" in e.value
+                                    for e in at.error))
+                # A la vista: no adentro de un panel, que arranca cerrado.
+                self.assertFalse([e for p in self.solapas(at) for e in p.error])
+                self.assertTrue([w for p in self.solapas(at) for w in p.warning
+                                 if "falló" in w.value])
+                self.assertIn("Desactivar automatización", [b.label for b in at.button])
+
+    def test_una_tarea_recien_activada_o_en_curso_no_es_una_falla(self):
+        for codigo, texto in (("267011", "Todavía no corrió"), ("267009", "corriendo")):
+            with self.subTest(codigo):
+                at = self.tarea(True, "19/12/2026 07:00:00", "30/11/1999 0:00:00", codigo)
+                self.assertTrue(any("Activada" in x.value for x in at.success))
+                self.assertTrue(any(texto in c.value for c in at.caption))
+                self.assertFalse(any("1999" in x.value for x in [*at.caption, *at.error]))
+
+    def test_si_windows_no_informa_el_resultado_lo_dice(self):
+        at = self.tarea(True, "19/12/2026 07:00:00", resultado="")
+        self.assertTrue(any("No se pudo saber" in c.value for c in at.caption))
+        self.assertFalse(any("terminó bien" in c.value for c in at.caption))
 
     # --- reportes sin ninguna norma ----------------------------------------
     def test_si_la_consulta_fallo_lo_dice_en_vez_de_negar_el_reporte(self):
@@ -296,7 +330,7 @@ class TableroTest(unittest.TestCase):
     def simular_boletin(self, falla=()):
         """La API devuelve el N° 7500, con dos normas."""
         with fitz.open() as doc:
-            doc.new_page().insert_text((72, 72), "plan de ciberseguridad")
+            doc.new_page().insert_text((72, 72), "se aprueba el plan de ciberseguridad")
             contenido = doc.tobytes()
         crudo = {"boletin": {"numero": 7500, "fecha_publicacion": "10/12/2026"},
                  "normas": [{"id_norma": i, "nombre": f"R {i}", "sumario": "Prueba",

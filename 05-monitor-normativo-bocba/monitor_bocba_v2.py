@@ -178,9 +178,10 @@ REINTENTOS = 2        # reintentos ante errores 5xx / red intermitente
 # Solo las ALTA: guardar todo ocupaba unos 93 MB por boletin. Para analizar no
 # hace falta, porque el texto queda en cache_pdf/.
 NIVELES_A_GUARDAR = ("ALTA",)
-# Con menos letras que esto, un anexo se considera sin texto legible: muchos
-# escaneos solo traen escrito el titulo ("ANEXO I").
-MIN_LETRAS_ANEXO = 30
+# Con menos letras que esto, una norma o un anexo se consideran sin texto legible:
+# muchos escaneos solo traen escrito el titulo ("ANEXO I"). La norma mas corta de
+# las 7.196 que hay en cache tiene 465.
+MIN_LETRAS = 30
 
 
 # ----------------------------------------------------------------------
@@ -475,6 +476,10 @@ def guardar_normativa(session, doc_id, info, relevancia, carpeta_dia):
     return creados, faltan
 
 
+def _legible(paginas):
+    return len("".join("".join(paginas).split())) >= MIN_LETRAS
+
+
 def descargar_texto(session, doc_id, info):
     """
     Texto por pagina de la norma y sus anexos.
@@ -520,6 +525,11 @@ def descargar_texto(session, doc_id, info):
 # "No pude revisar" y "revise y no hay nada" son resultados distintos. Estas
 # funciones hacen que la diferencia llegue a la consola, los PDF y el tablero.
 
+def _citas(docs):
+    citas = [d.get("cita") or f"Doc {d.get('doc_id')}" for d in docs]
+    return "; ".join(citas[:5]) + ("; ..." if len(citas) > 5 else "")
+
+
 def avisos_cobertura(informe):
     """Lista de avisos sobre lo que NO se pudo revisar (vacia si todo se leyo)."""
     avisos = list(informe.get("avisos", []))
@@ -538,13 +548,14 @@ def avisos_cobertura(informe):
         total = dia.get("docs_detectados", 0)
         fallidos = dia.get("docs_fallidos", [])
         if fallidos:
-            citas = [d.get("cita") or f"Doc {d.get('doc_id')}" for d in fallidos]
-            lista = "; ".join(citas[:5]) + ("; ..." if len(citas) > 5 else "")
             avisos.append(f"Boletín del {fecha}: {len(fallidos)} de {total} documentos "
-                          f"no se pudieron leer completos ({lista}).")
+                          f"no se pudieron leer completos ({_citas(fallidos)}).")
         if dia.get("docs_sin_texto"):
+            # Los reportes viejos guardaban la cantidad, sin decir cuales.
+            cuales = _citas(dia.get("normas_sin_texto") or [])
             avisos.append(f"Boletín del {fecha}: {dia['docs_sin_texto']} de {total} "
-                          "documentos no tienen texto legible (posible PDF escaneado).")
+                          "normas no tienen texto legible (posible PDF escaneado): hay "
+                          "que mirarlas a mano" + (f" ({cuales})." if cuales else "."))
         for clave, problema in (
                 ("anexos_sin_texto", "tienen anexos sin texto legible (posible "
                                      "escaneo): hay que mirarlos a mano"),
@@ -1647,8 +1658,8 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
 
     res_dia = {"fecha": fecha_disp, "nro_boletin": nro,
                "docs_detectados": len(ids), "docs_analizados": 0,
-               "docs_sin_texto": 0, "docs_fallidos": [], "anexos_sin_texto": [],
-               "docs_sin_guardar": [], "hallazgos": []}
+               "docs_sin_texto": 0, "docs_fallidos": [], "normas_sin_texto": [],
+               "anexos_sin_texto": [], "docs_sin_guardar": [], "hallazgos": []}
     total = len(ids)
     carpeta_dia = NORMATIVAS / fecha
 
@@ -1667,17 +1678,18 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
             texto, fallos = {}, ["Norma"]
 
         siempre = incluir_siempre and se_informa_siempre(cita, desc)
+        # Cuenta la norma: un anexo legible no alcanza para saber que se aprobo.
         estado = "analizado"
-        if not any(p.strip() for paginas in texto.values() for p in paginas):
-            estado = "fallido" if fallos else "sin_texto"
-            if not siempre:
-                return (estado, None, fallos)
+        if "Norma" in fallos:
+            estado = "fallido"
+        elif not _legible(texto.get("Norma", [])):
+            estado = "sin_texto"
+            res_dia["normas_sin_texto"].append({"doc_id": doc_id, "cita": cita})
 
         # La norma se lee bien pero un anexo no tiene texto: sin este aviso
         # parecia revisado.
         ilegibles = [n for n, paginas in texto.items()
-                     if n != "Norma" and n not in fallos
-                     and len("".join("".join(paginas).split())) < MIN_LETRAS_ANEXO]
+                     if n != "Norma" and n not in fallos and not _legible(paginas)]
         if ilegibles:
             res_dia["anexos_sin_texto"].append(
                 {"doc_id": doc_id, "cita": cita, "fuentes": ilegibles})
@@ -1745,7 +1757,8 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
                 res_dia["hallazgos"].append(hallazgo)
 
     res_dia["hallazgos"].sort(key=lambda d: -d.get("score", 0))
-    for clave in ("docs_fallidos", "anexos_sin_texto", "docs_sin_guardar"):
+    for clave in ("docs_fallidos", "normas_sin_texto", "anexos_sin_texto",
+                  "docs_sin_guardar"):
         res_dia[clave].sort(key=lambda d: d["doc_id"])
     guardados = sum(len(h["archivos"]) for h in res_dia["hallazgos"])
     if guardados:
