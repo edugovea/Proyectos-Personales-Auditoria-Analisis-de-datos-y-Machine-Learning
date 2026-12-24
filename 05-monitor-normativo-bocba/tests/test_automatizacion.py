@@ -33,7 +33,7 @@ class BatTest(unittest.TestCase):
         # La carpeta donde instala abrir_tablero.bat: nunca la de esta PC.
         self.entorno = self.dir / "AppData ñandú (1)" / "MonitorBOCBA"
 
-    def correr(self, bat, monitor):
+    def correr(self, bat, monitor, **entorno):
         """Corre el .bat en una carpeta con tildes, con `monitor` como si fuera el
         monitor real. Devuelve la carpeta y el codigo con que termino."""
         # Antes de ejecutarlo: con una ruta fija correria el monitor real.
@@ -45,7 +45,7 @@ class BatTest(unittest.TestCase):
         # Desde otra carpeta, como lo llama el Programador de tareas.
         r = subprocess.run(["cmd", "/c", str(carpeta / bat)], cwd=self.dir, timeout=60,
                            stdin=subprocess.DEVNULL, capture_output=True,
-                           env={**os.environ, "LOCALAPPDATA": str(self.entorno.parent)})
+                           env={**os.environ, "LOCALAPPDATA": str(self.entorno.parent), **entorno})
         return carpeta, r.returncode
 
     def instalar_entorno(self, completo=True):
@@ -89,6 +89,23 @@ class BatTest(unittest.TestCase):
                 carpeta, _ = self.correr(
                     bat, "import sys\nassert 'MonitorBOCBA' not in sys.prefix\n" + CORRIO)
                 self.assertTrue((carpeta / "corrio.txt").exists())
+
+    @EN_WINDOWS
+    def test_una_instalacion_danada_no_se_usa(self):
+        self.instalar_entorno()
+        (self.entorno / "Scripts" / "python.exe").unlink()
+        for bat in BATS:
+            with self.subTest(bat):
+                carpeta, _ = self.correr(bat, CORRIO)
+                self.assertTrue((carpeta / "corrio.txt").exists())
+
+    @EN_WINDOWS
+    def test_sin_el_lanzador_py_usan_python(self):
+        ruta = os.pathsep.join([sys.base_prefix, str(Path(os.environ["SystemRoot"], "System32"))])
+        self.assertIsNone(shutil.which("py", path=ruta))
+        carpeta, codigo = self.correr("automatizar_bocba.bat", CORRIO, PATH=ruta)
+        self.assertTrue((carpeta / "corrio.txt").exists())
+        self.assertEqual(codigo, 0)
 
     # El tablero se entera de una falla por este codigo.
     @EN_WINDOWS

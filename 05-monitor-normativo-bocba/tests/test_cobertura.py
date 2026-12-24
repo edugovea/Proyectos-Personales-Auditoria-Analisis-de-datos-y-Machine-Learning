@@ -13,6 +13,7 @@ import io
 import json
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -28,6 +29,17 @@ GUARDA_PDF = m.NIVELES_A_GUARDAR   # el valor real: setUp lo cambia
 KEYWORDS = [("ciberseguridad", "ciberseguridad", False)]
 
 
+# Lo que el Boletin imprime en todas las paginas: no es texto de la norma.
+PLANTILLA = ("Gobierno de la Ciudad Autónoma de Buenos Aires\n“2026 - Año del 30° "
+             "Aniversario de la sanción de la Constitución de la Ciudad Autónoma de "
+             "Buenos Aires”\n" + "…" * 171 + "\nBoletín Oficial de la Ciudad Autónoma "
+             "de Buenos Aires - Nro 7520 - 23/12/2026")
+# Mas corta que cualquier norma de las guardadas (192 caracteres propios).
+NORMA_CORTA = ("RESOLUCIÓN N.° 1/LCABA/26 Artículo 1º.- Se acepta el veto a los artículos "
+               "4°, 5° y 7° del Proyecto de Ley 1, en los términos del Decreto 1/2025. "
+               "Art. 2º.- Comuníquese, etc.")
+
+
 class Respuesta:
     def __init__(self, contenido):
         self.content = contenido
@@ -36,7 +48,7 @@ class Respuesta:
 def pdf(texto):
     """Un PDF valido de una pagina con ese texto."""
     with fitz.open() as doc:
-        doc.new_page().insert_text((72, 72), texto)
+        doc.new_page().insert_text((72, 72), textwrap.wrap(texto, 80))
         return doc.tobytes()
 
 
@@ -148,7 +160,7 @@ class CoberturaTest(unittest.TestCase):
 
     def test_dia_completo_no_genera_avisos(self):
         self.api = boletin(norma(900001))
-        self.web = {"https://x/norma/900001": pdf("una norma que se lee bien, sin nada de interes")}
+        self.web = {"https://x/norma/900001": pdf(NORMA_CORTA)}
         self.assertEqual(m.avisos_cobertura({"dias": [self.dia()]}), [])
 
     # --- API caida -----------------------------------------------------
@@ -283,8 +295,8 @@ class CoberturaTest(unittest.TestCase):
         n = norma(900001, ["https://x/anexo1", "https://x/anexo2"])
         n["sumario"] = "Aprueba la política de ciberseguridad"
         self.api = boletin(n)
-        self.web = {"https://x/norma/900001": pdf("ciberseguridad: se aprueba la politica"),
-                    "https://x/anexo1": pdf("uno " * 15), "https://x/anexo2": pdf("dos " * 15)}
+        self.web = {"https://x/norma/900001": pdf("ciberseguridad: " + NORMA_CORTA),
+                    "https://x/anexo1": pdf("uno " * 70), "https://x/anexo2": pdf("dos " * 70)}
 
     def test_una_norma_alta_se_guarda_con_todos_sus_anexos(self):
         self.norma_alta()
@@ -316,6 +328,37 @@ class CoberturaTest(unittest.TestCase):
                     viejo.unlink()
                 avisos = " ".join(m.avisos_cobertura({"dias": [self.dia()]}))
                 self.assertIn("Resolución N° 900001: Anexo 1", avisos)
+
+    # Un escaneo real trae la plantilla del Boletin: contarla lo hacia pasar por leido.
+    def test_la_plantilla_del_boletin_no_cuenta_como_texto(self):
+        self.api = boletin(norma(900001, ["https://x/anexo"]))
+        self.web = {"https://x/norma/900001": b"", "https://x/anexo": b""}
+        anexo = "plan de ciberseguridad del organismo. " * 8
+        firma = "Este documento fue Aprobado y Firmado Electrónicamente"
+        titulo = "RESOLUCIÓN N° 1234/GCABA/MHFGC/2026"
+        for paginas, texto_anexo, analizados, con_aviso in (
+                ([PLANTILLA], anexo, 0, "a mano (Resolución N° 900001)"),
+                ([titulo + PLANTILLA, PLANTILLA], anexo, 0, "a mano (Resolución N° 900001)"),
+                ([NORMA_CORTA + PLANTILLA], anexo, 1, None),
+                ([NORMA_CORTA + PLANTILLA], firma, 1, "Resolución N° 900001: Anexo 1")):
+            with self.subTest(norma=paginas[0][:20], anexo=texto_anexo[:20]):
+                (self.dir / "cache" / "900001_pag.json").write_text(json.dumps(
+                    {"Norma": paginas, "Anexo 1": [texto_anexo]}), encoding="utf-8")
+                r = self.dia()
+                self.assertEqual(r["docs_analizados"], analizados)
+                avisos = " ".join(m.avisos_cobertura({"dias": [r]}))
+                self.assertIn(con_aviso, avisos) if con_aviso else self.assertEqual(avisos, "")
+
+    # La tarea diaria se entera por este codigo: con 0, el tablero dice "terminó bien".
+    def test_si_falla_una_descarga_la_corrida_no_termina_bien(self):
+        self.api = boletin(norma(900001), norma(900002))
+        self.web = {"https://x/norma/900001": pdf(NORMA_CORTA),
+                    "https://x/norma/900002": IOError("timeout")}
+        codigo, consola = self.correr(FECHA)
+        self.assertEqual(codigo, 1)
+        self.assertIn("Resolución N° 900002", consola)
+        self.web["https://x/norma/900002"] = pdf(NORMA_CORTA)
+        self.assertEqual(self.correr(FECHA)[0], 0)
 
     # El anexo solo no alcanza: sin la norma no se sabe que se aprobo.
     def test_un_anexo_legible_no_tapa_que_la_norma_no_se_pudo_leer(self):

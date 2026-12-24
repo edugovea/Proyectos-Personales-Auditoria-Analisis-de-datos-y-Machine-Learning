@@ -7,6 +7,6 @@ rem El Python donde abrir_tablero.bat instalo las dependencias. Si no se uso, el
 set "PY=py"
 where py >nul 2>nul || set "PY=python"
 set "ENTORNO=%LOCALAPPDATA%\MonitorBOCBA"
-if exist "%ENTORNO%\instalado.txt" set PY="%ENTORNO%\Scripts\python.exe"
+if exist "%ENTORNO%\instalado.txt" if exist "%ENTORNO%\Scripts\python.exe" set PY="%ENTORNO%\Scripts\python.exe"
 
 %PY% -X utf8 monitor_bocba_v2.py >> "reportes_bocba\log_automatizacion.txt" 2>&1

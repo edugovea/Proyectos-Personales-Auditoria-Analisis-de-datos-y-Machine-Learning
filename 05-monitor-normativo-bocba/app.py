@@ -36,12 +36,15 @@ CARPETA = mon.CARPETA   # la misma que usa el monitor
 # --- Automatizacion (Windows Task Scheduler) ---
 TASK_NAME = "MonitorBOCBA_Diario"
 BAT_AUTO = DIR_PROY / "automatizar_bocba.bat"
-# Como termino la ultima corrida, segun el codigo que guarda Windows. Los dos ultimos
-# no son un resultado. Cualquier otro codigo es una falla.
+# Como termino la ultima corrida, segun el codigo que guarda Windows. Los cuatro ultimos
+# no son un resultado (constantes SCHED_S_TASK_* de Microsoft). Cualquier otro codigo es
+# una falla.
 RESULTADOS = {"0": "Última corrida: {}, terminó bien.",
               "": "No se pudo saber cómo terminó la última corrida.",
               "267009": "Está corriendo ahora.",
-              "267011": "Todavía no corrió."}
+              "267011": "Todavía no corrió.",
+              "267008": "Lista para la próxima corrida.",
+              "267045": "Está por empezar."}
 
 
 def hay_programador():
@@ -58,8 +61,9 @@ def _schtasks(args):
 
 def estado_automatizacion():
     """Devuelve (estado, proxima, ultima, resultado) de la tarea diaria del monitor.
-    El estado es "activa", "deshabilitada" o "" si la tarea no existe; el resultado,
-    el codigo con que termino la ultima corrida ("0" si termino bien)."""
+    El estado es "activa", "deshabilitada", "sin datos" si existe pero Windows no la
+    informa, o "" si no existe; el resultado, el codigo con que termino la ultima
+    corrida ("0" si termino bien)."""
     r = _schtasks(["/Query", "/TN", TASK_NAME, "/XML"])
     if r.returncode != 0:
         return "", "", "", ""
@@ -69,7 +73,9 @@ def estado_automatizacion():
         return "deshabilitada", "", "", ""
     # Por posicion y no por nombre: los titulos tambien cambian con el idioma.
     r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH", "/V"])
-    campos = [c.strip('"') for c in r.stdout.strip().split('","')] + [""] * 7
+    campos = [c.strip('"') for c in r.stdout.strip().split('","')]
+    if r.returncode != 0 or len(campos) < 7:
+        return "sin datos", "", "", ""
     return "activa", campos[2], campos[5], campos[6]
 
 
@@ -728,14 +734,21 @@ with st.sidebar:
     fallo = resultado not in RESULTADOS
     if fallo:
         st.error(f"La última búsqueda automática ({ultima}) **no terminó bien**: puede "
-                 "faltar el boletín de ese día.\n\nEl motivo suele estar al final de "
-                 "`reportes_bocba/log_automatizacion.txt`.")
+                 "faltar el boletín de ese día, o una parte.\n\nEl motivo suele estar al "
+                 "final de `reportes_bocba/log_automatizacion.txt`."
+                 # El monitor falla con 1. Otro codigo puede ser de Windows.
+                 + ("" if resultado == "1" else
+                    f"\n\nWindows informó el código {resultado}: si no llegó a "
+                    "iniciarla, ese archivo no tiene el motivo."))
     with solapa("Automatizar", ":material/smart_toy:"):
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
                     "Programador de tareas. El resto del tablero funciona igual.")
-        elif estado == "activa":
-            if fallo:
+        elif estado in ("activa", "sin datos"):
+            if estado == "sin datos":
+                st.warning("La tarea diaria existe, pero no se pudo consultar en Windows: "
+                           "no se sabe cuándo corre ni cómo terminó la última vez.")
+            elif fallo:
                 st.warning("Activada, pero la última corrida falló.\n\nPróxima "
                            f"ejecución: **{proxima}**")
             else:

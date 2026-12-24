@@ -150,12 +150,31 @@ class TableroTest(unittest.TestCase):
                 self.assertIn("Desactivar automatización", [b.label for b in at.button])
 
     def test_una_tarea_recien_activada_o_en_curso_no_es_una_falla(self):
-        for codigo, texto in (("267011", "Todavía no corrió"), ("267009", "corriendo")):
+        for codigo, texto in (("267011", "Todavía no corrió"), ("267009", "corriendo"),
+                              ("267045", "por empezar"), ("267008", "Lista")):
             with self.subTest(codigo):
                 at = self.tarea(True, "19/12/2026 07:00:00", "30/11/1999 0:00:00", codigo)
                 self.assertTrue(any("Activada" in x.value for x in at.success))
                 self.assertTrue(any(texto in c.value for c in at.caption))
                 self.assertFalse(any("1999" in x.value for x in [*at.caption, *at.error]))
+
+    # El registro lo escribe el monitor: si Windows no llego a iniciarlo, no dice nada.
+    def test_si_windows_no_la_pudo_iniciar_muestra_el_codigo(self):
+        for codigo, se_ve in (("-2147020576", True), ("1", False)):
+            with self.subTest(codigo):
+                at = self.tarea(True, "19/12/2026 07:00:00", resultado=codigo)
+                self.assertEqual(any(codigo in e.value and "iniciarla" in e.value
+                                     for e in at.error), se_ve)
+
+    def test_si_windows_no_contesta_no_dice_que_esta_activada(self):
+        self.run_mock.side_effect = lambda args, **_: mock.Mock(
+            returncode=0 if "/XML" in args else 1, stderr="",
+            stdout="<Enabled>true</Enabled>" if "/XML" in args else "")
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        at = self.abrir()
+        self.assertFalse(any("Activada" in x.value for x in at.success))
+        self.assertTrue(any("no se pudo consultar" in w.value for w in at.warning))
+        self.assertIn("Desactivar automatización", [b.label for b in at.button])
 
     def test_si_windows_no_informa_el_resultado_lo_dice(self):
         at = self.tarea(True, "19/12/2026 07:00:00", resultado="")
@@ -330,7 +349,8 @@ class TableroTest(unittest.TestCase):
     def simular_boletin(self, falla=()):
         """La API devuelve el N° 7500, con dos normas."""
         with fitz.open() as doc:
-            doc.new_page().insert_text((72, 72), "se aprueba el plan de ciberseguridad")
+            doc.new_page().insert_text(
+                (72, 72), ["se aprueba el plan de ciberseguridad del organismo"] * 3)
             contenido = doc.tobytes()
         crudo = {"boletin": {"numero": 7500, "fecha_publicacion": "10/12/2026"},
                  "normas": [{"id_norma": i, "nombre": f"R {i}", "sumario": "Prueba",

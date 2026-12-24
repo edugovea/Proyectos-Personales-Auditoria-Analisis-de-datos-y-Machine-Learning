@@ -178,10 +178,20 @@ REINTENTOS = 2        # reintentos ante errores 5xx / red intermitente
 # Solo las ALTA: guardar todo ocupaba unos 93 MB por boletin. Para analizar no
 # hace falta, porque el texto queda en cache_pdf/.
 NIVELES_A_GUARDAR = ("ALTA",)
-# Con menos letras que esto, una norma o un anexo se consideran sin texto legible:
-# muchos escaneos solo traen escrito el titulo ("ANEXO I"). La norma mas corta de
-# las 7.196 que hay en cache tiene 465.
-MIN_LETRAS = 30
+# Con menos caracteres propios que esto, se consideran sin texto legible: muchos
+# escaneos solo traen escrito el titulo o la firma. Medido sobre 7.196 normas y 2.927
+# anexos: la norma mas corta tiene 192, y los 3 anexos que hay entre 30 y 200 son
+# solo la firma o el titulo.
+MIN_TEXTO_NORMA = 100
+MIN_TEXTO_ANEXO = 200
+# Lo que el Boletin imprime en cada pagina (encabezado, lema del anio, puntos y pie).
+# Un escaneo tambien lo trae: si se contara, pareceria leido.
+PLANTILLA = [re.compile(p) for p in (
+    r"Gobierno\s+de\s+la\s+Ciudad\s+Autónoma\s+de\s+Buenos\s+Aires",
+    r"[“\"]\s*20\d\d\s*[-–][^”\"]{5,220}[”\"]",
+    r"[….]{4,}",
+    r"Boletín\s+Oficial\s+de\s+la\s+Ciudad\s+Autónoma\s+de\s+Buenos\s+Aires"
+    r"\s*-\s*Nro\s*\d+\s*-\s*\d\d/\d\d/\d{4}")]
 
 
 # ----------------------------------------------------------------------
@@ -476,8 +486,11 @@ def guardar_normativa(session, doc_id, info, relevancia, carpeta_dia):
     return creados, faltan
 
 
-def _legible(paginas):
-    return len("".join("".join(paginas).split())) >= MIN_LETRAS
+def _legible(paginas, minimo):
+    texto = " ".join(paginas)
+    for parte in PLANTILLA:
+        texto = parte.sub(" ", texto)
+    return len("".join(texto.split())) >= minimo
 
 
 def descargar_texto(session, doc_id, info):
@@ -1682,14 +1695,15 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
         estado = "analizado"
         if "Norma" in fallos:
             estado = "fallido"
-        elif not _legible(texto.get("Norma", [])):
+        elif not _legible(texto.get("Norma", []), MIN_TEXTO_NORMA):
             estado = "sin_texto"
             res_dia["normas_sin_texto"].append({"doc_id": doc_id, "cita": cita})
 
-        # La norma se lee bien pero un anexo no tiene texto: sin este aviso
+        # Un anexo no tiene texto, se lea o no la norma: sin este aviso
         # parecia revisado.
         ilegibles = [n for n, paginas in texto.items()
-                     if n != "Norma" and n not in fallos and not _legible(paginas)]
+                     if n != "Norma" and n not in fallos
+                     and not _legible(paginas, MIN_TEXTO_ANEXO)]
         if ilegibles:
             res_dia["anexos_sin_texto"].append(
                 {"doc_id": doc_id, "cita": cita, "fuentes": ilegibles})
@@ -1851,6 +1865,7 @@ def main():
     informe = armar_informe([procesar_dia(session, fecha, keywords_norm)
                              for fecha in fechas])
     n_error = sum(1 for d in informe["dias"] if d.get("error"))
+    incompleto = any(d.get("docs_fallidos") for d in informe["dias"])
 
     # Los PDF llevan el mismo tag que el reporte: tampoco pisan a los buenos.
     pedido = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")
@@ -1949,7 +1964,9 @@ def main():
                   f"ABIERTO en el visor de PDF. Cerralo y volve a correr "
                   f"el monitor (el resto se genero igual).")
 
-    return 1 if n_error else 0
+    # Con 0, la tarea diaria figura como "terminó bien": no alcanza con que la API
+    # haya respondido, tambien hay que haber leido todos los documentos.
+    return 1 if n_error or incompleto else 0
 
 
 if __name__ == "__main__":
