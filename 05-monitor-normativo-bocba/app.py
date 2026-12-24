@@ -466,11 +466,12 @@ def _numeros(nros):
     return {n for nro in nros for n in re.findall(r"\d+", str(nro or ""))}
 
 
-def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None):
+def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None, ocultas=(0, 0)):
     """
     Reconstruye la estructura que espera generar_pdf_gacetilla, ya filtrada.
     elegidas: indices de las filas que entran (las fechas quedan todas, porque
     el periodo revisado es el mismo).
+    ocultas: (normas que los filtros dejaron afuera, cuantas de ellas son ALTA).
     """
     dias_map, nros = {}, {}
     for idx, row in fdf.iterrows():
@@ -484,7 +485,7 @@ def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None):
             for f, hs in sorted(dias_map.items(),
                                 key=lambda d: mon.leer_fecha(d[0]) or date.min)]
     return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias,
-            "avisos": list(avisos)}
+            "avisos": list(avisos), "ocultas": ocultas}
 
 
 @st.cache_data(show_spinner=False)
@@ -734,20 +735,22 @@ with st.sidebar:
     fallo = resultado not in RESULTADOS
     if fallo:
         st.error(f"La última búsqueda automática ({ultima}) **no terminó bien**: puede "
-                 "faltar el boletín de ese día, o una parte.\n\nEl motivo suele estar al "
+                 "faltar el boletín de ese día, una parte o un PDF.\n\nEl motivo suele estar al "
                  "final de `reportes_bocba/log_automatizacion.txt`."
                  # El monitor falla con 1. Otro codigo puede ser de Windows.
                  + ("" if resultado == "1" else
                     f"\n\nWindows informó el código {resultado}: si no llegó a "
                     "iniciarla, ese archivo no tiene el motivo."))
+    if estado == "sin datos":
+        st.warning("La búsqueda diaria existe, pero no se pudo consultar en Windows: "
+                   "no se sabe cuándo corre ni cómo terminó la última vez.")
     with solapa("Automatizar", ":material/smart_toy:"):
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
                     "Programador de tareas. El resto del tablero funciona igual.")
         elif estado in ("activa", "sin datos"):
             if estado == "sin datos":
-                st.warning("La tarea diaria existe, pero no se pudo consultar en Windows: "
-                           "no se sabe cuándo corre ni cómo terminó la última vez.")
+                st.caption("Windows no informa el estado de la tarea.")
             elif fallo:
                 st.warning("Activada, pero la última corrida falló.\n\nPróxima "
                            f"ejecución: **{proxima}**")
@@ -935,6 +938,9 @@ if AVISOS:
 f = df.copy()
 if desde and hasta:
     f = f[f["fecha_dt"].between(desde, hasta)]
+if nro_bol.strip():
+    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False, regex=False)]
+del_periodo = f     # las fechas y el boletin dicen que se mira; el resto esconde normas
 if niveles:
     f = f[f["relevancia"].isin(niveles)]
 if etiquetas_sel:
@@ -944,12 +950,12 @@ if palabra:
     f = f[f["cita"].apply(lambda x: p in mon.norm(x))
           | f["descripcion"].apply(lambda x: p in mon.norm(x or ""))
           | f["etiquetas"].apply(lambda lst: any(p in mon.norm(e) for e in lst))]
-if nro_bol.strip():
-    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False, regex=False)]
 if anexo_f == "Con Anexo":
     f = f[f["anexo"]]
 elif anexo_f == "Sin Anexo":
     f = f[~f["anexo"]]
+fuera = del_periodo.loc[~del_periodo.index.isin(f.index), "relevancia"]
+OCULTAS = (len(fuera), int((fuera == "ALTA").sum()))
 
 f = f.sort_values(by=["relevancia", "score"],
                   key=lambda s: s.map(ORDEN_REL) if s.name == "relevancia" else -s)
@@ -1186,7 +1192,7 @@ else:
     # Los PDF se arman recien al tocar el boton: con un mes de boletines tardan
     # mas de 10 segundos, y antes se rehacian con cada cambio de filtro.
     def informe_f():
-        return informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS)
+        return informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, ocultas=OCULTAS)
 
     c_gace.download_button("Gacetilla completa", icon=":material/download:",
                            data=lambda: generar_gacetilla_bytes(informe_f()),
@@ -1202,7 +1208,7 @@ else:
     cambios = (len(altas - elegidas), len(elegidas - altas))
 
     def reducida():
-        informe = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, elegidas)
+        informe = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, elegidas, OCULTAS)
         return generar_reducida_bytes(informe, cambios if any(cambios) else None)
 
     c_inst.download_button("Edición reducida", icon=":material/download:",

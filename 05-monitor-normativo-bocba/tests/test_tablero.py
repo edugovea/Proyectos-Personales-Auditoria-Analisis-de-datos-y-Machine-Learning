@@ -174,6 +174,9 @@ class TableroTest(unittest.TestCase):
         at = self.abrir()
         self.assertFalse(any("Activada" in x.value for x in at.success))
         self.assertTrue(any("no se pudo consultar" in w.value for w in at.warning))
+        # Fuera del panel, que arranca cerrado: adentro no se veia.
+        self.assertFalse(any("no se pudo consultar" in w.value
+                             for s in self.solapas(at) for w in s.warning))
         self.assertIn("Desactivar automatización", [b.label for b in at.button])
 
     def test_si_windows_no_informa_el_resultado_lo_dice(self):
@@ -470,6 +473,31 @@ class TableroTest(unittest.TestCase):
         self.assertIn("Ley N° 7002", texto)
         self.assertIn("Resolución N° 3/X/26", texto)
         self.assertIn("1 quitadas y 1 agregadas", texto)
+
+    def test_sin_filtros_la_reducida_no_habla_de_filtros(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(3, "Resolución N° 3/X/26")])
+        texto = self.reducida(self.abrir())
+        self.assertNotIn("filtros", texto)
+        self.assertIn("Sin normas de relevancia alta en el período analizado", texto)
+
+    def test_los_pdf_dicen_cuantas_normas_oculta_un_filtro(self):
+        self.reporte("a", "2026-07-06T10:00:00", [
+            hallazgo(1, "Ley N° 7001"), hallazgo(2, "Ley N° 7002"),
+            hallazgo(3, "Resolución N° 3/X/26")])
+        self.reporte("b", "2026-07-06T10:00:00", [hallazgo(4, "Ley N° 7003")],
+                     fecha="07/07/2026", nro_boletin="7404")
+        def pdf_con(etiqueta, valor):
+            at = self.abrir(boletin="7403")
+            campo = next(p for p in at.button_group if p.label == etiqueta)
+            campo.set_value(valor)
+            at.run()
+            return self.reducida(at)
+        # Elegir un boletin no es esconder normas: la Ley 7003 es de otro.
+        self.assertNotIn("Armada con filtros", self.reducida(self.abrir(boletin="7403")))
+        self.assertIn("quedaron afuera 2 normas detectadas en las fechas elegidas, 2 de "
+                      "relevancia ALTA", pdf_con("Relevancia", ["BAJA"]))
+        self.assertIn("quedó afuera 1 norma detectada en las fechas elegidas, ninguna de "
+                      "relevancia ALTA", pdf_con("Relevancia", ["ALTA"]))
 
     # --- panel de filtros ---------------------------------------------------
     def solapas(self, at):
