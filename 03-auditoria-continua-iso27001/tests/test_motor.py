@@ -2,7 +2,7 @@
 # tests/test_motor.py  -  Tests del motor de deteccion (ISO-29)
 # ------------------------------------------------------------
 # Validan las dos promesas del proyecto:
-#   1) el motor detecta TODAS las violaciones reales (sin falsos negativos),
+#   1) el motor detecta TODOS los casos inyectados (sin falsos negativos),
 #   2) y NO marca el ruido legitimo (sin falsos positivos).
 # Ademas: conteos por anomalia, idempotencia, inmutabilidad de findings,
 # bitacora de cambios de estado, carga de hallazgos a mano, permisos del
@@ -87,7 +87,7 @@ def test_el_motor_acierta_con_cualquier_semilla(motor, semilla):
 
 
 def test_motor_sin_falsos_negativos(motor):
-    # No se le escapa ninguna violacion real
+    # No se le escapa ningun caso inyectado
     assert motor.falsos_negativos() == 0
 
 
@@ -431,6 +431,8 @@ IP_BATCH = "10.10.0.77"
     ("ingresa desde la red de procesos: es un servicio", {"event_type": "login", "source_ip": IP_BATCH}, 0),
     ("lo mismo, con la IP escrita con su mascara",
      {"event_type": "login", "source_ip": IP_BATCH + "/24"}, 0),
+    ("lo mismo, con una mascara mas ancha que la red",
+     {"event_type": "login", "source_ip": IP_BATCH + "/16"}, 0),
     ("se cierra su sesion: no es una accion de la persona", {"event_type": "logout"}, 0),
 ])
 def test_a1_y_a6_toda_accion_de_un_ex_empleado(motor, descripcion, evento, es_hallazgo):
@@ -476,6 +478,8 @@ def evidencia_a2(tx, momento, ip):
     ("desde la oficina: es hallazgo", "192.168.10.50", True),
     ("desde la red de procesos automaticos: no es hallazgo", IP_BATCH, False),
     ("lo mismo, con la IP escrita con su mascara", IP_BATCH + "/24", False),
+    ("lo mismo, con una mascara mas ancha que la red", IP_BATCH + "/16", False),
+    ("otra red, con una mascara que abarca a las dos: es hallazgo", "10.10.1.77/16", True),
     ("sin IP registrada: es hallazgo, pudo ser una persona", None, True),
 ])
 def test_a2_ingreso_de_madrugada_segun_la_ip(motor, descripcion, ip, esperado):
@@ -491,8 +495,8 @@ def test_a2_ingreso_de_madrugada_segun_la_ip(motor, descripcion, ip, esperado):
     ("2026-01-13 07:59:59", "antes de las 08:00"),
     ("2026-01-13 08:00:00", None),
     ("2026-01-13 18:14:59", None),
-    ("2026-01-13 18:15:00", "despues de las 18:15"),
-    ("2026-01-13 19:59:59", "despues de las 18:15"),
+    ("2026-01-13 18:15:00", "desde las 18:15"),
+    ("2026-01-13 19:59:59", "desde las 18:15"),
     ("2026-01-13 20:00:00", "horario nocturno"),
     ("2026-01-17 10:00:00", "fin de semana"),
 ])
@@ -525,12 +529,24 @@ def test_un_evento_no_se_carga_sin_decir_si_salio_bien(motor):
         assert not tx.falta_un_dato(alta.format(", success", ", false"))   # control positivo
 
 
-def test_la_evidencia_escribe_la_fecha_siempre_igual(motor):
+# Con el motor completo o con una regla suelta, que el duenio de la base puede correr.
+@pytest.mark.parametrize("corrida", ["SELECT * FROM ejecutar_auditoria();", "SELECT detectar_a3();"])
+def test_la_evidencia_escribe_la_fecha_siempre_igual(motor, corrida):
     # Cada sesion elige como ve las fechas: 15/01 y 01/15 quedaban en la evidencia,
     # que despues no se puede corregir.
     with motor.transaccion_descartable() as tx:
         evento = tx.cambio_a_admin_sin_ticket()
         tx.cur.execute("SET LOCAL datestyle = 'SQL, DMY';")
-        tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
+        tx.cur.execute(corrida)
         evidencia = tx.scalar("SELECT evidencia FROM findings WHERE event_id=%s;", (evento,))
     assert evidencia.endswith("2026-01-15 10:00:00")
+
+
+def test_todas_las_reglas_fijan_el_formato_de_la_fecha(motor):
+    # Se buscan por nombre: una regla nueva sin fijarlo hace fallar este test.
+    with motor.transaccion_descartable() as tx:
+        tx.cur.execute("SELECT proname, proconfig FROM pg_proc "
+                       "WHERE proname LIKE 'detectar_a%' OR proname = 'ejecutar_auditoria';")
+        reglas = dict(tx.cur.fetchall())
+    assert len(reglas) == 7
+    assert [r for r, ajustes in reglas.items() if "DateStyle=iso, dmy" not in (ajustes or [])] == []

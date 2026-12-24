@@ -54,7 +54,7 @@ def cargar_dataset(cur, semilla=config.SEED):
     """Vacia las tablas y carga el dataset de esa semilla, sin confirmar.
 
     Quien llama decide si confirma (main) o deshace (los tests).
-    Devuelve (usuarios, eventos, cantidad de violaciones esperadas).
+    Devuelve (usuarios, eventos, cantidad de hallazgos esperados).
     """
     rng, usuarios = generar_usuarios(semilla)
     db.limpiar_tablas(cur)
@@ -76,14 +76,16 @@ def main():
     finally:
         conn.close()
 
-    n_viol = sum(1 for e in eventos if e.get("anomaly_code"))
+    n_casos = sum(1 for e in eventos if e.get("anomaly_code"))
+    n_intentos = sum(1 for e in eventos if e.get("anomaly_code") in ("A5", "A6"))
     print("Dataset generado e insertado correctamente.")
     print(f"  usuarios           : {len(usuarios)}")
     print(f"  eventos de acceso  : {len(eventos)}")
-    print(f"  violaciones reales : {n_viol}  (expected_findings: {n_expected})")
+    print(f"  casos inyectados   : {n_casos}  ({n_casos - n_intentos} incumplimientos y "
+          f"{n_intentos} intentos rechazados; expected_findings: {n_expected})")
 
     if resumen:
-        print("\nDesglose de violaciones por anomalia (ground truth):")
+        print("\nDesglose de casos por regla (ground truth):")
         for code in config.REGLAS_DETECCION:
             n = sum(1 for e in eventos if e.get("anomaly_code") == code)
             regla = config.REGLAS_DETECCION[code]

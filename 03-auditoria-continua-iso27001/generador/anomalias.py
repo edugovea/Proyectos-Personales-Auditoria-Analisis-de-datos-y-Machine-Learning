@@ -2,7 +2,7 @@
 # Generador - Inyeccion de anomalias con ruido (ISO-8 a ISO-11)
 # ------------------------------------------------------------
 # Por cada anomalia se inyectan:
-#   - VIOLACIONES reales   -> llevan anomaly_code (van a expected_findings).
+#   - VIOLACIONES          -> llevan anomaly_code (van a expected_findings).
 #   - RUIDO legitimo/ambiguo -> anomaly_code=None (NO va a expected_findings).
 # El motor de deteccion (EPIC 3) debe encontrar TODAS las violaciones y
 # NINGUN caso de ruido. Las reglas estan en config.REGLAS_DETECCION.
@@ -94,7 +94,7 @@ def inyectar_a2(rng: random.Random, usuarios):
             "anomaly_code": "A2", "note": nota,
         })
 
-    # RUIDO 1: login dentro de la tolerancia de cierre (18:01-18:15).
+    # RUIDO 1: login dentro de la tolerancia de cierre (18:01-18:14).
     for u in rng.sample(negocio, min(config.N_RUIDO_A2_TOLERANCIA, len(negocio))):
         eventos.append({
             "user_id": u["user_id"],

@@ -17,7 +17,7 @@ PERIODO_FIN    = date(2025, 3, 31)   # 90 dias, ~64 dias habiles
 # --- Horario laboral (base de la regla A2) ----------------------------------
 HORA_LABORAL_INICIO   = 8    # 08:00 inclusive
 HORA_LABORAL_FIN      = 18   # 18:00
-TOLERANCIA_CIERRE_MIN = 15   # gracia hasta 18:15 -> no es hallazgo (caso ambiguo)
+TOLERANCIA_CIERRE_MIN = 15   # gracia hasta 18:14:59; a las 18:15:00 ya es hallazgo
 
 # --- Poblacion de usuarios --------------------------------------------------
 N_USUARIOS = 60
@@ -52,7 +52,7 @@ N_TRANSACCIONES_NORMALES = 120
 # Cambios de rol legitimos (con ticket de aprobacion).
 N_ROLE_CHANGES_NORMALES = 8
 
-# --- Conteos de ANOMALIAS (violaciones reales -> expected_findings) ----------
+# --- Conteos de ANOMALIAS (16 incumplimientos y 6 intentos -> expected_findings)
 N_VIOL_A1 = 4   # acceso post-baja
 N_VIOL_A2 = 5   # horario anomalo (usuario de negocio)
 N_VIOL_A3 = 3   # escalamiento a admin sin ticket
@@ -63,7 +63,7 @@ N_VIOL_A6 = 3   # intento RECHAZADO de login de un usuario dado de baja
 # --- Conteos de RUIDO (casos legitimos/ambiguos -> NO van a expected) --------
 N_RUIDO_A1_ULTIMO_DIA = 2   # login el ultimo dia de trabajo (la baja, o el viernes anterior)
 N_RUIDO_A1_BATCH      = 3   # evento post-baja desde IP batch (proceso legitimo)
-N_RUIDO_A2_TOLERANCIA = 3   # login 18:01-18:15 (dentro de la gracia)
+N_RUIDO_A2_TOLERANCIA = 3   # login 18:01-18:14 (dentro de la gracia)
 N_RUIDO_A2_IT_24X7    = 3   # usuario IT accediendo fin de semana / de noche
 N_RUIDO_A3_CON_TICKET = 3   # role_change a admin CON ticket valido
 N_RUIDO_A3_SUPERVISOR = 2   # role_change a supervisor sin ticket (no es escalamiento a admin)
@@ -98,7 +98,7 @@ REGLAS_DETECCION = {
         "severidad": "Media",
         "descripcion": (
             "Horario anomalo: login exitoso fuera de la ventana laboral "
-            "(08:00 a 18:15, con 15 min de tolerancia) o en fin de semana. "
+            "(desde las 08:00 y antes de las 18:15, con 15 min de tolerancia) o en fin de semana. "
             "Se EXCLUYEN el departamento IT, con acceso autorizado 24x7, y el "
             "login desde el rango de IP batch (10.10.0.0/24). Un login sin IP "
             "registrada NO se excluye."
