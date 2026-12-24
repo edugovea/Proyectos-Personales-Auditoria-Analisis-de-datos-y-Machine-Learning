@@ -94,7 +94,7 @@ class PdfTest(unittest.TestCase):
                     datos = {**informe(relevancia=relevancia), "ocultas": (3, 2)}
                     texto, _, _ = self.generar(generador, datos)
                     self.assertIn("Armada con filtros: quedaron afuera 3 normas detectadas "
-                                  "en las fechas elegidas, 2 de relevancia ALTA", texto)
+                                  "en las fechas o el boletín elegidos, 2 de relevancia ALTA", texto)
                     self.assertNotIn("Sin normas de relevancia alta en el período", texto)
                     texto, _, _ = self.generar(generador, informe(relevancia=relevancia))
                     self.assertNotIn("filtros", texto)

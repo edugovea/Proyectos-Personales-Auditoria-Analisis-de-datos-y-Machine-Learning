@@ -43,13 +43,14 @@ trade-off aceptable cuando revisar una falsa alarma es más barato que perder un
 
 ### 2.1 Control de textos repetidos (*leakage*)
 
-Muchas reseñas son textos cortos que se repiten ("Ótimo", "Bom"): el 13,8% de los textos
-del test aparece idéntico en entrenamiento. Si eso inflara el resultado, el modelo estaría
+Muchas reseñas son textos cortos que se repiten ("Ótimo", "Bom"): el 16,8% de los textos
+del test también aparece en entrenamiento, sin distinguir mayúsculas. Si eso inflara el resultado, el modelo estaría
 "recordando" textos en lugar de generalizar. Para descartarlo se repitió el entrenamiento
 con una **partición agrupada por texto** (ningún comentario, en minúsculas, queda a la vez
 en entrenamiento y en prueba): con 10 semillas, el accuracy va de 0,921 a 0,935 (media
-0,927), igual que el 0,926 de la partición original. Los textos repetidos no inflan el
-resultado.
+0,927; en la partición original, 0,926) y el recall de la clase negativa, de 0,928 a 0,949
+(media 0,940; en la original, 0,945). Los textos repetidos no inflan el resultado del modelo
+lineal. En BERTimbau no se midió.
 
 ## 3. Análisis de errores
 
@@ -59,16 +60,17 @@ Total de errores en test: **556** (7,4% del conjunto).
 - **Quejas no detectadas** (real negativo / predicho positivo): 120 — **22%**
 
 Se categorizó una muestra aleatoria de 30 errores (`random_state=42`), con ayuda de
-una IA para la lectura en portugués (ver limitaciones en la sección 5):
+una IA para la lectura en portugués (ver limitaciones en la sección 5). Las citas de este informe
+son fragmentos copiados tal cual, no siempre la reseña entera; `[…]` marca un corte en el medio:
 
 | Patrón | Casos | % | Descripción |
 |---|---|---|---|
 | Reseña mixta / concesiva | 10 | 33% | Elogio + queja unidos por "mas", "porém", "apesar de", "só não dei nota máxima". El modelo lineal suma pesos de palabras positivas y negativas sin entender que la conjunción invierte o matiza lo que sigue. |
-| Etiqueta ruidosa | 6 | 20% | El texto contradice al puntaje: "O produto ainda não chegou" con 4-5★, "o anel ficou apertado, como faço para trocar" con puntaje alto. El cliente puntúa su satisfacción global o al vendedor, no lo que escribió. |
-| Queja logística separada del producto | 5 | 17% | El cliente distingue entre la tienda y el correo ("a empresa falida 'correios' falhou, prejudicando a loja e o cliente" — con puntaje alto). El modelo no puede separar a quién va dirigida la queja. |
-| Negatividad implícita | 4 | 13% | Quejas sin vocabulario negativo fuerte ("Toalhas super finas", "não sei se voltarei a usar esse site") o con palabras fuera del vocabulario TF-IDF ("Descosturou logo que abri"). |
-| Neutral / sin opinión todavía | 2 | 7% | "Recebi, porém ainda não testei". No hay sentimiento que clasificar. |
-| Portugués coloquial / typos | 1 | 3% | "Olá BOM DIA Ñ recebir meus pididos" — las variantes ortográficas no existen en el vocabulario de entrenamiento. |
+| Etiqueta ruidosa | 6 | 20% | El texto contradice al puntaje: "O produto ainda não chegou" con 4★, "O anel ficou apertado […] Como faço para trocar" con 4★. El cliente puntúa su satisfacción global o al vendedor, no lo que escribió. |
+| Queja logística separada del producto | 5 | 17% | El cliente distingue entre la tienda y el correo ("Mais uma vez a empresa falida 'correios' falhou na entrega, prejudicando assim a loja e o cliente" — con 5★). El modelo no puede separar a quién va dirigida la queja. |
+| Negatividad implícita | 4 | 13% | Quejas sin vocabulario negativo fuerte ("Toalhas super finas", "não sei se voltarei a usar esse site") o con palabras fuera del vocabulario TF-IDF ("Descosturou logo que abri o pacote"). |
+| Neutral / sin opinión todavía | 2 | 7% | "Acabei de receber os dois cartuchos […], porém ainda nao testei". No hay sentimiento que clasificar. |
+| Portugués coloquial / typos | 1 | 3% | "Olá BOM DIA Ñ recebir meus pididos" — "pididos" no está en el vocabulario del modelo y "Ñ" (por "não") se descarta por tener una sola letra. "recebir", en cambio, sí está. |
 | Texto basura | 1 | 3% | "FBFHJJKLI\ZXDAd" — inclasificable para cualquier modelo. |
 | Error genuino sin patrón | 1 | 3% | Reseña claramente positiva mal clasificada, probablemente por negaciones ("não fica com gosto"). |
 
@@ -81,10 +83,10 @@ a un aspecto (el envío, el vendedor, una parte faltante). En varios casos el mo
 leyó el texto *mejor que la etiqueta*. Es una estimación gruesa: con una muestra de 30, el
 intervalo de confianza del 95% va de 17% a 48% (Wilson).
 
-Hay además ruido de etiqueta que se puede verificar sin muestrear: **63 textos idénticos
-aparecen con estrellas opuestas** (por ejemplo, "Bom": 149 reseñas positivas y 7 negativas).
-Suman 1.284 reseñas, de las cuales 83 (0,22% del total) contradicen a la mayoría de su mismo
-texto. En el test, 14 de los 556 errores caen sobre esos textos: para ellos no existe una
+Hay además ruido de etiqueta que se puede verificar sin muestrear: **67 textos
+aparecen con estrellas opuestas**, sin distinguir mayúsculas ni espacios en los bordes (por ejemplo, "Bom": 264 reseñas
+positivas y 15 negativas). Suman 2.523 reseñas, de las cuales 100 (0,27% del total) contradicen
+a la mayoría de su mismo texto. En el test, 18 de los 556 errores caen sobre esos textos: para ellos no existe una
 respuesta correcta que el modelo pueda aprender del texto.
 
 Implicancia de auditoría: cualquier métrica reportada sobre este dataset tiene un piso
@@ -94,8 +96,8 @@ sería sospechoso.
 ### 3.2 Límite estructural del modelo lineal
 
 El patrón dominante (reseñas mixtas, 33%) es exactamente el caso donde un modelo de
-bolsa de palabras no puede mejorar: entender que "chegou no prazo, **porém** veio
-faltando peças" es negativo requiere procesar el orden y la estructura de la frase,
+bolsa de palabras no puede mejorar: entender que "Chegou no prazo estipulado. **Porém**
+veio faltando umas peças pequenas" es negativo requiere procesar el orden y la estructura de la frase,
 no solo qué palabras contiene. Este es el argumento empírico para comparar contra un
 transformer (BERTimbau), que sí modela contexto.
 
@@ -133,10 +135,10 @@ Sobre los 556 errores del modelo lineal:
   resuelve: es una hipótesis, no un resultado.
 - **253 errores (46%) persisten en ambos modelos.** Entre los 20 que muestra el notebook
   (sección 8; no es una muestra aleatoria) hay de todo: quejas con puntaje alto
-  ("Recebi a máscara com trincas, como faço para reclamar?"), texto no informativo
+  ("Recebi a máscara com trincas no acrílico frontal, como faço para reclamar?"), texto no informativo
   ("Sem comentários" etiquetado positivo) o basura, pero también reseñas mixtas que
   ninguno de los dos modelos resuelve ("Chegou no prazo estipulado. Porém veio
-  faltando umas peças…", etiquetada negativa). Cuando el texto y la etiqueta se
+  faltando umas peças pequenas", etiquetada negativa). Cuando el texto y la etiqueta se
   contradicen, un modelo que lee el texto no puede acertar la etiqueta; pero no todo lo
   que persiste es ruido. Por eso estos casos (~3,4% del test) son un **techo
   aproximado** del ruido de etiquetado, observado con dos modelos, no una medición.
@@ -161,7 +163,14 @@ hasta llegar a la precisión de BERTimbau:
 
 Con la misma proporción de falsas alarmas, BERTimbau detecta 14 puntos más de quejas. El
 corte se buscó sobre el mismo test, así que la cifra del lineal es la mejor posible para esa
-precisión.
+precisión **en esta partición**.
+
+Es una sola partición, y el resultado depende de cuál toca. En otras 10 al azar, el lineal
+detectó entre el 79% y el 85% de las quejas con esa misma precisión (promedio 82%). BERTimbau no
+se midió en esas otras, porque hay que volver a entrenarlo en GPU cada vez. La ventaja de 14
+puntos es la de la partición publicada, que para el lineal fue peor que las otras 10. La ventaja
+promedio no se conoce: puede ser menor, igual o mayor. También en esas 10 el corte se buscó sobre
+el mismo test, lo que favorece al lineal.
 
 La ventaja aparente del lineal **viene de la ponderación de clases, no del tipo de modelo**.
 Se midió entrenando el mismo modelo lineal sin pesos:
@@ -185,6 +194,10 @@ modelo lineal es defendible, sabiendo que su 0.94 de recall se paga con más fal
 ## 5. Limitaciones y sesgos
 
 - **Etiquetado por estrellas:** proxy imperfecto del sentimiento del texto (ver 3.1).
+- **Reseñas repetidas y vacías:** 281 de las 37.420 repiten la misma reseña en otro pedido, y 93
+  de las 7.484 de prueba (1,2%) también están en entrenamiento. Otras 26 están en blanco
+  (solo espacios o saltos de línea), 2 de ellas en la prueba. No se sacaron. Sin todas ellas, el recall medio del modelo lineal en 10
+  particiones es 0,944, contra 0,941 con ellas. En BERTimbau no se midió.
 - **Descarte de 3★:** simplifica el problema binario pero elimina justo los casos
   ambiguos; el modelo no está preparado para reseñas tibias.
 - **Solo reseñas con texto:** la mayoría de las reseñas de Olist no tienen comentario;
@@ -213,7 +226,8 @@ modelo lineal es defendible, sabiendo que su 0.94 de recall se paga con más fal
    dos modelos probados. Entre los que persisten hay etiquetas ruidosas, pero también
    reseñas mixtas que ninguno resuelve.
 4. **BERTimbau es el mejor modelo:** con la misma precisión (0.91) detecta el 92% de las
-   quejas, contra el 78% del lineal. La razón para elegir el lineal es el costo (entrena
+   quejas, contra el 78% del lineal. Es el resultado de una partición: en otras la ventaja puede
+   ser distinta (ver 4.2). La razón para elegir el lineal es el costo (entrena
    en segundos y no necesita GPU), no la calidad de detección.
 
 **Extensión posible:** re-etiquetar a mano una muestra para medir la concordancia

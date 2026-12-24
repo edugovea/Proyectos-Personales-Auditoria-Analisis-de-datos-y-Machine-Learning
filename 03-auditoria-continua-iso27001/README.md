@@ -188,8 +188,9 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
   * Pasar a `supervisor` sin ticket no es hallazgo: A3 y A5 solo miran el paso a administrador. Es una decisión de alcance, aunque un supervisor también aprueba operaciones.
   * El horario (A2) se controla solo en los ingresos, no conoce los feriados y excluye a todo el departamento de IT.
   * Un ingreso fuera de horario tampoco se marca si viene de la red de procesos automáticos (`10.10.0.0/24`): se supone que ninguna persona se conecta desde ahí, pero el proyecto no lo comprueba. Si falta la IP, sí se marca ([por qué](docs/decisiones/0001-ingreso-sin-ip-se-marca.md)).
+  * Lo que una persona hace el mismo día de su baja no se marca, aunque ya se haya ido: A1 y A6 comparan fechas, no horas.
   * El ingreso de una persona dada de baja no se marca si viene de la red de procesos automáticos (`10.10.0.0/24`).
-* **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos) o cargar un hallazgo abierto con evidencia falsa. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
+* **El dueño de la base conserva todos los permisos:** el rol `auditor` es dueño de las tablas, así que puede desactivar los triggers (el propio generador lo hace al reiniciar los datos), cargar un hallazgo abierto con evidencia falsa o sumar filas falsas a la bitácora desde un trigger propio. La separación solo protege si el trabajo diario se hace con usuarios del rol `operador_auditoria`, uno por persona. Si todos entran como `auditor`, la bitácora muestra cuándo y qué cambió, pero no quién fue.
 * **La hora es la del cambio, no la de su confirmación:** si alguien cambia un estado y confirma la operación más tarde, la bitácora muestra la hora del cambio, pero los demás recién lo ven cuando se confirma.
 * **Cambios de estado sin motivo:** un hallazgo se puede cerrar, marcar como falso positivo o reabrir sin explicar por qué. La bitácora registra el cambio, pero no la justificación.
 * Las conclusiones deben interpretarse dentro del alcance del dataset sintético y las reglas implementadas.
@@ -229,21 +230,23 @@ psql -U postgres -c "CREATE ROLE auditor LOGIN PASSWORD 'cambia_esta_clave';"
 psql -U postgres -c "CREATE DATABASE iso27001 OWNER auditor;"
 psql -U postgres -c "CREATE ROLE operador_auditoria ROLE auditor;"
 
+# ON_ERROR_STOP=1: si un script falla, psql avisa con error. Sin eso, termina como si estuviera todo bien.
+
 # esquema base (db/init)
-psql -U auditor -d iso27001 -f db/init/01_schema.sql
-psql -U auditor -d iso27001 -f db/init/02_findings.sql
-psql -U auditor -d iso27001 -f db/init/03_findings_historial.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/init/01_schema.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/init/02_findings.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/init/03_findings_historial.sql
 
 # motor de detección y vistas (db/motor)
-psql -U auditor -d iso27001 -f db/motor/10_fn_detectar_a1.sql
-psql -U auditor -d iso27001 -f db/motor/11_fn_detectar_a2.sql
-psql -U auditor -d iso27001 -f db/motor/12_fn_detectar_a3.sql
-psql -U auditor -d iso27001 -f db/motor/13_fn_detectar_a4.sql
-psql -U auditor -d iso27001 -f db/motor/14_fn_detectar_a5.sql
-psql -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
-psql -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
-psql -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
-psql -U auditor -d iso27001 -f db/motor/40_rol_operador.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/10_fn_detectar_a1.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/11_fn_detectar_a2.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/12_fn_detectar_a3.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/13_fn_detectar_a4.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/14_fn_detectar_a5.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/15_fn_detectar_a6.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/20_sp_ejecutar_auditoria.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/30_vistas_powerbi.sql
+psql -v ON_ERROR_STOP=1 -U auditor -d iso27001 -f db/motor/40_rol_operador.sql
 
 # 8. Generar los datos y correr el motor (es lo que lee Power BI)
 #    ATENCION: vacia y regenera las tablas de la base indicada en DATABASE_URL,
@@ -260,10 +263,10 @@ pytest
 Resultado esperado:
 
 ```text
-113 passed, 1 skipped
+118 passed, 1 skipped
 ```
 
-El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 114 passed.
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 119 passed.
 
 Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`. Los eventos ya cargados conservan el rol con el que se generaron: para corregirlo hay que regenerar los datos (paso 8), y eso vacía los hallazgos y sus estados.
 
@@ -296,7 +299,6 @@ Para actualizar una base creada con una versión anterior, sin perder datos: cre
 │
 ├── .env.example
 ├── .gitignore
-├── docker-compose.yml   # artefacto opcional de reproducibilidad (Docker diferido)
 ├── pytest.ini
 ├── requirements.txt
 └── README.md

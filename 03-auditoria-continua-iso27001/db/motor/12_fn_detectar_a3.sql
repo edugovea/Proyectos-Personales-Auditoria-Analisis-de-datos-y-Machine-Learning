@@ -43,4 +43,4 @@ BEGIN
     SELECT count(*) INTO n_nuevos FROM nuevos;
     RETURN n_nuevos;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET datestyle = ISO, DMY;   -- la evidencia escribe la fecha siempre igual

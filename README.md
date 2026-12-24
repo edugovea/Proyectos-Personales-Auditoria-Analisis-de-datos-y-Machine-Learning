@@ -116,7 +116,7 @@ Motor de auditoría continua en PostgreSQL que revisa registros de acceso sinté
 ### 4 · [Clasificador de Sentimiento — PNL](04-clasificador-sentimiento-nlp/README.md) ✅ Completado
 
 <p align="center">
-  <a href="04-clasificador-sentimiento-nlp/README.md"><img src="04-clasificador-sentimiento-nlp/reports/comparacion_modelos.png" width="560" alt="Con la misma precisión, BERTimbau detecta el 92% de las quejas y el modelo lineal el 78%"></a>
+  <a href="04-clasificador-sentimiento-nlp/README.md"><img src="04-clasificador-sentimiento-nlp/reports/comparacion_modelos.png" width="560" alt="Comparación en una partición de los datos: con la misma precisión, BERTimbau detecta el 92% de las quejas y el modelo lineal el 78%"></a>
 </p>
 
 Clasifica como positivas o negativas 37.420 reseñas reales de Olist, escritas en portugués, usando el puntaje de estrellas como etiqueta (aprendizaje supervisado). Son las que tienen texto, sin las de 3 estrellas, de un total de ~100k. Compara un modelo lineal con BERTimbau, un modelo de lenguaje preentrenado en portugués.
@@ -193,7 +193,7 @@ Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma
 - **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 - **Análisis y ML:** Pandas, NumPy, Scikit-Learn, Hugging Face Transformers · *(próximamente: LLM / embeddings)*
 - **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn, Streamlit
-- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3 y del P5 en cada cambio), Docker (opcional, en el P3) · *(previsto: n8n en el P7)*
+- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3 y del P5 en cada cambio) · *(previsto: n8n y Docker en el P7)*
 - **Gestión:** Git, GitHub, Jira
 
 ## 📄 Licencia

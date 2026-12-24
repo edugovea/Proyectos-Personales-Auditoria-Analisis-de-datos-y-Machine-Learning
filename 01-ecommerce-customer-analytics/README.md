@@ -6,6 +6,8 @@ Este proyecto implementa un sistema de análisis de comportamiento de clientes p
 
 ![Segmentación K-Means](reports/clusters_kmeans.png)
 
+*Los 41 clientes con monto neto cero o negativo están en los grupos, pero no se ven en el gráfico: la escala logarítmica no los admite.*
+
 ## Resultados
 
 ### 1. Concentración de Facturación (Análisis por Reglas)
@@ -18,6 +20,8 @@ Esa misma cohorte muestra un patrón estacional: noviembre es su mes más alto e
 
 ![Matriz de retención por cohortes](reports/heatmap_cohortes.png)
 
+*Los datos terminan el 9 de diciembre de 2011: el último valor de cada fila es de un mes incompleto y no se compara con los demás.*
+
 ### 3. Contraste de Modelos: Reglas de Negocio vs. K-Means
 Para elegir el número de clusters ($K$), se evaluó la inercia del modelo mediante el método del codo. La curva desciende de forma gradual y no muestra un quiebre marcado, por lo que se eligió $K=4$ por interpretabilidad de negocio: cuatro grupos que se pueden describir y accionar.
 
@@ -25,7 +29,7 @@ Para elegir el número de clusters ($K$), se evaluó la inercia del modelo media
 
 El algoritmo K-Means ($K=4$) coincidió con los extremos de la segmentación manual (puso al 92% de los "Perdidos" en el grupo "Inactivos") pero aportó mayor profundidad analítica en las zonas grises:
 * **Segmentación de Leales:** Las reglas agrupan a 1.348 clientes como "Leales". El algoritmo dividió ese grupo: 570 seguían activos (grupo "Recientes", unos 25 días sin comprar), mientras que **619 clientes que suman £1,14M netos llevaban en promedio unos 3,6 meses sin comprar** (grupo "Se enfrían"), lo que los vuelve candidatos a acciones de reactivación. Los otros 159 quedaron en los dos grupos restantes. El grupo "Se enfrían" completo reúne 1.525 clientes de varios segmentos, con £2,6M netos y unos 7,6 meses sin comprar en promedio.
-* **Qué aporta y qué no:** el enfriamiento **ya se veía en las reglas**. De esos 619 clientes, 586 (95%) tenían un puntaje de recencia de 3 sobre 5; la etiqueta "Leales" los ocultaba porque junta los puntajes 3, 4 y 5. Para encontrarlos alcanzaba con separar a los de puntaje 3. Lo que suma el K-Means es dividir a esos 774 por su valor: los 586 que se enfrían tienen una mediana de 5 compras y £1.525 netos, contra 11 compras y £3.901 de los otros 188.
+* **Qué aporta y qué no:** el enfriamiento **ya se veía en las reglas**. De esos 619 clientes, 586 (95%) tenían un puntaje de recencia de 3 sobre 5; la etiqueta "Leales" los ocultaba porque junta los puntajes 3, 4 y 5. Separar a los 774 de puntaje 3 encuentra a esos 586, aunque deja afuera a 33 y suma a 188 que siguen activos. Lo que suma el K-Means es dividirlos por su valor: los 586 que se enfrían tienen una mediana de 5 compras y £1.525 netos, contra 11 compras y £3.901 de los otros 188.
 
 ## Cómo funciona
 
@@ -33,7 +37,7 @@ El algoritmo K-Means ($K=4$) coincidió con los extremos de la segmentación man
 
 Se trabajó con el dataset público **Online Retail II** del Repositorio de Machine Learning de la UCI. Este registro contiene todas las transacciones de una empresa de retail registrada en el Reino Unido entre diciembre de 2009 y diciembre de 2011.
 * **Volumen inicial:** 1.067.371 filas.
-* **Alcance:** 2 años de historial transaccional, 41 países y £16,4M de facturación neta (£17,4M brutos menos £1,0M en anulaciones).
+* **Alcance:** 2 años de historial transaccional, 41 valores en el campo país (no todos son países: figuran `Unspecified` y `European Community`) y £16,4M de facturación neta (£17,4M brutos menos £1,0M en anulaciones).
 
 ### Etapas
 
@@ -50,11 +54,11 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 
 | Anomalía Detectada | Impacto Numérico | Tratamiento Aplicado | Justificación Técnica |
 | :--- | :---: | :--- | :--- |
-| **Registros Duplicados** | 34.335 filas | Eliminación con `.drop_duplicates()` | Remoción de transacciones idénticas repetidas por el sistema. |
+| **Registros Duplicados** | 34.335 filas | Eliminación con `.drop_duplicates()` | Líneas idénticas. Unas 22 mil salen del tramo del 1 al 9/12/2010, que está cargado dos veces. De las otras 12 mil no se conoce la causa: si fueran ventas reales, faltarían unas £55 mil netas (0,3%). |
 | **Clientes Anónimos** | 243.007 filas | Exclusión con `.dropna(subset=['Customer ID'])` | Registros sin ID que impiden trazar el historial del usuario. |
-| **Facturas Canceladas** | 19.494 filas | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. No cuentan como compras, pero su importe se resta del monto de cada cliente: los montos del análisis son netos. |
-| **Cantidades Inválidas**| 22.950 filas | Filtrado de valores menores o iguales a cero | Registros correspondientes a ajustes de stock o errores de carga. |
-| **Precios Inválidos** | 6.207 filas | Filtrado de valores menores o iguales a cero | Registros huérfanos o artículos sin valor comercial. |
+| **Líneas de facturas canceladas** | 19.494 filas (8.292 facturas) | Exclusión mediante negación lógica (`~`) | Devoluciones identificadas con la letra 'C'. No cuentan como compras, pero su importe se resta del monto de cada cliente: los montos del análisis son netos. |
+| **Cantidades Inválidas**| 22.950 filas | Filtrado de valores menores o iguales a cero | No representan una venta. Los datos no dicen la causa: pueden ser anulaciones, ajustes de stock o errores de carga. |
+| **Precios Inválidos** | 6.207 filas | Filtrado de valores menores o iguales a cero | Sin precio no suman facturación. Los datos no dicen la causa. |
 
 * **Resultado del proceso:** El dataset se depuró a un volumen de **779.425 líneas de factura válidas**, excluyendo de forma justificada el 27% del total original.
 
@@ -63,7 +67,7 @@ Como paso previo al análisis, se desarrolló un pipeline de limpieza en Python 
 > filtros se aplican de forma secuencial, por lo que la suma supera al neto
 > efectivamente excluido (287.946 filas, 27%).*
 
-**Por qué montos netos:** el cliente 16446 figuraba como "Leal" con £168.472 en compras, la octava cifra más alta de la base, pero había anulado todo. Con montos netos queda en −£6. Son 41 los clientes con monto neto cero o negativo.
+**Por qué montos netos:** el cliente 16446 figuraba como "Leal" con £168.472 en compras, la octava cifra más alta de la base, pero había anulado casi todo: una sola compra de £168.469,60, doce minutos después de hacerla. Con montos netos queda en −£6. Son 41 los clientes con monto neto cero o negativo.
 
 ## Límites
 

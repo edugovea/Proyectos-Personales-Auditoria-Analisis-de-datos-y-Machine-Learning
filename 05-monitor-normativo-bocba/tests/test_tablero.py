@@ -122,6 +122,8 @@ class TableroTest(unittest.TestCase):
         at = self.tarea(False, "N/A")
         self.assertFalse(any("Activada" in x.value for x in at.success))
         self.assertTrue(any("deshabilitada" in w.value for w in at.warning))
+        # Fuera del panel, que arranca cerrado: adentro no se veia.
+        self.assertFalse([w for s in self.solapas(at) for w in s.warning])
         self.assertIn("Activar automatización", [b.label for b in at.button])
 
     def test_una_tarea_habilitada_figura_activada_con_su_horario(self):
@@ -181,8 +183,14 @@ class TableroTest(unittest.TestCase):
 
     def test_si_windows_no_informa_el_resultado_lo_dice(self):
         at = self.tarea(True, "19/12/2026 07:00:00", resultado="")
-        self.assertTrue(any("No se pudo saber" in c.value for c in at.caption))
+        self.assertFalse(any("Activada" in x.value for x in at.success))
         self.assertFalse(any("terminó bien" in c.value for c in at.caption))
+        panel = [w.value for s in self.solapas(at) for w in s.warning]
+        self.assertTrue(any("no se pudo saber" in w for w in panel))
+        # Tambien a la vista: el panel arranca cerrado.
+        self.assertTrue(any("no informa cómo terminó" in w.value and w.value not in panel
+                            for w in at.warning))
+        self.assertIn("Desactivar automatización", [b.label for b in at.button])
 
     # --- reportes sin ninguna norma ----------------------------------------
     def test_si_la_consulta_fallo_lo_dice_en_vez_de_negar_el_reporte(self):
@@ -494,10 +502,10 @@ class TableroTest(unittest.TestCase):
             return self.reducida(at)
         # Elegir un boletin no es esconder normas: la Ley 7003 es de otro.
         self.assertNotIn("Armada con filtros", self.reducida(self.abrir(boletin="7403")))
-        self.assertIn("quedaron afuera 2 normas detectadas en las fechas elegidas, 2 de "
-                      "relevancia ALTA", pdf_con("Relevancia", ["BAJA"]))
-        self.assertIn("quedó afuera 1 norma detectada en las fechas elegidas, ninguna de "
-                      "relevancia ALTA", pdf_con("Relevancia", ["ALTA"]))
+        self.assertIn("quedaron afuera 2 normas detectadas en las fechas o el boletín "
+                      "elegidos, 2 de relevancia ALTA", pdf_con("Relevancia", ["BAJA"]))
+        self.assertIn("quedó afuera 1 norma detectada en las fechas o el boletín "
+                      "elegidos, ninguna de relevancia ALTA", pdf_con("Relevancia", ["ALTA"]))
 
     # --- panel de filtros ---------------------------------------------------
     def solapas(self, at):

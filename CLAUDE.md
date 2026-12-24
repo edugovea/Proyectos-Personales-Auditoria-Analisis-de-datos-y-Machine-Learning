@@ -59,7 +59,8 @@ Son para revisar y se usan solo cuando Edu los pide. **Todos son de solo lectura
 | `evaluador` (C) | Profesional externo de sistemas: dice si lo aplicado está bien hecho y si se puede dar por terminado. Tres mejoras como máximo |
 | `centinela` | Auditor líder. Supervisa a los otros tres: busca contradicciones, les pregunta el porqué, los pone a prueba y define qué hallazgos son ciertos |
 
-- La sesión principal lanza A, B y C por separado y le pasa los tres informes completos al Centinela. Después lleva sus preguntas y trae las respuestas, sin resumir ni cambiar nada. A los agentes no les avisa cuáles son de control. También le indica al Centinela dónde están las normas comentadas, que no se suben al repositorio.
+- La sesión principal lanza A, B y C por separado y le pasa los tres informes completos al Centinela. Después lleva sus preguntas y trae las respuestas, sin resumir ni cambiar nada, en dos rondas como máximo. A los agentes no les avisa cuáles son de control. También le indica al Centinela dónde están la versión comentada y el texto completo de las normas, que no se suben al repositorio.
+- Al Centinela lo controla Edu: recibe su informe junto con los tres originales.
 - No se usan otros agentes para trabajar en este repositorio. Los que pueden escribir están bloqueados en `.claude/settings.json`.
-- No se le agregan permisos a ningún agente. La checklist `antes-de-subir` da FALLA si pasa.
+- No se le agregan permisos a ningún agente. La checklist `antes-de-subir` da FALLA si pasa, o si se saca un bloqueo.
 - El Centinela define si un hallazgo es cierto. Qué se hace con él lo decide Edu.

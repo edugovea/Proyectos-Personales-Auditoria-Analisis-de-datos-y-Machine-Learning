@@ -89,7 +89,7 @@ class MotorAuditoria:
         )
 
     def falsos_negativos(self):
-        """Violaciones reales que el motor NO detecto."""
+        """Casos inyectados que el motor NO detecto."""
         return self._scalar(
             "SELECT count(*) FROM expected_findings e "
             "WHERE NOT EXISTS (SELECT 1 FROM findings f "
@@ -115,8 +115,9 @@ class MotorAuditoria:
     def transaccion_descartable(self):
         """Abre una conexion aparte y entrega una Transaccion. Al salir se hace
         ROLLBACK: lo que la prueba haya cambiado (estados, bitacora, eventos de
-        prueba, hallazgos) desaparece y la base queda exactamente como estaba.
-        Asi cada test parte de los mismos datos."""
+        prueba, hallazgos) desaparece y los datos quedan como estaban. Lo unico que
+        no vuelve atras son los contadores de los id: el proximo puede saltear
+        numeros. Asi cada test parte de los mismos datos."""
         conn = psycopg2.connect(self.url)
         try:
             with conn.cursor() as cur:

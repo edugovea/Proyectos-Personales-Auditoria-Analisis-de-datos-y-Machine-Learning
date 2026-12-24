@@ -45,11 +45,11 @@ BEGIN
           AND e.event_ts::date > u.termination_date
           -- excluye los login batch; COALESCE: si la IP es NULL, NO los excluye
           AND NOT (e.event_type = 'login'
-                   AND COALESCE(e.source_ip <<= inet '10.10.0.0/24', false))
+                   AND COALESCE(host(e.source_ip)::inet <<= inet '10.10.0.0/24', false))
         ON CONFLICT (event_id, anomaly_code) DO NOTHING
         RETURNING 1
     )
     SELECT count(*) INTO n_nuevos FROM nuevos;
     RETURN n_nuevos;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET datestyle = ISO, DMY;   -- la evidencia escribe la fecha siempre igual

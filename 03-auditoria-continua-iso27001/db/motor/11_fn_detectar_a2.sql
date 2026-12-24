@@ -36,7 +36,7 @@ BEGIN
                      WHEN e.event_ts::time <  TIME '06:00'
                        OR e.event_ts::time >= TIME '20:00'     THEN 'horario nocturno'
                      WHEN e.event_ts::time <  TIME '08:00'     THEN 'antes de las 08:00'
-                     ELSE 'despues de las 18:15' END
+                     ELSE 'desde las 18:15' END
             )
         FROM access_events e
         JOIN users u ON u.user_id = e.user_id
@@ -45,7 +45,7 @@ BEGIN
           AND u.department <> 'IT'                        -- IT: acceso 24x7 autorizado
           -- No marca lo que viene de la red de procesos automaticos.
           -- Si falta la IP, lo marca igual: pudo haber sido una persona.
-          AND NOT COALESCE(e.source_ip <<= inet '10.10.0.0/24', false)
+          AND NOT COALESCE(host(e.source_ip)::inet <<= inet '10.10.0.0/24', false)
           AND (
                 EXTRACT(ISODOW FROM e.event_ts) >= 6      -- sabado (6) o domingo (7)
              OR e.event_ts::time <  TIME '08:00'          -- antes de la apertura
@@ -57,4 +57,4 @@ BEGIN
     SELECT count(*) INTO n_nuevos FROM nuevos;
     RETURN n_nuevos;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SET datestyle = ISO, DMY;   -- la evidencia escribe la fecha siempre igual

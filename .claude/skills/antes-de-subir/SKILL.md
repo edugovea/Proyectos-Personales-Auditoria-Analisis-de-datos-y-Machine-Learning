@@ -19,7 +19,7 @@ Desde la raíz del repositorio:
 
     py -X utf8 .claude/skills/antes-de-subir/revisar.py
 
-Busca archivos que no van, posibles claves o datos privados, enlaces internos rotos y agentes que puedan hacer algo más que leer. Al final dice qué pruebas corresponden. Un aviso puede ser una falsa alarma: mirarlo y explicarlo, no saltearlo.
+Busca archivos que no van, posibles claves o datos privados, enlaces internos rotos, agentes que puedan hacer algo más que leer y bloqueos de agentes que se hayan sacado. Al final dice qué pruebas corresponden. Un aviso puede ser una falsa alarma: mirarlo y explicarlo, no saltearlo.
 
 ## 2. Pruebas del proyecto que cambió
 
@@ -27,6 +27,7 @@ Busca archivos que no van, posibles claves o datos privados, enlaces internos ro
 |---|---|---|
 | P3 | `.venv\Scripts\python.exe -m pytest -q` | PostgreSQL prendido. Usa la base `iso27001_test` |
 | P5 | `py -m unittest discover tests` | Nada |
+| Esta checklist | `py test_revisar.py` | Nada. No corre en GitHub Actions |
 | P1, P2, P4 | No tienen pruebas | Anotar NO APLICA y decir qué se comprobó a mano |
 
 Si se corrigió un error, tiene que haber una prueba que falle con la versión anterior.
