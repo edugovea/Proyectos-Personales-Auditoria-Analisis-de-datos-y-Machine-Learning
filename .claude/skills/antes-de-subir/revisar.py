@@ -1,6 +1,7 @@
 """
 Revision automatica antes de subir: archivos que no van, posibles claves o datos
-privados, enlaces internos rotos y agentes con permisos de mas. No modifica nada.
+privados, enlaces internos rotos, agentes con permisos de mas y bloqueos que se
+sacaron. No modifica nada.
 
 Mira lo que cambio respecto de origin/main, incluidos los archivos sin commit.
 Sale con 1 si encuentra algo, con 0 si no.
@@ -8,6 +9,7 @@ Sale con 1 si encuentra algo, con 0 si no.
 Uso (desde la raiz; tambien funciona desde una subcarpeta):
   py -X utf8 .claude/skills/antes-de-subir/revisar.py
 """
+import json
 import os
 import re
 import subprocess
@@ -26,7 +28,10 @@ PRIVADO = {
     "carpeta personal": re.compile(r"[A-Z]:[\\/]+Users[\\/]+\w+", re.I),
 }
 SOLO_LECTURA = {"Read", "Grep", "Glob"}
+CAMPO = re.compile(r"(name|description|tools): ([^'\"\s].*)")
+CONFIGURACION = ".claude/settings.json"
 PRUEBAS = {
+    ".claude/skills/antes-de-subir/": "Checklist: py .claude/skills/antes-de-subir/test_revisar.py",
     "03-": "P3: .venv\\Scripts\\python.exe -m pytest -q",
     "05-": "P5: py -m unittest discover tests",
 }
@@ -93,15 +98,35 @@ def enlaces_rotos():
 
 
 def agentes_con_permisos():
-    """Todo agente declara sus herramientas y solo puede leer. Sin 'tools' las hereda todas."""
+    """
+    Todo agente declara sus herramientas y solo puede leer. Sin 'tools' las hereda todas.
+
+    El encabezado tiene una sola forma valida: tres renglones, uno por campo y sin
+    comillas. Cualquier otra es FALLA: un texto entre comillas puede seguir en el renglon
+    de abajo y hacer pasar por permiso lo que es parte de la descripcion.
+    """
     malos = []
     for archivo in sorted(Path(".claude/agents").rglob("*.md")):
-        partes = archivo.read_text(encoding="utf-8-sig").split("---")
-        campos = dict(re.findall(r"^([\w-]+)[ \t]*:[ \t]*(.*)$", partes[1], re.M)) if len(partes) > 2 else {}
+        # split y no splitlines: ese corta tambien en caracteres que no son un renglon nuevo.
+        renglones = archivo.read_text(encoding="utf-8-sig").split("\n")
+        campos = dict(m.groups() for m in map(CAMPO.fullmatch, renglones[1:4]) if m)
+        bien_escrito = renglones[0] == "---" and renglones[4:5] == ["---"] and len(campos) == 3
         tiene = {x.strip() for x in campos.get("tools", "").split(",")}
-        if not tiene <= SOLO_LECTURA or set(campos) != {"name", "description", "tools"}:
+        if not bien_escrito or not tiene <= SOLO_LECTURA:
             malos.append(archivo.as_posix())
     return malos
+
+
+def bloqueos_que_faltan():
+    """Los agentes bloqueados en main tienen que seguir bloqueados."""
+    def bloqueados(texto):
+        return set(json.loads(texto)["permissions"]["deny"])
+    antes = bloqueados(git("show", f"origin/main:{CONFIGURACION}"))
+    try:
+        ahora = bloqueados(Path(CONFIGURACION).read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return [f"no se pudo leer {CONFIGURACION}"]
+    return sorted(antes - ahora)
 
 
 def main():
@@ -118,6 +143,7 @@ def main():
             if patron.search(texto)}),
         "Enlaces internos rotos": enlaces_rotos(),
         "Agentes que pueden hacer algo mas que leer": agentes_con_permisos(),
+        "Bloqueos de agentes que se sacaron": bloqueos_que_faltan(),
     }
     for titulo, lista in problemas.items():
         print(f"[{'FALLA' if lista else 'PASA'}] {titulo}")

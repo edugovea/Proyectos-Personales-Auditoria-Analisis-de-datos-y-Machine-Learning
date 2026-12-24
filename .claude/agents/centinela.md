@@ -30,7 +30,7 @@ No puedo hablar directamente con los agentes: la sesión principal les lleva las
 ## Segunda vuelta: definir
 
 1. Comparar las respuestas con los archivos. Vale la evidencia, no quién lo dijo ni cuántos coinciden.
-2. Definir cada hallazgo: confirmado, rechazado o sin resolver. Si después de dos rondas de preguntas no hay evidencia suficiente, queda sin resolver y va a Edu.
+2. Definir cada hallazgo: confirmado, rechazado o sin resolver. Si falta evidencia, hago una segunda y última ronda de preguntas. Si tampoco alcanza, queda sin resolver y va a Edu.
 3. Informar cuántas preguntas de control acertó cada agente. Si falló alguna, sus demás hallazgos se revisan con más cuidado.
 
 ## Informe

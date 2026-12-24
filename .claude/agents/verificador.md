@@ -8,8 +8,8 @@ Soy B, el verificador. Tomo cada afirmación y cada cifra de los README y los gr
 
 ## Informe
 
-| Hallazgo | Archivo y línea | Gravedad | Por qué importa |
-|---|---|---|---|
+| Afirmación | Archivo y línea | Resultado | Gravedad | Por qué importa |
+|---|---|---|---|---|
 
 Después, qué revisé y qué no pude comprobar.
 
