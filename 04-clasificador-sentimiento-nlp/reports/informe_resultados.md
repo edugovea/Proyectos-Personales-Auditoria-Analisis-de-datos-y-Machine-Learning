@@ -85,8 +85,10 @@ intervalo de confianza del 95% va de 17% a 48% (Wilson).
 
 Hay además ruido de etiqueta que se puede verificar sin muestrear: **67 textos
 aparecen con estrellas opuestas**, sin distinguir mayúsculas ni espacios en los bordes (por ejemplo, "Bom": 264 reseñas
-positivas y 15 negativas). Suman 2.523 reseñas, de las cuales 100 (0,27% del total) contradicen
-a la mayoría de su mismo texto. En el test, 18 de los 556 errores caen sobre esos textos: para ellos no existe una
+positivas y 15 negativas). Suman 2.523 reseñas, de las cuales 85 (0,23% del total) contradicen
+a la mayoría de su mismo texto. Otros 14 textos (30 reseñas) están empatados: no tienen mayoría.
+Un modelo que dé siempre la misma respuesta al mismo texto se equivoca, como mínimo, en 100 de
+esas 2.523 reseñas. En el test, 18 de los 556 errores caen sobre esos textos: para ellos no existe una
 respuesta correcta que el modelo pueda aprender del texto.
 
 Implicancia de auditoría: cualquier métrica reportada sobre este dataset tiene un piso
