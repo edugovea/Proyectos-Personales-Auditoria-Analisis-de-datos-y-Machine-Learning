@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  checklist:
+    name: Checklist "Antes de subir"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -X utf8 -m unittest discover .claude/skills/antes-de-subir -p "test_*.py" -v
+
   monitor-bocba:
     name: P5 Monitor BOCBA (${{ matrix.sistema }})
     strategy:
