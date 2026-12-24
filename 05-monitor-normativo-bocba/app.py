@@ -4,8 +4,8 @@ Monitor Normativo BOCBA - Interfaz web (Streamlit)
 Lee los reportes JSON que genera monitor_bocba_v2.py (carpeta reportes_bocba/)
 y los muestra en un tablero con filtros, KPIs, tabla y descarga de PDF.
 
-No vuelve a llamar a la API: trabaja sobre lo ya procesado por el monitor.
-Para actualizar datos, corre el monitor y despues refresca la app.
+Trabaja sobre lo ya procesado. Solo llama a la API cuando se le pide traer un
+boletin: el ultimo publicado o uno por su numero.
 
 Uso:
   py -m streamlit run app.py
@@ -553,7 +553,8 @@ def traer_boletin(numero=None):
             for v in variantes:
                 kws.append((concepto, mon.norm(v), False))
         res = mon.procesar_dia(session, fecha.strftime("%d-%m-%Y"), kws)
-        if res.get("error"):
+        if not mon.boletin_leido(res, numero):
+            # Fallo la consulta, o la API devolvio otro boletin.
             # Sin guardar: un reporte vacio taparia uno bueno de esa fecha.
             status.update(label=f"No se pudo consultar el Boletín N° {numero}. "
                                 "Probá de nuevo más tarde.", state="error")

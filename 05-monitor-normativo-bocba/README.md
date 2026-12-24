@@ -81,11 +81,11 @@ Lo observado corresponde a los 19 boletines procesados. Las cantidades cuentan l
 * **Normas sin términos vigilados:** salvo las Leyes, que entran siempre, una norma que no contenga ninguno de los términos no aparece en los reportes. En las fechas procesadas quedaron afuera algunos decretos, como el que fija las tarifas de estacionamiento.
 * **Períodos largos:** la primera descarga es lenta. Un boletín de 454 documentos tardó 100 segundos y ocupó 8 MB, así que un mes llevaría más de media hora (estimado). Una vez descargado, el tablero filtra en cerca de un segundo con 18 boletines; con varios meses cargados no se probó.
 * **Documentos que no se pudieron leer:** si falla la descarga de una norma o de un anexo, o el archivo llega dañado, el monitor analiza lo que sí pudo leer y avisa qué falta en la consola, en los PDF y en el tablero. El faltante sigue sin revisarse hasta que se vuelva a procesar esa fecha, y la tarea diaria solo pide el boletín del día.
-* **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa qué anexos no tienen texto legible, enteros o en parte, pero hay que mirarlos a mano: en los boletines procesados son 400 de 2.927 enteros y otros 136 en parte. El aviso nombra los primeros cinco de cada boletín, empezando por los de las normas ALTA; la lista completa queda en el reporte. No distingue una hoja escaneada de una en blanco, y los reportes guardados con una versión anterior no lo muestran hasta volver a procesar esa fecha.
+* **Anexos escaneados:** el monitor no lee texto dentro de imágenes. Avisa qué anexos no tienen texto legible, enteros o en parte, pero hay que mirarlos a mano: en 21 boletines (los 19 de esta sección más los del 22 y 23/12/2026) son 400 de 2.927 enteros y otros 136 en parte. El aviso nombra los primeros cinco de cada boletín, empezando por los de las normas ALTA; la lista completa queda en el reporte. No distingue una hoja escaneada de una en blanco, y los reportes guardados con una versión anterior no lo muestran hasta volver a procesar esa fecha.
 
 **Qué puede estar mal clasificado**
 
-* **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 102 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
+* **Depende del sumario:** si es muy escueto o no nombra el tema, una norma importante puede quedar en MEDIA o en BAJA. De las 1.363 que antes eran ALTA, 102 pasaron a MEDIA y 1.222 a BAJA, y no se revisaron una por una. Las 42 ALTA son las 39 que quedaron más 3 que subieron. Se nota más en las compras: "Aprueba pliegos y llama a Licitación Pública N° …" no dice qué se compra, y la adquisición de licencias de un software de respaldo queda en BAJA porque el sumario no nombra ningún tema vigilado.
 * **Nombrar el tema no siempre es tratar sobre él:** cuatro de las 42 ALTA son renuncias o designaciones de rango menor cuyo sumario nombra el tema solo porque es el área donde trabaja la persona.
 * **Leyes:** toda Ley es ALTA, también las que no tienen relación con auditoría, como la que crea el Mes de la Fertilidad: por eso se pueden quitar de la edición reducida. Una Ley de Aprobación Inicial todavía no es ley (falta una segunda votación) y se trata como cualquier otra norma.
 * **Cargos altos:** la regla depende de cómo está redactado el sumario (por ejemplo, "como Director General" o "titular de la Dirección General"). En las 5.599 detecciones se activa 5 veces y las 5 son correctas, pero una redacción distinta podría no detectarse.
@@ -158,8 +158,8 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 **Qué informa y qué avisa**
 
 * **Control de cobertura:** cada corrida registra cuántos documentos detectó, cuántos analizó y cuáles no pudo leer. "No se pudo leer" ya no se confunde con "sin novedades": el aviso aparece en la consola, en los PDF y en el tablero.
-* **Un anexo ya no tapa a su norma:** si la norma no se puede leer, no cuenta como analizada aunque su anexo sí se lea, y el aviso dice cuál es para mirarla a mano. Para decidirlo no se cuentan el encabezado ni el pie que el Boletín imprime en cada página, porque un escaneo también los trae. Medido sobre 7.196 normas, ninguna quedó sin texto.
-* **Los anexos se miden hoja por hoja:** el sello del expediente y la hoja de firmas hacían pasar por leído un anexo escaneado. Sobre 2.927 anexos, el aviso pasó de 21 a 400 sin texto, más 136 en parte. Es un aviso y no una falla, porque volver a correr el monitor no lo resuelve.
+* **Un anexo ya no tapa a su norma:** si la norma no se puede leer, no cuenta como analizada aunque su anexo sí se lea, y el aviso dice cuál es para mirarla a mano. Para decidirlo no se cuentan el encabezado ni el pie que el Boletín imprime en cada página, porque un escaneo también los trae. Medido sobre 7.196 normas de 21 boletines, ninguna quedó sin texto.
+* **Los anexos se miden hoja por hoja:** el sello del expediente y la hoja de firmas hacían pasar por leído un anexo escaneado. Sobre 2.927 anexos de esos 21 boletines, el aviso pasó de 21 a 400 sin texto, más 136 en parte. Es un aviso y no una falla, porque volver a correr el monitor no lo resuelve.
 * **Los PDF aclaran si se usaron filtros:** la gacetilla y la edición reducida dicen cuántas normas quedaron afuera y cuántas son ALTA. Antes, al filtrar por MEDIA, podían decir que no hubo normas de relevancia alta aunque las hubiera.
 * **Protección de los resultados:** una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
 * **Evidencia visible:** cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
@@ -167,6 +167,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
 * **La búsqueda diaria avisa si falla:** el tablero decía "Activada" aunque la última corrida hubiera fallado; ahora lo muestra apenas se abre. Tampoco cuenta como buena una corrida que no pudo descargar todos los documentos o guardar el PDF de una ALTA. Además, si el programa se había instalado con doble clic, la búsqueda usaba otro Python, que podía no tener los componentes necesarios. Lo encontró una revisión interna: las pruebas no lo detectaban porque usaban un monitor simulado.
 * **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
+* **No anuncia un boletín que no leyó:** si la API devuelve otro boletín al buscar por número, el tablero avisa que no lo pudo consultar. Antes decía que lo había incorporado, con cero normas. Las dos búsquedas por consola también terminan con código de error si falta leer o guardar algo.
 
 **Cómo se usa**
 
@@ -176,7 +177,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
 * **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
 
-**Controles automáticos:** 134 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+**Controles automáticos:** 138 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

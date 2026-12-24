@@ -69,6 +69,11 @@ def main():
 
     res = m.procesar_dia(session, fecha.strftime("%d-%m-%Y"), keywords,
                          incluir_siempre=not palabra)
+    if not m.boletin_leido(res, numero):
+        print(f"No se pudo leer el Boletin N {numero}. No significa que no "
+              "tenga novedades: proba de nuevo mas tarde.")
+        return 1
+    codigo = 1 if m.dia_incompleto(res) else 0
 
     hall = res.get("hallazgos", [])
     print("\n" + "=" * 60)
@@ -80,7 +85,7 @@ def main():
             {"dias": [res]},
             f"Sin coincidencias de {objetivo} en el Boletin N {numero}."))
         print("=" * 60)
-        return 1 if res.get("error") else 0
+        return codigo
 
     orden = {"ALTA": 0, "MEDIA": 1, "BAJA": 2}
     hall = sorted(hall, key=lambda d: (orden.get(d.get("relevancia", "BAJA"), 3),
@@ -131,6 +136,7 @@ def main():
         print(f"AVISO: no se pudo escribir {ruta_pdf.name} porque esta "
               f"abierto en el visor de PDF. Cerralo y volve a correr.")
         generada = None
+        codigo = 1
     if generada:
         print(f"Gacetilla PDF: {ruta_pdf}")
         # Abrirla automaticamente con el visor por defecto (solo Windows;
@@ -141,6 +147,7 @@ def main():
         except Exception:
             pass
     print("=" * 60)
+    return codigo
 
 
 if __name__ == "__main__":

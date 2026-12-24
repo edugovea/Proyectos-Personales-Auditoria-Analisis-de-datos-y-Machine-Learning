@@ -416,6 +416,23 @@ class TableroTest(unittest.TestCase):
                     traer()
                 self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 3)
 
+    def test_no_anuncia_un_boletin_que_no_leyo(self):
+        # La primera consulta encuentra el 7500; la segunda trae otra cosa.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])
+        for caso, numero, fecha in (("otra fecha", 7501, "11/12/2026"),
+                                    ("otro numero, misma fecha", 7499, "10/12/2026")):
+            otro = {"boletin": {"numero": numero, "fecha_publicacion": fecha},
+                    "normas": [{"id_norma": 900001, "nombre": "R 900001", "sumario": "Prueba",
+                                "url_norma": "https://x/900001", "anexos": []}]}
+            with self.subTest(caso), self.simular_boletin(), \
+                    mock.patch.object(mon, "api_get", lambda *a: otro):
+                at = self.abrir(boletin="7500")
+                self.tocar(at, "Buscar")
+                textos = " ".join(m.value for m in at.markdown)
+                self.assertNotIn("¡Lo encontré!", textos)
+                self.assertIn("No se pudo consultar el Boletín N° 7500", textos)
+                self.assertFalse((self.reportes / "reporte_10-12-2026.json").exists())
+
     def test_el_boletin_se_descarga_recien_al_tocar_buscar(self):
         # Escribir el numero y salir del campo no alcanza: tarda minutos.
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")])

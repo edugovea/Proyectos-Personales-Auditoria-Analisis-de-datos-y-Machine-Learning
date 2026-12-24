@@ -702,6 +702,17 @@ def cobertura_por_fecha(carpeta):
     return cobertura
 
 
+def boletin_leido(dia, numero):
+    """True si la corrida leyo ese boletin, y no otro. Un dia puede traer dos."""
+    return (not dia.get("error")
+            and str(numero) in str(dia.get("nro_boletin") or "").split(" y "))
+
+
+def dia_incompleto(dia):
+    """True si algo no se pudo descargar o guardar: volver a correr lo arregla."""
+    return bool(dia.get("docs_fallidos") or dia.get("docs_sin_guardar"))
+
+
 def armar_informe(dias):
     """El informe de una corrida, con los terminos que se usaron para buscar."""
     return {
@@ -1916,8 +1927,7 @@ def main():
     informe = armar_informe([procesar_dia(session, fecha, keywords_norm)
                              for fecha in fechas])
     n_error = sum(1 for d in informe["dias"] if d.get("error"))
-    incompleto = any(d.get("docs_fallidos") or d.get("docs_sin_guardar")
-                     for d in informe["dias"])
+    incompleto = any(dia_incompleto(d) for d in informe["dias"])
 
     # Los PDF llevan el mismo tag que el reporte: tampoco pisan a los buenos.
     pedido = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")
