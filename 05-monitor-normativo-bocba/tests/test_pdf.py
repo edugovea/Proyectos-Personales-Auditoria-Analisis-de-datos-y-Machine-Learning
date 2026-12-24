@@ -76,6 +76,29 @@ class PdfTest(unittest.TestCase):
         self.assertIn("matriz de riesgo por materia", texto)
         self.assertNotIn("matriz de scoring", texto)
 
+    # Con "Ninguna coincidencia" o "Sin normas ALTA en el período", quien recibe el PDF
+    # cree que no hubo: habia otras, que la edicion o el filtro dejaron afuera.
+    def test_la_edicion_reducida_no_niega_las_normas_que_no_muestra(self):
+        datos = informe(relevancia="MEDIA")
+        datos["dias"][0]["anexos_sin_texto"] = [
+            {"doc_id": 1, "cita": "Resolución 1", "fuentes": ["Anexo 1"]}]
+        texto, _, _ = self.generar(m.generar_pdf_gacetilla_reducida, datos)
+        self.assertNotIn("Ninguna coincidencia", texto)
+        self.assertIn("Ninguna norma de relevancia alta en los documentos que se "
+                      "pudieron leer", texto)
+
+    def test_los_pdf_aclaran_que_se_armaron_con_filtros(self):
+        for generador in (m.generar_pdf_gacetilla, m.generar_pdf_gacetilla_reducida):
+            for relevancia in ("ALTA", "MEDIA"):
+                with self.subTest(generador.__name__, relevancia=relevancia):
+                    datos = {**informe(relevancia=relevancia), "ocultas": (3, 2)}
+                    texto, _, _ = self.generar(generador, datos)
+                    self.assertIn("Armada con filtros: quedaron afuera 3 normas detectadas "
+                                  "en las fechas elegidas, 2 de relevancia ALTA", texto)
+                    self.assertNotIn("Sin normas de relevancia alta en el período", texto)
+                    texto, _, _ = self.generar(generador, informe(relevancia=relevancia))
+                    self.assertNotIn("filtros", texto)
+
 
 if __name__ == "__main__":
     unittest.main()

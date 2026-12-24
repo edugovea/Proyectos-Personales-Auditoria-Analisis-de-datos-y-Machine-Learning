@@ -36,6 +36,15 @@ CARPETA = mon.CARPETA   # la misma que usa el monitor
 # --- Automatizacion (Windows Task Scheduler) ---
 TASK_NAME = "MonitorBOCBA_Diario"
 BAT_AUTO = DIR_PROY / "automatizar_bocba.bat"
+# Como termino la ultima corrida, segun el codigo que guarda Windows. Los cuatro ultimos
+# no son un resultado (constantes SCHED_S_TASK_* de Microsoft). Cualquier otro codigo es
+# una falla.
+RESULTADOS = {"0": "Última corrida: {}, terminó bien.",
+              "": "No se pudo saber cómo terminó la última corrida.",
+              "267009": "Está corriendo ahora.",
+              "267011": "Todavía no corrió.",
+              "267008": "Lista para la próxima corrida.",
+              "267045": "Está por empezar."}
 
 
 def hay_programador():
@@ -51,18 +60,23 @@ def _schtasks(args):
 
 
 def estado_automatizacion():
-    """Devuelve (estado, proxima_ejecucion) de la tarea diaria del monitor. El
-    estado es "activa", "deshabilitada" o "" si la tarea no existe."""
+    """Devuelve (estado, proxima, ultima, resultado) de la tarea diaria del monitor.
+    El estado es "activa", "deshabilitada", "sin datos" si existe pero Windows no la
+    informa, o "" si no existe; el resultado, el codigo con que termino la ultima
+    corrida ("0" si termino bien)."""
     r = _schtasks(["/Query", "/TN", TASK_NAME, "/XML"])
     if r.returncode != 0:
-        return "", ""
+        return "", "", "", ""
     # Que exista no alcanza. Se mira el XML porque el estado que muestra
     # schtasks ("Deshabilitado") cambia con el idioma de Windows.
     if "<Enabled>false</Enabled>" in r.stdout:
-        return "deshabilitada", ""
-    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH"])
+        return "deshabilitada", "", "", ""
+    # Por posicion y no por nombre: los titulos tambien cambian con el idioma.
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "CSV", "/NH", "/V"])
     campos = [c.strip('"') for c in r.stdout.strip().split('","')]
-    return "activa", (campos[1] if len(campos) > 1 else "")
+    if r.returncode != 0 or len(campos) < 7:
+        return "sin datos", "", "", ""
+    return "activa", campos[2], campos[5], campos[6]
 
 
 def activar_automatizacion(hhmm):
@@ -452,11 +466,12 @@ def _numeros(nros):
     return {n for nro in nros for n in re.findall(r"\d+", str(nro or ""))}
 
 
-def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None):
+def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None, ocultas=(0, 0)):
     """
     Reconstruye la estructura que espera generar_pdf_gacetilla, ya filtrada.
     elegidas: indices de las filas que entran (las fechas quedan todas, porque
     el periodo revisado es el mismo).
+    ocultas: (normas que los filtros dejaron afuera, cuantas de ellas son ALTA).
     """
     dias_map, nros = {}, {}
     for idx, row in fdf.iterrows():
@@ -470,7 +485,7 @@ def informe_desde_df(fdf, etiquetas, siglas, avisos=(), elegidas=None):
             for f, hs in sorted(dias_map.items(),
                                 key=lambda d: mon.leer_fecha(d[0]) or date.min)]
     return {"etiquetas": etiquetas, "siglas": siglas, "dias": dias,
-            "avisos": list(avisos)}
+            "avisos": list(avisos), "ocultas": ocultas}
 
 
 @st.cache_data(show_spinner=False)
@@ -712,14 +727,36 @@ with st.sidebar:
     st.header("Filtros")
 
     # ---------------- AUTOMATIZACIÓN (arriba, siempre a mano) ----------------
+    programador = hay_programador()
+    estado, proxima, ultima, resultado = (
+        estado_automatizacion() if programador else ("", "", "", ""))
+    # Que la tarea exista no quiere decir que funcione. El aviso va fuera del panel,
+    # que arranca cerrado: adentro, la falla seguiria sin verse.
+    fallo = resultado not in RESULTADOS
+    if fallo:
+        st.error(f"La última búsqueda automática ({ultima}) **no terminó bien**: puede "
+                 "faltar el boletín de ese día, una parte o un PDF.\n\nEl motivo suele estar al "
+                 "final de `reportes_bocba/log_automatizacion.txt`."
+                 # El monitor falla con 1. Otro codigo puede ser de Windows.
+                 + ("" if resultado == "1" else
+                    f"\n\nWindows informó el código {resultado}: si no llegó a "
+                    "iniciarla, ese archivo no tiene el motivo."))
+    if estado == "sin datos":
+        st.warning("La búsqueda diaria existe, pero no se pudo consultar en Windows: "
+                   "no se sabe cuándo corre ni cómo terminó la última vez.")
     with solapa("Automatizar", ":material/smart_toy:"):
-        programador = hay_programador()
-        estado, proxima = estado_automatizacion() if programador else ("", "")
         if not programador:
             st.info("La automatización solo está disponible en Windows: usa su "
                     "Programador de tareas. El resto del tablero funciona igual.")
-        elif estado == "activa":
-            st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
+        elif estado in ("activa", "sin datos"):
+            if estado == "sin datos":
+                st.caption("Windows no informa el estado de la tarea.")
+            elif fallo:
+                st.warning("Activada, pero la última corrida falló.\n\nPróxima "
+                           f"ejecución: **{proxima}**")
+            else:
+                st.success(f"Activada ✅\n\nPróxima ejecución: **{proxima}**")
+                st.caption(RESULTADOS[resultado].format(ultima))
             st.caption("Todos los días corre el monitor sobre el boletín del día "
                        "y actualiza los reportes automáticamente.")
             if st.button("Desactivar automatización", use_container_width=True):
@@ -901,6 +938,9 @@ if AVISOS:
 f = df.copy()
 if desde and hasta:
     f = f[f["fecha_dt"].between(desde, hasta)]
+if nro_bol.strip():
+    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False, regex=False)]
+del_periodo = f     # las fechas y el boletin dicen que se mira; el resto esconde normas
 if niveles:
     f = f[f["relevancia"].isin(niveles)]
 if etiquetas_sel:
@@ -910,12 +950,12 @@ if palabra:
     f = f[f["cita"].apply(lambda x: p in mon.norm(x))
           | f["descripcion"].apply(lambda x: p in mon.norm(x or ""))
           | f["etiquetas"].apply(lambda lst: any(p in mon.norm(e) for e in lst))]
-if nro_bol.strip():
-    f = f[f["nro_boletin"].str.contains(nro_bol.strip(), na=False, regex=False)]
 if anexo_f == "Con Anexo":
     f = f[f["anexo"]]
 elif anexo_f == "Sin Anexo":
     f = f[~f["anexo"]]
+fuera = del_periodo.loc[~del_periodo.index.isin(f.index), "relevancia"]
+OCULTAS = (len(fuera), int((fuera == "ALTA").sum()))
 
 f = f.sort_values(by=["relevancia", "score"],
                   key=lambda s: s.map(ORDEN_REL) if s.name == "relevancia" else -s)
@@ -1152,7 +1192,7 @@ else:
     # Los PDF se arman recien al tocar el boton: con un mes de boletines tardan
     # mas de 10 segundos, y antes se rehacian con cada cambio de filtro.
     def informe_f():
-        return informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS)
+        return informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, ocultas=OCULTAS)
 
     c_gace.download_button("Gacetilla completa", icon=":material/download:",
                            data=lambda: generar_gacetilla_bytes(informe_f()),
@@ -1168,7 +1208,7 @@ else:
     cambios = (len(altas - elegidas), len(elegidas - altas))
 
     def reducida():
-        informe = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, elegidas)
+        informe = informe_desde_df(f, ETIQUETAS, SIGLAS, AVISOS, elegidas, OCULTAS)
         return generar_reducida_bytes(informe, cambios if any(cambios) else None)
 
     c_inst.download_button("Edición reducida", icon=":material/download:",
