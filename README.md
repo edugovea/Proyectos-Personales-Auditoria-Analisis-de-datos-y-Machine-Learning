@@ -164,9 +164,9 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 > 🔗 **Base:** se construye sobre el Proyecto 3 (motor, esquema y datos sintéticos), no desde cero.
 
-*Estado: en diseño. El plan de siete etapas, una primera selección de controles y las pruebas están definidos; lo próximo es la matriz de riesgos. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
+*Estado: en diseño. El plan de siete etapas y la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md), con sus controles, están definidos; todavía no hay código. Lo próximo es revisar el código y las bibliotecas con bandit y pip-audit. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
-`Python` · `PostgreSQL` · `pytest` · `bandit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 42001 · NIST AI RMF)*
+`Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
 
 ### 7 · [Auditoría Continua de Cambios con Agentes de IA](07-auditoria-cambios-agentes-ia/README.md) 🚧 En diseño · próximamente
 

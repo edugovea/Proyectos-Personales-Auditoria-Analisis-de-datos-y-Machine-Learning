@@ -20,7 +20,7 @@ Portfolio público de Eduardo Govea (Edu): auditoría de sistemas, análisis de 
 
 - Español rioplatense, claro y sin vueltas. Un tema por vez.
 - Primero explicar el concepto con un ejemplo de sus proyectos. Después, hacer.
-- **En el P6 el código lo escribe Edu.** Claude guía: un paso, un ejemplo y la corrección.
+- **En el P6 los pasos los hace Edu, hasta donde entienda.** Claude guía: un paso, un ejemplo y la corrección. Si son varios cambios a la vez, o si Edu lo pide porque algo no se entiende, lo hace Claude y se lo explica.
 - El SQL se entrega listo para pegar en pgAdmin.
 - El criterio de auditoría es de Edu: qué se controla, con qué regla y qué se afirma.
 

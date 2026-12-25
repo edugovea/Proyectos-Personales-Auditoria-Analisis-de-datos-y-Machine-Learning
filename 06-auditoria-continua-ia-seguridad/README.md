@@ -1,6 +1,6 @@
 # 🛡️ Auditoría Continua de IA + Seguridad
 
-🚧 **Estado:** En diseño. El plan de trabajo, una primera selección de controles y las pruebas están definidos; todavía no hay código ni resultados.
+🚧 **Estado:** En diseño. El plan de trabajo, la [matriz de riesgos](docs/matriz-de-riesgos.md) con sus controles y las pruebas están definidos; todavía no hay código ni resultados.
 
 > **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -13,7 +13,7 @@ El proyecto se construye por capas, cada una funcional y defendible por separado
 ### Capa 1 — Seguridad (DevSecOps)
 - **SAST en CI** (bandit) y **escaneo de dependencias** (pip-audit).
 - **Bitácora con evidencia de manipulación:** cada registro guarda el hash del anterior, así que un cambio posterior rompe la cadena y se detecta. Apunta a un hueco conocido del P3: allí, el dueño de la base puede desactivar los triggers que protegen los hallazgos.
-- **Control de feriados:** esos días no debería haber ingresos, salvo los de administradores y mantenimiento. La excepción también queda registrada.
+- **Control de feriados:** esos días no debería haber ingresos, salvo los de administradores y mantenimiento. La excepción también queda registrada. El sistema marca los que no cumplen; no los bloquea ([por qué](docs/decisiones/0001-feriados-se-marcan.md)).
 
 ### Capa 2 — Machine Learning
 - **Detección de anomalías** sobre los logs de acceso sintéticos (Isolation Forest) como analítica de seguridad.
@@ -30,7 +30,7 @@ Se construye sobre el **Proyecto 3** (motor de detección, esquema de base y dat
 ### Etapas
 
 - [x] Definir el alcance, el orden de trabajo y las pruebas
-- [ ] 1 · Matriz de riesgos y tabla de controles
+- [x] 1 · [Matriz de riesgos y tabla de controles](docs/matriz-de-riesgos.md)
 - [ ] 2 · bandit y pip-audit en las pruebas automáticas
 - [ ] 3 · Bitácora encadenada con hashes
 - [ ] 4 · Feriados y excepciones registradas
@@ -38,9 +38,11 @@ Se construye sobre el **Proyecto 3** (motor de detección, esquema de base y dat
 - [ ] 6 · Auditoría del modelo y compuerta antes de publicar
 - [ ] 7 · Tablero e informe
 
+**Para la v2.0:** bloquear los ingresos en feriados de quien no esté autorizado, con una puerta de ingreso simulada.
+
 ### Normas de referencia
 
-Cada etapa parte de un riesgo y se relaciona con los controles que lo tratan. Las dos normas repiten números para temas distintos, por eso se citan por separado.
+Cada etapa parte de un riesgo y se relaciona con los controles que lo tratan ([matriz de riesgos](docs/matriz-de-riesgos.md)). Las dos normas repiten números para temas distintos, por eso se citan por separado.
 
 | Etapa | ISO/IEC 27001:2022 | ISO/IEC 42001:2023 |
 |---|---|---|
