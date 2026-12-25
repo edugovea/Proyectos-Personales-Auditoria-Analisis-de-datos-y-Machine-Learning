@@ -167,7 +167,8 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
 * **La búsqueda diaria avisa si falla:** el tablero decía "Activada" aunque la última corrida hubiera fallado; ahora lo muestra apenas se abre. Tampoco cuenta como buena una corrida que no pudo descargar todos los documentos o guardar el PDF de una ALTA. Además, si el programa se había instalado con doble clic, la búsqueda usaba otro Python, que podía no tener los componentes necesarios. Lo encontró una revisión interna: las pruebas no lo detectaban porque usaban un monitor simulado.
 * **Falla de consulta y número inexistente, por separado:** al buscar por número, si la API no responde ya no dice que el boletín no existe.
-* **No anuncia un boletín que no leyó:** si la API devuelve otro boletín al buscar por número, el tablero avisa que no lo pudo consultar. Antes decía que lo había incorporado, con cero normas. Las dos búsquedas por consola también terminan con código de error si falta leer o guardar algo.
+* **No anuncia un boletín que no leyó:** si la API devuelve otro boletín al buscar por número, el tablero avisa que no lo pudo consultar y no guarda nada. Antes decía que lo había incorporado. Si un día tuvo dos boletines y uno viene vacío o con otra fecha, el día figura como no consultado.
+* **Las búsquedas por consola avisan si algo falló:** terminan con código de error si no se pudo descargar una norma o un anexo, o guardar el PDF de una norma ALTA. Los anexos escaneados siguen siendo un aviso.
 
 **Cómo se usa**
 
@@ -177,7 +178,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
 * **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
 
-**Controles automáticos:** 138 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+**Controles automáticos:** 141 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

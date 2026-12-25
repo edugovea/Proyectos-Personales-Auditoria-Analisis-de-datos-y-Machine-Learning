@@ -6,6 +6,7 @@ import contextlib
 import io
 import ssl
 import sys
+import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
@@ -84,6 +85,7 @@ class CodigoDeSalidaTest(unittest.TestCase):
         falla = [{"doc_id": 2, "cita": "R 2", "fuentes": ["Norma"]}]
         for caso, codigo, dia in (
                 ("todo bien", 0, {}),
+                ("todo bien y hubo resultados", 0, {"hallazgos": [norma]}),
                 ("fallo una descarga", 1, {"docs_fallidos": falla}),
                 ("fallo una descarga y hubo resultados", 1,
                  {"docs_fallidos": falla, "hallazgos": [norma]}),
@@ -99,9 +101,28 @@ class CodigoDeSalidaTest(unittest.TestCase):
         self.assertEqual(self.correr(buscar_bocba, "7519", pdf=PermissionError,
                                      hallazgos=[norma]), 1)
 
-    def test_si_la_api_devuelve_otro_boletin_termina_con_error(self):
-        self.assertEqual(self.correr(buscar_bocba, "7519", nro_boletin="",
-                                     sin_boletin=True), 1)
+    def test_si_la_api_devuelve_otro_boletin_no_pisa_el_crudo_y_termina_con_error(self):
+        # La primera consulta encuentra el 7519; la segunda trae otra cosa.
+        for caso, numero, otro, fecha in (
+                ("otra fecha", 7520, None, "23/12/2026"),
+                ("otro numero, misma fecha", 7518, None, "22/12/2026"),
+                ("dos boletines, ninguno es el pedido", 7517, 7518, "22/12/2026")):
+            api = {"boletin": {"numero": numero, "numero2": otro, "fecha_publicacion": fecha},
+                   "normas": [{"id_norma": 900001, "nombre": "R 1"}]}
+            with self.subTest(caso), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(sys, "argv", ["buscar", "7519"]), \
+                    mock.patch.multiple(
+                        m, CARPETA=Path(tmp), CACHE_PDF=Path(tmp) / "cache",
+                        NORMATIVAS=Path(tmp) / "normativas",
+                        resolver_fecha_boletin=lambda *a: date(2026, 12, 22),
+                        api_get=lambda *a: api,
+                        _http_get=mock.Mock(side_effect=IOError("no deberia descargar"))), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                crudo = Path(tmp) / "raw_boletin_22-12-2026.json"
+                crudo.write_text("el bueno", encoding="utf-8")
+                self.assertEqual(buscar_bocba.main(), 1)
+                self.assertEqual(crudo.read_text(encoding="utf-8"), "el bueno")
+                m._http_get.assert_not_called()
 
 
 if __name__ == "__main__":

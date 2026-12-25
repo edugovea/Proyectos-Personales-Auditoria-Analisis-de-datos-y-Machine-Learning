@@ -552,9 +552,8 @@ def traer_boletin(numero=None):
         for concepto, variantes in mon.SINONIMOS.items():
             for v in variantes:
                 kws.append((concepto, mon.norm(v), False))
-        res = mon.procesar_dia(session, fecha.strftime("%d-%m-%Y"), kws)
-        if not mon.boletin_leido(res, numero):
-            # Fallo la consulta, o la API devolvio otro boletin.
+        res = mon.procesar_dia(session, fecha.strftime("%d-%m-%Y"), kws, numero=numero)
+        if res.get("error"):
             # Sin guardar: un reporte vacio taparia uno bueno de esa fecha.
             status.update(label=f"No se pudo consultar el Boletín N° {numero}. "
                                 "Probá de nuevo más tarde.", state="error")
@@ -563,22 +562,26 @@ def traer_boletin(numero=None):
                     "no haya novedades: probá de nuevo más tarde.")
             return
         mon.guardar_reporte(mon.armar_informe([res]), fecha.strftime("%d-%m-%Y"))
-        status.update(label=f"Boletín N° {numero} incorporado: "
-                            f"{len(res.get('hallazgos', []))} hallazgos",
-                      state="complete")
+        # Un anexo escaneado se avisa, pero no es una falla: el boletin se leyo entero.
+        escaneados = res.get("anexos_sin_texto")
+        incompleto = mon.avisos_cobertura({"dias": [{**res, "anexos_sin_texto": []}]})
+        # Si ese dia hubo dos boletines, el total es de los dos.
+        nros = str(res["nro_boletin"])
+        resumen = ((f"Boletines N° {nros} (mismo día)" if " y " in nros
+                    else f"Boletín N° {nros}")
+                   + f": {len(res['hallazgos'])} normas detectadas")
+        if incompleto:
+            resumen += ", con lectura incompleta"
+        status.update(label=resumen, state="error" if incompleto else "complete")
     # El resultado se muestra al recargar, que es enseguida.
-    # Un anexo escaneado se avisa, pero no es una falla: el boletin se leyo entero.
-    escaneados = res.get("anexos_sin_texto")
-    if mon.avisos_cobertura({"dias": [{**res, "anexos_sin_texto": []}]}):
+    if incompleto:
         st.session_state["robot"] = (
             "enojado", "¡Algunos papeles no se dejaron leer!",
-            f"Traje el Boletín N° {numero}, pero está incompleto: más abajo dice "
-            "qué faltó.")
+            f"{resumen}. Más abajo dice qué faltó.")
     else:
         st.session_state["robot"] = (
             "contento", "¡Lo encontré!",
-            f"Boletín N° {numero} incorporado: {len(res.get('hallazgos', []))} "
-            "normas detectadas."
+            f"{resumen}."
             + (" Hay anexos escaneados para mirar a mano: abajo dice cuáles."
                if escaneados else ""))
     # Pedir limpieza del filtro de fechas para la proxima corrida (no se

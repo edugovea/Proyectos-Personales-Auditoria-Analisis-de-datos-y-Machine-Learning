@@ -68,8 +68,8 @@ def main():
         print(f"Analizando el Boletin N {numero} con el criterio del monitor...\n")
 
     res = m.procesar_dia(session, fecha.strftime("%d-%m-%Y"), keywords,
-                         incluir_siempre=not palabra)
-    if not m.boletin_leido(res, numero):
+                         incluir_siempre=not palabra, numero=numero)
+    if res.get("error"):
         print(f"No se pudo leer el Boletin N {numero}. No significa que no "
               "tenga novedades: proba de nuevo mas tarde.")
         return 1
@@ -93,7 +93,8 @@ def main():
     conteo = {"ALTA": 0, "MEDIA": 0, "BAJA": 0}
     for d in hall:
         conteo[d.get("relevancia", "BAJA")] += 1
-    print(f"Boletin N {numero} ({fecha.strftime('%d/%m/%Y')}): "
+    # Si ese dia hubo dos boletines, el total es de los dos.
+    print(f"Boletin N {res['nro_boletin']} ({fecha.strftime('%d/%m/%Y')}): "
           f"{len(hall)} documento(s) con coincidencias "
           f"({conteo['ALTA']} ALTA, {conteo['MEDIA']} MEDIA, "
           f"{conteo['BAJA']} BAJA)\n")
