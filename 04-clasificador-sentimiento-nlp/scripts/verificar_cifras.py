@@ -129,6 +129,9 @@ def main():
     controlar("Textos empatados y sus reseñas",
               (int(empatados.sum()), int(contradictorios.loc[empatados, "size"].sum())), (14, 30))
     controlar("Errores mínimos con una sola respuesta por texto", int(menos_frecuentes.sum()), 100)
+    exacto = y[~vacias].groupby(X[~vacias]).agg(["size", "sum"])
+    controlar("Lo mismo, distinguiendo mayúsculas y espacios",
+              int(exacto["sum"].combine(exacto["size"] - exacto["sum"], min).sum()), 82)
     controlar("\"Bom\": reseñas positivas y negativas",
               (int(positivas["bom"]), int(negativas["bom"])), (264, 15))
     errores = normalizar(X_test[(y_test != y_pred).values])

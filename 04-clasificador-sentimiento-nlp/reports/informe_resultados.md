@@ -88,8 +88,8 @@ aparecen con estrellas opuestas**, sin distinguir mayúsculas ni espacios en los
 positivas y 15 negativas). Suman 2.523 reseñas, de las cuales 85 (0,23% del total) contradicen
 a la mayoría de su mismo texto. Otros 14 textos (30 reseñas) están empatados: no tienen mayoría.
 Un modelo que dé siempre la misma respuesta al mismo texto se equivoca, como mínimo, en 100 de
-esas 2.523 reseñas. En el test, 18 de los 556 errores caen sobre esos textos: para ellos no existe una
-respuesta correcta que el modelo pueda aprender del texto.
+esas 2.523 reseñas. Si además distingue mayúsculas y espacios en los bordes, el mínimo es 82. En el test,
+18 de los 556 errores caen sobre esos textos: ninguna respuesta única acierta en todas sus reseñas.
 
 Implicancia de auditoría: cualquier métrica reportada sobre este dataset tiene un piso
 de error irreducible por ruido de etiquetado. Un accuracy de 100% no solo es imposible:
