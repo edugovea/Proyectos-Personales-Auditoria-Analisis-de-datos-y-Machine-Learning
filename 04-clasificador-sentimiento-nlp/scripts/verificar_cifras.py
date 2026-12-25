@@ -121,7 +121,17 @@ def main():
     negativas = contradictorios["size"] - contradictorios["sum"]
     controlar("Textos repetidos con estrellas opuestas", len(contradictorios), 67)
     controlar("Reseñas con esos textos", int(contradictorios["size"].sum()), 2523)
-    controlar("Reseñas en minoría dentro de su texto", int(pd.concat([positivas, negativas], axis=1).min(axis=1).sum()), 100)
+    # En un empate no hay mayoría que contradecir: se cuenta aparte.
+    menos_frecuentes = pd.concat([positivas, negativas], axis=1).min(axis=1)
+    empatados = positivas == negativas
+    controlar("Reseñas que contradicen a la mayoría de su mismo texto",
+              int(menos_frecuentes[~empatados].sum()), 85)
+    controlar("Textos empatados y sus reseñas",
+              (int(empatados.sum()), int(contradictorios.loc[empatados, "size"].sum())), (14, 30))
+    controlar("Errores mínimos con una sola respuesta por texto", int(menos_frecuentes.sum()), 100)
+    exacto = y[~vacias].groupby(X[~vacias]).agg(["size", "sum"])
+    controlar("Lo mismo, distinguiendo mayúsculas y espacios",
+              int(exacto["sum"].combine(exacto["size"] - exacto["sum"], min).sum()), 82)
     controlar("\"Bom\": reseñas positivas y negativas",
               (int(positivas["bom"]), int(negativas["bom"])), (264, 15))
     errores = normalizar(X_test[(y_test != y_pred).values])

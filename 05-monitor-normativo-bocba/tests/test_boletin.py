@@ -121,5 +121,19 @@ class BoletinTest(unittest.TestCase):
                               " ".join(m.avisos_cobertura({"dias": [dia]})))
 
 
+    def test_una_edicion_vacia_o_de_otra_fecha_no_se_da_por_leida(self):
+        llena, vacia = {"d900001": "R 1"}, {}
+        otra_fecha = boletin(7401, 7400, d900002="R 2")
+        otra_fecha["boletin"]["fecha_publicacion"] = "03/07/2026"
+        for caso, primera, segunda in (
+                ("primera vacia", vacia, boletin(7401, 7400, d900002="R 2")),
+                ("segunda vacia", llena, boletin(7401, 7400)),
+                ("segunda de otra fecha", llena, otra_fecha)):
+            with self.subTest(caso):
+                self.api = {"02-07-2026": boletin(7400, 7401, **primera), "7401": segunda}
+                # Sin numero, como en la tarea diaria.
+                self.assertIn("7401", self.procesar(self.TEXTOS).get("error", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

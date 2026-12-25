@@ -27,7 +27,7 @@ Busca archivos que no van, posibles claves o datos privados, enlaces internos ro
 |---|---|---|
 | P3 | `.venv\Scripts\python.exe -m pytest -q` | PostgreSQL prendido. Usa la base `iso27001_test` |
 | P5 | `py -m unittest discover tests` | Nada |
-| Esta checklist | `py test_revisar.py` | Nada. No corre en GitHub Actions |
+| Esta checklist | `py test_revisar.py` | Nada. GitHub Actions corre estas pruebas, pero no `revisar.py` |
 | P1, P2, P4 | No tienen pruebas | Anotar NO APLICA y decir qué se comprobó a mano |
 
 Si se corrigió un error, tiene que haber una prueba que falle con la versión anterior.

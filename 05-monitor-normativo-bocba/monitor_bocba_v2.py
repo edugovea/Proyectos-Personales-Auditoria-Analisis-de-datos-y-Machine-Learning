@@ -702,6 +702,11 @@ def cobertura_por_fecha(carpeta):
     return cobertura
 
 
+def dia_incompleto(dia):
+    """True si algo no se pudo descargar o guardar."""
+    return bool(dia.get("docs_fallidos") or dia.get("docs_sin_guardar"))
+
+
 def armar_informe(dias):
     """El informe de una corrida, con los terminos que se usaron para buscar."""
     return {
@@ -1606,7 +1611,7 @@ def generar_pdf_gacetilla_reducida(informe, ruta_pdf, cambios=None):
 # MAIN
 # ----------------------------------------------------------------------
 
-def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
+def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True, numero=None):
     """
     Lee todo lo publicado en una fecha, aunque ese dia haya dos boletines.
     incluir_siempre: las Leyes y los manuales o procedimientos administrativos
@@ -1648,6 +1653,12 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
     # Se corta ANTES de escribir el raw: si no, queda en disco un JSON con
     # el boletin del viernes "disfrazado" de sabado/domingo.
     publicada = leer_fecha(fecha_pub)
+    if numero and (publicada != pedida or str(numero) not in (str(nro), str(otro))):
+        # Se pidio un boletin puntual y vino otro: se corta antes de guardar nada.
+        log(f"  ERROR: se pidio el Boletin {numero} y la API devolvio el "
+            f"{nro or '(sin numero)'} del {fecha_pub or '(sin fecha)'}")
+        return {"fecha": fecha_disp, "nro_boletin": "", "hallazgos": [],
+                "error": f"la API no devolvio el Boletin {numero}"}
     if fecha_pub and not publicada:
         # Sin entender la fecha no se sabe de que dia es el boletin: se avisa,
         # en vez de informarlo como un dia sin publicacion.
@@ -1684,7 +1695,11 @@ def procesar_dia(session, fecha, keywords_norm, incluir_siempre=True):
             segundo = api_get(session, f"/obtenerBoletin/{otro}/true")
             if str(segundo["boletin"]["numero"]) != str(otro):
                 raise ValueError("la API devolvio otro boletin")
+            if leer_fecha(segundo["boletin"].get("fecha_publicacion")) != pedida:
+                raise ValueError("la API lo devolvio con otra fecha")
             ids2 = extraer_ids(segundo)
+            if not ids or not ids2:
+                raise ValueError("una de las dos ediciones vino sin documentos")
         except Exception as e:
             # Con una sola edicion el dia pareceria completo.
             log(f"  ERROR consultando el Boletin {otro}, del mismo dia: {e}")
@@ -1916,8 +1931,7 @@ def main():
     informe = armar_informe([procesar_dia(session, fecha, keywords_norm)
                              for fecha in fechas])
     n_error = sum(1 for d in informe["dias"] if d.get("error"))
-    incompleto = any(d.get("docs_fallidos") or d.get("docs_sin_guardar")
-                     for d in informe["dias"])
+    incompleto = any(dia_incompleto(d) for d in informe["dias"])
 
     # Los PDF llevan el mismo tag que el reporte: tampoco pisan a los buenos.
     pedido = (f"{fechas[0]}" if len(fechas) == 1 else f"{fechas[0]}_a_{fechas[-1]}")

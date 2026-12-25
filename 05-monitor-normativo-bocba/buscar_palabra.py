@@ -79,7 +79,7 @@ def main():
             if ejemplo:
                 print(f"      Ej: {ejemplo[0]['ctx'][:160]}")
     print("=" * 60)
-    return 1 if res.get("error") else 0
+    return 1 if res.get("error") or m.dia_incompleto(res) else 0
 
 
 if __name__ == "__main__":
