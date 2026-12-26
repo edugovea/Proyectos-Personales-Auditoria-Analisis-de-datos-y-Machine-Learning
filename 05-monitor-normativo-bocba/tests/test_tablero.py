@@ -555,8 +555,7 @@ class TableroTest(unittest.TestCase):
 
     # --- panel de filtros ---------------------------------------------------
     def solapas(self, at):
-        # AppTest llama "status" a los expander que tienen icono.
-        return at.sidebar.status
+        return at.sidebar.expander
 
     def abiertas(self, at):
         return [n for n in ("Automatizar", "Cuándo", "Qué", "Cómo")

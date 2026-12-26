@@ -30,6 +30,9 @@ MOTOR_SQL = PROJECT_ROOT / "db" / "motor"
 INIT_SQL = PROJECT_ROOT / "db" / "init"
 ESPERADO_POR_CODIGO = {"A1": 4, "A2": 5, "A3": 3, "A4": 4, "A5": 3, "A6": 3}
 
+# "nosec B608" le dice a bandit que ese aviso ya se reviso: el texto que se pega
+# en la consulta es fijo y esta en este archivo. Los datos van aparte, con %s.
+
 
 @pytest.fixture(scope="session")
 def motor():
@@ -220,10 +223,10 @@ def test_la_zona_horaria_de_la_sesion_no_cambia_las_fechas(motor, zona):
         tx.cur.execute("SET LOCAL TIME ZONE %s;", (zona,))
         tx.cur.execute("SELECT * FROM ejecutar_auditoria();")
         fid = tx.scalar("SELECT finding_id FROM findings WHERE event_id=%s;", (evento,))
-        assert tx.scalar(f"SELECT detected_at {fecha_correcta} FROM findings "
+        assert tx.scalar(f"SELECT detected_at {fecha_correcta} FROM findings "  # nosec B608
                          "WHERE finding_id=%s;", (fid,))
         tx.cambiar_estado(fid, "en_revision")
-        assert tx.scalar(f"SELECT cambiado_en {fecha_correcta} FROM findings_historial "
+        assert tx.scalar(f"SELECT cambiado_en {fecha_correcta} FROM findings_historial "  # nosec B608
                          "WHERE finding_id=%s;", (fid,))
 
 
@@ -249,9 +252,9 @@ def test_la_bitacora_guarda_la_hora_real_del_cambio(motor):
     fid = motor.un_finding_id()
     with motor.transaccion_descartable() as tx:
         tx.como_operador()
-        tx.cur.execute(ESPERA + "UPDATE findings SET estado='cerrado' "
+        tx.cur.execute(ESPERA + "UPDATE findings SET estado='cerrado' "  # nosec B608
                        "WHERE finding_id=%s;", (fid,))
-        assert tx.scalar(f"SELECT cambiado_en {PASO_LA_ESPERA} FROM findings_historial "
+        assert tx.scalar(f"SELECT cambiado_en {PASO_LA_ESPERA} FROM findings_historial "  # nosec B608
                          "WHERE finding_id=%s;", (fid,))
 
 
@@ -259,8 +262,8 @@ def test_el_hallazgo_guarda_la_hora_real_de_la_deteccion(motor):
     with motor.transaccion_descartable() as tx:
         evento = tx.cambio_a_admin_sin_ticket()
         tx.como_operador()
-        tx.cur.execute(ESPERA + "SELECT * FROM ejecutar_auditoria();")
-        assert tx.scalar(f"SELECT detected_at {PASO_LA_ESPERA} FROM findings "
+        tx.cur.execute(ESPERA + "SELECT * FROM ejecutar_auditoria();")  # nosec B608
+        assert tx.scalar(f"SELECT detected_at {PASO_LA_ESPERA} FROM findings "  # nosec B608
                          "WHERE event_id=%s;", (evento,))
 
 

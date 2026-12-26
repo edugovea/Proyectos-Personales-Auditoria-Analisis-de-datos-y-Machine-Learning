@@ -22,6 +22,17 @@ jobs:
           python-version: "3.14"
       - run: python -X utf8 -m unittest discover .claude/skills/antes-de-subir -p "test_*.py" -v
 
+  controles-p6:
+    name: P6 Controles con evidencia
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -X utf8 -m unittest discover 06-auditoria-continua-ia-seguridad/tests -v
+
   monitor-bocba:
     name: P5 Monitor BOCBA (${{ matrix.sistema }})
     strategy:
