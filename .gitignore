@@ -1,6 +1,8 @@
 # Bases de datos y archivos pesados de datos
 *.db
 *.csv
+# La referencia de la bitacora del P6 si se publica (decision 0004 del P6)
+!06-auditoria-continua-ia-seguridad/anotaciones/anotaciones.csv
 *.xlsx
 *.zip
 

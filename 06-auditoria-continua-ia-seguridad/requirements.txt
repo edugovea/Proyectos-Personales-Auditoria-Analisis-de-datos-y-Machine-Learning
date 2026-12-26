@@ -1,3 +1,7 @@
 # Herramientas de la etapa 2 (las usa .github/workflows/seguridad.yml)
 bandit==1.9.4
 pip-audit==2.10.1
+
+# Etapa 3: las usa anotar.py
+psycopg2-binary==2.9.12
+python-dotenv==1.2.2

@@ -1,6 +1,6 @@
 # Matriz de riesgos del P6
 
-**Estado:** cerrada para la v1 el 25/12/2026. Los riesgos nuevos van a la v2.0. Están construidos los controles de la etapa 2 (R4); los demás siguen pendientes.
+**Estado:** cerrada para la v1 el 25/12/2026. Los riesgos nuevos van a la v2.0. Están construidos los controles de la etapa 2 (R4). El de R1 tiene un [avance parcial](#avance-parcial-de-r1) y los demás siguen pendientes.
 
 ## Riesgos
 
@@ -48,7 +48,7 @@ La columna **Evidencia** lleva el archivo que demuestra el control. Queda en "�
 
 | Riesgo | Control | Tipo | Norma | Etapa | Estado | Evidencia |
 |---|---|---|---|---|---|---|
-| R1 | Bitácora encadenada con hashes | Detectivo | ISO/IEC 27001:2022, A.8.15 | 3 | Pendiente | — |
+| R1 | Bitácora encadenada con hashes | Detectivo | ISO/IEC 27001:2022, A.8.15 | 3 | Pendiente | — ([avance parcial](#avance-parcial-de-r1)) |
 | R2 | Regla que marca los ingresos en feriados sin autorización ([decisión](decisiones/0001-feriados-se-marcan.md)) | Detectivo | ISO/IEC 27001:2022, A.8.16 | 4 | Pendiente | — |
 | R3 | Medir si el modelo deja de acertar (deriva) | Detectivo | ISO/IEC 42001:2023, A.6.2.6 | 6 | Pendiente | — |
 | R3 | Volver a entrenarlo cuando se comprueba que dejó de acertar | Correctivo | ISO/IEC 42001:2023, A.6.2.6 | 6 | Pendiente | — |
@@ -59,6 +59,19 @@ La columna **Evidencia** lleva el archivo que demuestra el control. Queda en "�
 | R5 | Modelo que marca los accesos raros (Isolation Forest) | Detectivo | ISO/IEC 27001:2022, A.8.16 | 5 | Pendiente | — |
 | R6 | Guardar la huella (hash) de los datos y compararla antes de entrenar | Detectivo | ISO/IEC 42001:2023, A.7.5 | 5 | Pendiente | — |
 | R6 | No entrenar si hay datos vacíos, repetidos o fechas imposibles | Preventivo | ISO/IEC 42001:2023, A.7.4 | 5 | Pendiente | — |
+
+### Avance parcial de R1
+
+El control sigue pendiente hasta completar todo el alcance.
+
+Construido y [probado](pruebas-de-la-bitacora.md), para los hallazgos y sus cambios de estado:
+
+- la [bitácora encadenada](../db/02_regla_bitacora.sql);
+- la [comparación](../db/03_verificar_bitacora.sql) con los hallazgos y con el historial del P3;
+- la [verificación desde afuera de la base](../anotar.py);
+- la [primera anotación real](../anotaciones/anotaciones.csv), que vale desde que está en `main`.
+
+Falta la bitácora de los accesos.
 
 La etapa 2 se hace primero aunque R4 tenga uno de los puntajes más bajos: es corta, y así todo el código que se escriba después ya queda revisado.
 
@@ -77,5 +90,6 @@ La ISO/IEC 42001:2023 pide mirar también el efecto sobre las personas (6.1.4).
 - bandit revisa los archivos `.py`, no los notebooks, y marca formas de escribir código que suelen traer problemas: que no avise no prueba que el código sea seguro.
 - Falta definir hasta qué puntaje se acepta un riesgo y cuánto riesgo queda después de cada control.
 - No es una declaración de aplicabilidad: se eligieron algunos controles, no se compararon todos los del Anexo A.
+- La bitácora de los hallazgos avisa, no impide, y tiene [límites conocidos](pruebas-de-la-bitacora.md#límites-conocidos).
 - La huella de los datos detecta los cambios posteriores a guardarla. Si ya estaban alterados, no lo nota.
 - Antivirus, redes, copias de seguridad y respuesta a incidentes quedan afuera: el P6 es una simulación con datos inventados y no tiene esa infraestructura.

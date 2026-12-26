@@ -1,6 +1,6 @@
 # 🛡️ Auditoría Continua de IA + Seguridad
 
-🚧 **Estado:** En desarrollo. Están hechas la [matriz de riesgos](docs/matriz-de-riesgos.md) y la revisión automática del código y las bibliotecas (etapas 1 y 2 de 7). Todavía no hay modelo ni resultados.
+🚧 **Estado:** En desarrollo. Están hechas la [matriz de riesgos](docs/matriz-de-riesgos.md) y la revisión automática del código y las bibliotecas (etapas 1 y 2 de 7), y la primera parte de la etapa 3: la [bitácora de los hallazgos](#la-bitácora-de-hallazgos). Todavía no hay modelo ni resultados.
 
 > **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -32,7 +32,7 @@ Se construye sobre el **Proyecto 3** (motor de detección, esquema de base y dat
 - [x] Definir el alcance, el orden de trabajo y las pruebas
 - [x] 1 · [Matriz de riesgos y tabla de controles](docs/matriz-de-riesgos.md)
 - [x] 2 · [bandit y pip-audit](../.github/workflows/seguridad.yml) en las pruebas automáticas: [qué frena un cambio](docs/decisiones/0002-que-avisos-frenan.md) y [primer hallazgo](docs/hallazgos/0001-pillow.md)
-- [ ] 3 · Bitácora encadenada con hashes
+- [ ] 3 · Bitácora encadenada con hashes. Hecha la de los hallazgos; falta la de los accesos. Decisiones: [qué entra en la huella](docs/decisiones/0003-que-entra-en-la-huella.md), [cómo se anota fuera de la base](docs/decisiones/0004-anotacion-en-github.md), [qué diferencia de hora se acepta](docs/decisiones/0005-margen-de-un-segundo.md) y [cómo se cambia de cadena](docs/decisiones/0006-cambio-de-cadena.md)
 - [ ] 4 · Feriados y excepciones registradas
 - [ ] 5 · Modelo de detección de anomalías
 - [ ] 6 · Auditoría del modelo y compuerta antes de publicar
@@ -56,6 +56,27 @@ Cada etapa parte de un riesgo y se relaciona con los controles que lo tratan ([m
 
 Como marco complementario se usa el **NIST AI RMF**.
 
+## La bitácora de hallazgos
+
+Cada hallazgo nuevo y cada cambio de estado se anotan en una fila, con la huella (SHA-256) de sus datos y la de la fila anterior. Si alguien cambia una fila vieja, su huella deja de coincidir.
+
+| Paso | Archivo |
+|---|---|
+| **Anotar:** si la bitácora no puede guardar el cambio, el cambio se cancela | [tabla](db/01_bitacora_hallazgos.sql) y [regla](db/02_regla_bitacora.sql) |
+| **Verificar dentro de la base:** huellas, cadena y comparación con los hallazgos y con el historial del P3 | [verificación](db/03_verificar_bitacora.sql) |
+| **Verificar desde afuera:** otro programa rehace las huellas y las compara con las anotaciones de la cadena vigente | [anotar.py](anotar.py) |
+
+El tercer paso existe porque quien administra la base podría cambiar también la verificación. Tiene un alcance: Python rehace las huellas por su cuenta, pero la comparación con los hallazgos y con el historial la sigue haciendo la función de la base. Las anotaciones se publican en GitHub, fuera del alcance de quien administra la base, siempre que no controle también el repositorio. Si hay que empezar otra cadena, la nueva reemplaza a la publicada [recién cuando entra en `main`](docs/decisiones/0006-cambio-de-cadena.md).
+
+**Qué no detecta:**
+
+- Un cambio de estado y su vuelta atrás, hechos con todas las reglas apagadas.
+- Lo que se altere después de la última anotación publicada, si también se acomodan la cadena, los hallazgos y el historial. Para el usuario y la hora de un alta alcanza con rehacer la cadena, porque no figuran en ningún otro registro.
+- Un hallazgo cambiado sin tocar la bitácora, si además se altera la función que los compara.
+- Un dato que ya era falso cuando se anotó. Los accesos de donde salen los hallazgos todavía no están protegidos: es la segunda parte de la etapa.
+
+No impide que quien administra la base la altere: avisa cuando alguien corre la verificación. Lo que sí frena es un cambio que no se pueda anotar. [Cómo se probó](docs/pruebas-de-la-bitacora.md).
+
 ## Controles de calidad
 
 Un control no se da por hecho porque esté escrito. Se aplican tres pruebas; la primera ya funciona y las otras llegan con sus etapas:
@@ -70,7 +91,7 @@ La primera solo comprueba que la evidencia exista, no que el control sirva; por 
 
 - Proyecto en desarrollo; el plan puede cambiar según lo que muestren las pruebas.
 - Es una **autoevaluación**: quien construye el sistema es quien lo revisa. No equivale a una auditoría independiente ni certifica cumplimiento.
-- El encadenamiento de hashes permite **detectar** una modificación, no impedirla. Quien controle toda la base podría recalcular la cadena, así que hará falta guardar una referencia fuera de ella.
+- El encadenamiento de hashes permite **detectar** una modificación, no impedirla. Quien controle toda la base podría recalcular la cadena; por eso la última huella se anota en GitHub. En este portfolio la misma persona controla las dos cosas, así que esa separación se muestra, pero no es real.
 - Trabaja sobre **datos sintéticos**, no logs reales de una organización.
 - No es una plataforma de AI governance productiva ni un SIEM.
 - Cobertura **parcial** de los marcos (ISO 27001, ISO 42001 y NIST AI RMF): se auditan riesgos seleccionados, no una conformidad completa.
