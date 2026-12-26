@@ -37,6 +37,7 @@ En lugar de depender de buscadores con retraso de indexación, consulta la **API
 | `monitor_bocba_v2.py` | **El motor.** Consulta la API por fecha o rango, descarga los PDFs en paralelo (con caché y reintentos), extrae texto con PyMuPDF, busca keywords/siglas/sinónimos y clasifica cada norma con la matriz de riesgo. Genera reporte JSON, informe ejecutivo PDF y gacetilla PDF. Omite automáticamente los días sin boletín propio (fines de semana/feriados). |
 | `informes_pdf.py` | **Los PDF.** Arma el informe ejecutivo, la gacetilla y la edición reducida a partir de un informe ya hecho. No consulta la API ni decide la relevancia. |
 | `comun.py` | Las pocas funciones que comparten el monitor y los PDF, como los avisos de lo que no se pudo leer. |
+| `medir_api.py` | Mide cada hora, durante 30 días, si la API contesta y si entrega las normas ([por qué se miden por separado](docs/decisiones/0001-que-cuenta-como-funciona.md)). Hay que activarlo; `medir_api.bat` muestra lo medido. |
 | `app.py` | **El tablero (Streamlit).** Pantalla de bienvenida, filtros por fecha (Hoy / Esta semana / Rango con calendario), relevancia, temas, palabra clave (filtra los resultados ya detectados; no busca en el texto completo del boletín) y N° de boletín; tabla tipo Excel (AgGrid) con badges, filtros por columna insensibles a tildes y selección de filas; KPIs, gráfico por día, detalle de menciones con página y contexto; descarga de CSV y de la gacetilla filtrada en PDF; y activación de la **automatización diaria** desde la propia interfaz (solo en Windows, con su Programador de tareas; el resto del tablero también funciona en Linux). Si una fecha está en varios reportes, muestra la corrida más nueva, salvo que haya leído menos que una anterior: en ese caso muestra la anterior y avisa. |
 | `buscar_bocba.py` | **Búsqueda por número de boletín.** Le pregunta a la API la fecha del número pedido y trae lo publicado ese día. La consulta se probó con números de 1996 a 2026. Analiza el boletín completo con el criterio del monitor o busca una palabra puntual; genera gacetilla PDF y, si se analiza el boletín completo, deja el reporte disponible para la app. |
 | `abrir_tablero.bat` | Abre el tablero en Windows con doble clic. La primera vez instala las dependencias. |
@@ -181,7 +182,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
 * **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
 
-**Controles automáticos:** 148 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+**Controles automáticos:** 167 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

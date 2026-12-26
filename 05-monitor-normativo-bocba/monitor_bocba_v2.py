@@ -350,17 +350,18 @@ class ErrorConsulta(Exception):
     """No hubo respuesta util de la API: no dice nada sobre si el boletin existe."""
 
 
-def consultar_boletin(session, clave):
-    """
-    (numero, fecha) del boletin que da la API para una fecha o un numero. Si no
-    existe, la API contesta igual, con el ultimo publicado: hay que comparar.
-    """
+def pedir_boletin(session, clave):
+    """Lo que contesta la API para una fecha o un numero de boletin."""
     if isinstance(clave, date):
         clave = clave.strftime("%d-%m-%Y")
     try:
-        data = api_get(session, f"/obtenerBoletin/{clave}/true")
+        return api_get(session, f"/obtenerBoletin/{clave}/true")
     except Exception as e:
         raise ErrorConsulta(str(e)) from e
+
+
+def leer_boletin(data):
+    """(numero, fecha) del boletin que trae una respuesta de pedir_boletin()."""
     if not isinstance(data, dict):
         raise ErrorConsulta("la respuesta no es un boletin")
     b = data.get("boletin") if isinstance(data.get("boletin"), dict) else data
@@ -372,6 +373,14 @@ def consultar_boletin(session, clave):
     if publicado is None:
         raise ErrorConsulta("la fecha del boletin no es legible")
     return numero, publicado
+
+
+def consultar_boletin(session, clave):
+    """
+    (numero, fecha) del boletin que da la API para una fecha o un numero. Si no
+    existe, la API contesta igual, con el ultimo publicado: hay que comparar.
+    """
+    return leer_boletin(pedir_boletin(session, clave))
 
 
 def resolver_fecha_boletin(session, numero):
