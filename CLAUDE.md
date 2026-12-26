@@ -13,7 +13,7 @@ Portfolio público de Eduardo Govea (Edu): auditoría de sistemas, análisis de 
 | `03-auditoria-continua-iso27001` | `.venv\Scripts\python.exe -m pytest -q`, con PostgreSQL prendido |
 | `04-clasificador-sentimiento-nlp` | No tiene |
 | `05-monitor-normativo-bocba` | `py -m unittest discover tests` |
-| `06-auditoria-continua-ia-seguridad` | En diseño |
+| `06-auditoria-continua-ia-seguridad` | `py -m unittest discover tests` |
 | `07-auditoria-cambios-agentes-ia` | En diseño |
 
 ## Cómo trabajar con Edu

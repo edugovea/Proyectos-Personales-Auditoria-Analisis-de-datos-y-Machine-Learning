@@ -1,6 +1,6 @@
 # Matriz de riesgos del P6
 
-**Estado:** cerrada para la v1 el 25/12/2026. Los riesgos nuevos van a la v2.0. Ningún control de esta tabla está construido todavía.
+**Estado:** cerrada para la v1 el 25/12/2026. Los riesgos nuevos van a la v2.0. Están construidos los controles de la etapa 2 (R4); los demás siguen pendientes.
 
 ## Riesgos
 
@@ -53,9 +53,9 @@ La columna **Evidencia** lleva el archivo que demuestra el control. Queda en "�
 | R3 | Medir si el modelo deja de acertar (deriva) | Detectivo | ISO/IEC 42001:2023, A.6.2.6 | 6 | Pendiente | — |
 | R3 | Volver a entrenarlo cuando se comprueba que dejó de acertar | Correctivo | ISO/IEC 42001:2023, A.6.2.6 | 6 | Pendiente | — |
 | R3 | Compuerta: una versión no se publica si no llega al mínimo definido o nadie la aprobó | Preventivo | ISO/IEC 42001:2023, A.6.2.5 | 6 | Pendiente | — |
-| R4 | Revisar las bibliotecas con pip-audit | Detectivo | ISO/IEC 27001:2022, A.8.8 | 2 | Pendiente | — |
-| R4 | Actualizar la biblioteca con la falla y volver a correr las pruebas | Correctivo | ISO/IEC 27001:2022, A.8.8 | 2 | Pendiente | — |
-| R4 | Revisar el código propio con bandit | Detectivo | ISO/IEC 27001:2022, A.8.28 | 2 | Pendiente | — |
+| R4 | Revisar las bibliotecas con pip-audit | Detectivo | ISO/IEC 27001:2022, A.8.8 | 2 | Implementado | [seguridad.yml](../../.github/workflows/seguridad.yml) |
+| R4 | Actualizar la biblioteca con la falla y volver a correr las pruebas | Correctivo | ISO/IEC 27001:2022, A.8.8 | 2 | Implementado | Primer caso: [hallazgo 0001](hallazgos/0001-pillow.md) |
+| R4 | Revisar el código propio con bandit | Detectivo | ISO/IEC 27001:2022, A.8.28 | 2 | Implementado | [seguridad.yml](../../.github/workflows/seguridad.yml) |
 | R5 | Modelo que marca los accesos raros (Isolation Forest) | Detectivo | ISO/IEC 27001:2022, A.8.16 | 5 | Pendiente | — |
 | R6 | Guardar la huella (hash) de los datos y compararla antes de entrenar | Detectivo | ISO/IEC 42001:2023, A.7.5 | 5 | Pendiente | — |
 | R6 | No entrenar si hay datos vacíos, repetidos o fechas imposibles | Preventivo | ISO/IEC 42001:2023, A.7.4 | 5 | Pendiente | — |
@@ -74,6 +74,7 @@ La ISO/IEC 42001:2023 pide mirar también el efecto sobre las personas (6.1.4).
 ## Qué no cubre
 
 - pip-audit solo conoce las fallas ya publicadas: una que nadie descubrió todavía no la ve.
+- bandit revisa los archivos `.py`, no los notebooks, y marca formas de escribir código que suelen traer problemas: que no avise no prueba que el código sea seguro.
 - Falta definir hasta qué puntaje se acepta un riesgo y cuánto riesgo queda después de cada control.
 - No es una declaración de aplicabilidad: se eligieron algunos controles, no se compararon todos los del Anexo A.
 - La huella de los datos detecta los cambios posteriores a guardarla. Si ya estaban alterados, no lo nota.

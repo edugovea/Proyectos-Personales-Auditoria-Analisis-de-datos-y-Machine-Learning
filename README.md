@@ -51,7 +51,7 @@ Compara dos modelos sobre 37.420 reseñas y analiza en qué se equivocan.
 | 3 | Auditoría Continua ISO 27001 | Ingeniería de datos + auditoría TI | PostgreSQL, SQL functions, trigger de inmutabilidad, pytest, Power BI | ✅ Completado |
 | 4 | Clasificador de Sentimiento (PNL) | Machine Learning supervisado | TF-IDF, regresión logística, BERTimbau, análisis de errores | ✅ Completado |
 | 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs, matriz de riesgo por materia, tablero Streamlit | ✅ Completado |
-| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En diseño · próximamente |
+| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En desarrollo |
 | 7 | Auditoría Continua de Cambios con Agentes de IA | Agentes de IA + gestión de cambios | Orquestación con n8n, agentes con roles y permisos separados, controles en código, aprobación humana y medición del error de cada agente | 🚧 En diseño · próximamente |
 
 La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección automatizada por reglas con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y, como próximos pasos, aseguramiento de modelos de IA con seguridad (P6) y auditoría de cambios con agentes de IA (P7).
@@ -147,7 +147,7 @@ Consulta el Boletín Oficial de la Ciudad de Buenos Aires desde su API pública,
 
 `Python` · `Requests` · `PyMuPDF` · `ReportLab` · `Streamlit` · `AgGrid`
 
-### 6 · [Auditoría Continua de IA + Seguridad](06-auditoria-continua-ia-seguridad/README.md) 🚧 En diseño · próximamente
+### 6 · [Auditoría Continua de IA + Seguridad](06-auditoria-continua-ia-seguridad/README.md) 🚧 En desarrollo
 
 **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -164,7 +164,7 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 > 🔗 **Base:** se construye sobre el Proyecto 3 (motor, esquema y datos sintéticos), no desde cero.
 
-*Estado: en diseño. El plan de siete etapas y la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md), con sus controles, están definidos; todavía no hay código. Lo próximo es revisar el código y las bibliotecas con bandit y pip-audit. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
+*Estado: en desarrollo, etapas 1 y 2 de 7. Están hechas la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md) y la revisión automática del código y las bibliotecas de todos los proyectos, con bandit y pip-audit. Lo próximo es la bitácora encadenada. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
 `Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
 

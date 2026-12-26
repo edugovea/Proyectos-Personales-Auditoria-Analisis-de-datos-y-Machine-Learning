@@ -1,6 +1,6 @@
 # 🛡️ Auditoría Continua de IA + Seguridad
 
-🚧 **Estado:** En diseño. El plan de trabajo, la [matriz de riesgos](docs/matriz-de-riesgos.md) con sus controles y las pruebas están definidos; todavía no hay código ni resultados.
+🚧 **Estado:** En desarrollo. Están hechas la [matriz de riesgos](docs/matriz-de-riesgos.md) y la revisión automática del código y las bibliotecas (etapas 1 y 2 de 7). Todavía no hay modelo ni resultados.
 
 > **Continuación y evolución del Proyecto 3.** Toma el motor de auditoría continua del P3 —sobre la misma base de datos inventada (logs sintéticos con *ground truth*)— y lo lleva a **AI Assurance + seguridad**: el sistema deja de auditar solo controles y pasa a auditar también un **modelo de machine learning**, dentro de una envoltura de controles de ciberseguridad.
 
@@ -31,7 +31,7 @@ Se construye sobre el **Proyecto 3** (motor de detección, esquema de base y dat
 
 - [x] Definir el alcance, el orden de trabajo y las pruebas
 - [x] 1 · [Matriz de riesgos y tabla de controles](docs/matriz-de-riesgos.md)
-- [ ] 2 · bandit y pip-audit en las pruebas automáticas
+- [x] 2 · [bandit y pip-audit](../.github/workflows/seguridad.yml) en las pruebas automáticas: [qué frena un cambio](docs/decisiones/0002-que-avisos-frenan.md) y [primer hallazgo](docs/hallazgos/0001-pillow.md)
 - [ ] 3 · Bitácora encadenada con hashes
 - [ ] 4 · Feriados y excepciones registradas
 - [ ] 5 · Modelo de detección de anomalías
@@ -58,9 +58,9 @@ Como marco complementario se usa el **NIST AI RMF**.
 
 ## Controles de calidad
 
-Un control no se va a dar por hecho porque esté escrito. Se van a aplicar tres pruebas:
+Un control no se da por hecho porque esté escrito. Se aplican tres pruebas; la primera ya funciona y las otras llegan con sus etapas:
 
-1. **Control con evidencia:** una tabla indica el motivo, el estado y el archivo que respalda cada control. Una prueba automática falla si un control figura como implementado y ese archivo no existe.
+1. **[Control con evidencia](tests/test_controles.py):** una tabla indica el motivo, el estado y el archivo que respalda cada control. Una prueba automática falla si un control figura como implementado y ese archivo no existe.
 2. **Diseño y funcionamiento:** para cada control clave se revisa si está bien pensado y si detecta una falla plantada a propósito.
 3. **Compuerta antes de publicar:** la descripta en la capa 3.
 
@@ -68,7 +68,7 @@ La primera solo comprueba que la evidencia exista, no que el control sirva; por 
 
 ## Límites
 
-- Proyecto en etapa de diseño; el plan puede cambiar según lo que muestren las pruebas.
+- Proyecto en desarrollo; el plan puede cambiar según lo que muestren las pruebas.
 - Es una **autoevaluación**: quien construye el sistema es quien lo revisa. No equivale a una auditoría independiente ni certifica cumplimiento.
 - El encadenamiento de hashes permite **detectar** una modificación, no impedirla. Quien controle toda la base podría recalcular la cadena, así que hará falta guardar una referencia fuera de ella.
 - Trabaja sobre **datos sintéticos**, no logs reales de una organización.

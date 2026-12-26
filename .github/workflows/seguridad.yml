@@ -1,0 +1,81 @@
+# Etapa 2 del P6: revisa el codigo propio (bandit) y las bibliotecas (pip-audit)
+# de todos los proyectos. La regla y las excepciones estan explicadas en
+# 06-auditoria-continua-ia-seguridad/docs/decisiones/0002-que-avisos-frenan.md
+name: Seguridad
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 12 * * 1"   # lunes a las 9 de Argentina: las fallas se publican aunque el codigo no cambie
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  codigo:
+    name: Código propio (bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r 06-auditoria-continua-ia-seguridad/requirements.txt
+      - name: Informa todos los avisos (solo frena si no pudo leer algún archivo)
+        shell: bash   # con esto, si bandit se corta, el paso falla aunque siga el tee
+        run: |
+          bandit -r . --exit-zero | tee avisos.txt
+          grep -qx "Files skipped (0):" avisos.txt
+      - name: Frena con severidad media o alta
+        run: bandit -q -r . -ll
+      - name: Frena con claves escritas en el código (bandit las considera leves)
+        run: bandit -q -r . -t B105,B106,B107
+
+  bibliotecas:
+    name: Bibliotecas (${{ matrix.os }})
+    # En los dos sistemas: algunas bibliotecas se instalan solo en Windows.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      # CVE-2026-137940 (pillow), solo para el P1, el P4 y el P5. Sin version corregida al
+      # 26/12/2026. Afecta a ImageMath, que no aparece en el codigo de este repositorio.
+      # Desde el dia VENCE deja de valer y vuelve a frenar: hay que ver si ya hay arreglo,
+      # y si no, renovarla.
+      EXCEPCION: --ignore-vuln CVE-2026-137940
+      VENCE: "2027-01-25"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -r 06-auditoria-continua-ia-seguridad/requirements.txt
+      - name: Frena si una biblioteca tiene una falla conocida
+        run: |
+          if [[ ! "$(date +%F)" < "$VENCE" ]]; then
+            echo "La excepcion vencio el $VENCE: ya no se aplica."
+            EXCEPCION=""
+          fi
+          git ls-files -z '*requirements*.txt' > lista.txt   # en cualquier carpeta, aunque tenga espacios
+          [ -s lista.txt ]                                   # sin archivos no se reviso nada: frena
+          mapfile -d '' -t archivos < lista.txt
+          resultado=0
+          for archivo in "${archivos[@]}"; do
+            echo "== $archivo"
+            case "$archivo" in
+              01-*|04-*|05-*) opciones="$EXCEPCION" ;;
+              *) opciones="" ;;
+            esac
+            pip-audit --strict --progress-spinner off $opciones -r "$archivo" || resultado=1
+          done
+          exit $resultado
