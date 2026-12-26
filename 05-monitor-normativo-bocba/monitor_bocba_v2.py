@@ -636,14 +636,49 @@ def _parrafo_filtros(informe, estilo):
             Spacer(1, 0.4 * cm)]
 
 
+def _leer_reporte(ruta):
+    """El reporte guardado, o None si esta dañado o no tiene la forma de un reporte."""
+    try:
+        informe = json.loads(ruta.read_text(encoding="utf-8"))
+        # Sin "hallazgos" no se sabe que encontro: no es lo mismo que una lista vacia.
+        bien = (informe["dias"] and isinstance(informe.get("ejecucion") or "", str)
+                and all(isinstance(dia["fecha"], str) and isinstance(dia["hallazgos"], list)
+                        and all(isinstance(h, dict) for h in dia["hallazgos"])
+                        for dia in informe["dias"]))
+        # Las cuentas que se hacen despues con cada dia: si aca fallan, no sirve.
+        for dia in informe["dias"]:
+            _calidad(dia)
+        avisos_cobertura(informe)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+    return informe if bien else None
+
+
+def avisos_ilegibles(carpeta):
+    """
+    Aviso (lista vacia si no hace falta) con los archivos guardados que no se
+    pueden leer. leer_reportes() los saltea: sin esto, faltarian sin decirlo.
+    """
+    ilegibles = [ruta.name for ruta in sorted(carpeta.glob("reporte_*.json"))
+                 if _leer_reporte(ruta) is None]
+    # A las respuestas de la API no se les pide una forma: pueden venir vacias.
+    for ruta in sorted(carpeta.glob("raw_*.json")):
+        try:
+            json.loads(ruta.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            ilegibles.append(ruta.name)
+    if not ilegibles:
+        return []
+    cuantos = ("NO SE PUDO LEER 1 archivo guardado" if len(ilegibles) == 1
+               else f"NO SE PUDIERON LEER {len(ilegibles)} archivos guardados")
+    return [f"{cuantos} ({'; '.join(ilegibles[:5])}{'; ...' if len(ilegibles) > 5 else ''}). "
+            "Puede faltar información de esas fechas: hay que volver a procesarlas."]
+
+
 def leer_reportes(carpeta):
     """Los reportes guardados, de la corrida mas vieja a la mas nueva."""
-    informes = []
-    for ruta in sorted(carpeta.glob("reporte_*.json")):
-        try:
-            informes.append(json.loads(ruta.read_text(encoding="utf-8")))
-        except Exception:
-            continue
+    informes = [informe for ruta in sorted(carpeta.glob("reporte_*.json"))
+                if (informe := _leer_reporte(ruta)) is not None]
     # ISO 8601 ordena bien como texto.
     return sorted(informes, key=lambda i: i.get("ejecucion") or "")
 
@@ -726,11 +761,8 @@ def guardar_reporte(informe, tag):
     fallo entera no hay nada que guardar, y devuelve None.
     """
     salida = CARPETA / f"reporte_{tag}.json"
-    try:
-        previos = {d.get("fecha"): d for d in
-                   json.loads(salida.read_text(encoding="utf-8")).get("dias", [])}
-    except Exception:
-        previos = {}
+    # Si el que ya existe esta dañado no hay nada que cuidar: se reemplaza.
+    previos = {d["fecha"]: d for d in (_leer_reporte(salida) or {}).get("dias", [])}
     if any(d.get("fecha") in previos and _calidad(d) < _calidad(previos[d.get("fecha")])
            for d in informe["dias"]):
         if all(d.get("error") for d in informe["dias"]):
