@@ -23,14 +23,33 @@ jobs:
       - run: python -X utf8 -m unittest discover .claude/skills/antes-de-subir -p "test_*.py" -v
 
   controles-p6:
-    name: P6 Controles con evidencia
+    name: P6 Controles con evidencia   # no cambiar el nombre: es un control obligatorio de main
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: auditor
+          POSTGRES_HOST_AUTH_METHOD: trust     # sin clave: base descartable, se borra al terminar
+          POSTGRES_DB: iso27001_p6_test
+        ports:
+          - 127.0.0.1:5432:5432                # como no tiene clave, solo se entra desde la misma maquina
+        options: >-
+          --health-cmd "pg_isready -U auditor -d iso27001_p6_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      P6_TEST_DATABASE_URL: postgresql://auditor@127.0.0.1:5432/iso27001_p6_test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+          cache: pip
+          cache-dependency-path: 06-auditoria-continua-ia-seguridad/requirements.txt
+      - run: python -m pip install -r 06-auditoria-continua-ia-seguridad/requirements.txt
       - run: python -X utf8 -m unittest discover 06-auditoria-continua-ia-seguridad/tests -v
 
   monitor-bocba:
