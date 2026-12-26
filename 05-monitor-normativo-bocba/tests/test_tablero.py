@@ -229,6 +229,86 @@ class TableroTest(unittest.TestCase):
         self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "R 1")], fecha="--help")
         self.abrir(buscar=False)
 
+    # --- archivos guardados que no se pueden leer ------------------------
+    def danar(self, nombre, contenido='{"ejecucion": "2026-07-0'):
+        """Sin contenido, como queda un archivo si la escritura se corta a la mitad."""
+        (self.reportes / nombre).write_text(contenido, encoding="utf-8")
+
+    def test_un_reporte_danado_se_avisa_en_el_tablero_y_en_el_pdf(self):
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        self.danar("reporte_07-07-2026.json")
+        at = self.abrir()
+        self.assertEqual(self.normas(at), ["Resolución 1"])
+        self.assertIn("NO SE PUDO LEER 1 archivo guardado (reporte_07-07-2026.json)",
+                      " ".join(w.value for w in at.warning))
+        self.assertIn("reporte_07-07-2026.json",
+                      " ".join(mon.avisos_cobertura(self.informe_del_pdf())))
+
+    def test_un_reporte_sin_la_forma_esperada_tambien_esta_danado(self):
+        # Son JSON validos: se pueden leer, pero no son un reporte.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        for contenido in ("null", "[]", "{}", '{"dias": null}', '{"dias": []}',
+                          '{"dias": [null]}', '{"dias": [{}]}',
+                          '{"dias": [{"fecha": "07/07/2026", "hallazgos": null}]}',
+                          '{"dias": [{"fecha": "07/07/2026", "hallazgos": [null]}]}'):
+            with self.subTest(contenido):
+                self.danar("reporte_07-07-2026.json", contenido)
+                self.assertEqual([d for d in mon.dias_vigentes(
+                    mon.leer_reportes(self.reportes))], ["06/07/2026"])
+                self.assertIn("reporte_07-07-2026.json",
+                              " ".join(mon.avisos_ilegibles(self.reportes)))
+        at = self.abrir()       # con el ultimo todavia en la carpeta
+        self.assertEqual(self.normas(at), ["Resolución 1"])
+
+    def test_un_reporte_con_un_campo_danado_no_tapa_al_bueno_y_se_repara(self):
+        # Misma fecha y mas nuevo que el bueno: si se aceptara, lo reemplazaria.
+        dia = {"fecha": "06/07/2026", "docs_detectados": 9, "hallazgos": []}
+        sin_hallazgos = {k: v for k, v in dia.items() if k != "hallazgos"}
+        nueva = "2026-07-07T10:00:00"
+        for ejecucion, malo in ((nueva, sin_hallazgos), (123, dia),
+                                (nueva, {**dia, "docs_detectados": None}),
+                                (nueva, {**dia, "docs_fallidos": [None]})):
+            with self.subTest(ejecucion=ejecucion, malo=malo):
+                self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+                self.danar("reporte_06-07-2026.json",
+                           json.dumps({"ejecucion": ejecucion, "dias": [malo]}))
+                vigente = mon.dias_vigentes(mon.leer_reportes(self.reportes))["06/07/2026"]
+                self.assertEqual(len(vigente["hallazgos"]), 1)
+                self.assertIn("reporte_06-07-2026.json",
+                              " ".join(mon.avisos_ilegibles(self.reportes)))
+                mon.guardar_reporte(mon.armar_informe([dia]), "06-07-2026")
+                self.assertEqual(mon.avisos_ilegibles(self.reportes), [])
+
+    def test_una_respuesta_vacia_de_la_api_no_esta_danada(self):
+        # El indice de secciones puede venir vacio, y el monitor lo guarda igual.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        self.danar("raw_secciones_06-07-2026.json", "[]")
+        self.assertEqual(mon.avisos_ilegibles(self.reportes), [])
+
+    def test_si_el_unico_reporte_esta_danado_dice_eso_y_no_otra_cosa(self):
+        self.danar("reporte_07-07-2026.json")
+        at = self.abrir(buscar=False)
+        avisos = " ".join(w.value for w in at.warning)
+        self.assertIn("reporte_07-07-2026.json", avisos)
+        self.assertNotIn("no tienen una fecha válida", avisos)
+        self.assertFalse(any("Todavía no hay boletines" in i.value for i in at.info))
+
+    def test_una_respuesta_guardada_danada_tambien_se_avisa(self):
+        # De ahi salen el numero de boletin y los anexos de los reportes viejos.
+        self.reporte("a", "2026-07-06T10:00:00", [hallazgo(1, "Resolución 1")])
+        for nombre in ("raw_boletin_06-07-2026.json", "raw_secciones_06-07-2026.json"):
+            self.danar(nombre)
+        avisos = " ".join(w.value for w in self.abrir().warning)
+        self.assertIn("raw_boletin_06-07-2026.json", avisos)
+        self.assertIn("raw_secciones_06-07-2026.json", avisos)
+
+    def test_volver_a_traer_el_boletin_repara_el_reporte_danado(self):
+        self.danar("reporte_10-12-2026.json")
+        with self.simular_boletin():
+            at = self.tocar(self.abrir(boletin="7500"), "Buscar en el BOCBA")
+        self.assertEqual(len(self.guardado()["dias"][0]["hallazgos"]), 2)
+        self.assertNotIn("reporte_10-12-2026.json", " ".join(w.value for w in at.warning))
+
     # --- una fecha en varios reportes ------------------------------------
     def test_gana_la_corrida_mas_nueva_y_no_el_primer_nombre(self):
         self.reporte("a", "2026-07-06T10:00:00",

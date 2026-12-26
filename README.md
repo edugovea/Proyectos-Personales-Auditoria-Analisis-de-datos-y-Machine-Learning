@@ -195,7 +195,7 @@ Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma
 - **Lenguajes y datos:** Python, SQL (SQLite / PostgreSQL)
 - **Análisis y ML:** Pandas, NumPy, Scikit-Learn, Hugging Face Transformers · *(próximamente: LLM / embeddings)*
 - **Visualización / BI:** Tableau, Power BI, Matplotlib, Seaborn, Streamlit
-- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3, del P5 y de la checklist en cada cambio) · *(previsto: n8n y Docker en el P7)*
+- **Ingeniería:** pytest, unittest, GitHub Actions (tests del P3, del P5, del P6 y de la checklist en cada cambio), bandit y pip-audit · *(previsto: n8n y Docker en el P7)*
 - **Gestión:** Git, GitHub, Jira
 
 ## 📄 Licencia

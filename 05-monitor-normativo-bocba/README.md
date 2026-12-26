@@ -162,6 +162,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Los anexos se miden hoja por hoja:** el sello del expediente y la hoja de firmas hacían pasar por leído un anexo escaneado. Sobre 2.927 anexos de esos 21 boletines, el aviso pasó de 21 a 400 sin texto, más 136 en parte. Es un aviso y no una falla, porque volver a correr el monitor no lo resuelve.
 * **Los PDF aclaran si se usaron filtros:** la gacetilla y la edición reducida dicen cuántas normas quedaron afuera y cuántas son ALTA. Antes, al filtrar por MEDIA, podían decir que no hubo normas de relevancia alta aunque las hubiera.
 * **Protección de los resultados:** una corrida que leyó menos documentos no reemplaza a una mejor de la misma fecha. Se guarda aparte y el tablero avisa.
+* **Los archivos dañados se avisan:** si un reporte guardado no se puede leer o le falta su contenido, el tablero y sus PDF lo dicen y nombran el archivo. Antes, esa fecha desaparecía sin ningún aviso o el tablero no abría.
 * **Evidencia visible:** cada fragmento mostrado contiene el término detectado. Antes, más de la mitad no lo incluía.
 * **Anexos de las ALTA:** se guarda el PDF de cada norma ALTA con todos sus anexos, y el monitor avisa si alguno está escaneado y no se puede leer.
 * **Avisos solo de lo que se busca:** el tablero ya no muestra los faltantes de otros boletines.
@@ -178,7 +179,7 @@ Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda conf
 * **Funciona con antivirus que revisan las conexiones**, como Avast: antes fallaba con un error de certificado. La verificación de seguridad sigue activa.
 * **Más portable:** el tablero también abre fuera de Windows (la automatización diaria sigue siendo solo para Windows) y los PDF se generan aunque el sumario traiga caracteres especiales.
 
-**Controles automáticos:** 141 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
+**Controles automáticos:** 148 pruebas verifican que el monitor responda bien ante fallas, como una API caída o una corrida incompleta. Se repiten después de cada cambio.
 
 Los boletines ya cargados se volvieron a procesar con la versión de diciembre: se leyeron todos los documentos que informó la API y no se perdió ninguna norma ya detectada.
 

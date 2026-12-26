@@ -461,6 +461,12 @@ def cargar_cobertura():
     return mon.cobertura_por_fecha(CARPETA)
 
 
+@st.cache_data(show_spinner=False)
+def cargar_ilegibles():
+    """El aviso de los archivos guardados que no se pueden leer, si hay alguno."""
+    return mon.avisos_ilegibles(CARPETA)
+
+
 def _numeros(nros):
     """Los numeros sueltos de una lista de N° de boletin ("7400 y 7401" son dos)."""
     return {n for nro in nros for n in re.findall(r"\d+", str(nro or ""))}
@@ -624,13 +630,16 @@ def sin_normas():
     correr el monitor, la consulta fallo, o se leyo todo y no hubo novedades.
     """
     dias = list(cargar_cobertura().values())
+    informe = {"avisos": cargar_ilegibles(), "dias": dias}
+    avisos = mon.avisos_cobertura(informe)
+    if avisos:
+        st.warning("\n\n".join(avisos), icon=":material/warning:")
     if dias:
-        avisos = mon.avisos_cobertura({"dias": dias})
-        if avisos:
-            st.warning("\n\n".join(avisos), icon=":material/warning:")
         st.info(mon.frase_sin_resultados(
-            {"dias": dias}, "Los boletines procesados no tienen normas detectadas."),
+            informe, "Los boletines procesados no tienen normas detectadas."),
             icon=":material/info:")
+    elif avisos:
+        pass    # el aviso ya dice por que no hay nada para mostrar
     elif any(CARPETA.glob("reporte_*.json")):
         st.warning("Los reportes guardados no tienen una fecha válida. Volvé a "
                    "correr el monitor:  `py monitor_bocba_v2.py`",
@@ -938,7 +947,7 @@ def _fecha_visible(fecha, dia):
 
 
 _cobertura = cargar_cobertura()
-AVISOS = mon.avisos_cobertura({"dias": [
+AVISOS = mon.avisos_cobertura({"avisos": cargar_ilegibles(), "dias": [
     _cobertura[fec] for fec in sorted(
         _cobertura, key=lambda x: datetime.strptime(x, "%d/%m/%Y"))
     if _fecha_visible(fec, _cobertura[fec])]})
