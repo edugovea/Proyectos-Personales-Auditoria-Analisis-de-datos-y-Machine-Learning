@@ -26,8 +26,8 @@ Busca archivos que no van, posibles claves o datos privados, enlaces internos ro
 | Proyecto | Desde su carpeta | Necesita |
 |---|---|---|
 | P3 | `.venv\Scripts\python.exe -m pytest -q` | PostgreSQL prendido. Usa la base `iso27001_test` |
-| P5 | `py -m unittest discover tests` | Nada |
-| P6 | `py -m unittest discover tests` | Nada |
+| P5 | `py -m unittest discover tests` | Las versiones de su `requirements.txt`. Con otro `streamlit` fallan pruebas del tablero aunque el código esté bien |
+| P6 | `..\03-auditoria-continua-iso27001\.venv\Scripts\python.exe -m unittest discover tests` | PostgreSQL prendido, la base descartable `iso27001_p6_test` (se vacía en cada prueba) y su dirección en `P6_TEST_DATABASE_URL`. Si termina en `OK (skipped=…)`, la bitácora y el instalador no se probaron: es NO EJECUTADO |
 | Esta checklist | `py test_revisar.py` | Nada. GitHub Actions corre estas pruebas, pero no `revisar.py` |
 | P1, P2, P4 | No tienen pruebas | Anotar NO APLICA y decir qué se comprobó a mano |
 

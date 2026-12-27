@@ -34,7 +34,8 @@ PRUEBAS = {
     ".claude/skills/antes-de-subir/": "Checklist: py .claude/skills/antes-de-subir/test_revisar.py",
     "03-": "P3: .venv\\Scripts\\python.exe -m pytest -q",
     "05-": "P5: py -m unittest discover tests",
-    "06-": "P6: py -m unittest discover tests",
+    "06-": "P6: ..\\03-auditoria-continua-iso27001\\.venv\\Scripts\\python.exe -m unittest discover tests"
+           " (con PostgreSQL y P6_TEST_DATABASE_URL; si dice skipped, no se probo todo)",
 }
 
 

@@ -148,7 +148,7 @@ La función de cada archivo está en [Componentes](#componentes).
 
 ### Diciembre de 2026
 
-Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa. Última actualización: 24/12/2026.
+Julio dejó la herramienta funcionando; diciembre se dedicó a que se pueda confiar en lo que informa. Última actualización: 26/12/2026.
 
 **Qué normas destaca**
 
@@ -204,7 +204,7 @@ Los boletines ya cargados se volvieron a procesar con la versión de diciembre: 
 
 ## Transparencia: rol de la IA en este proyecto
 
-Este proyecto fue desarrollado **con asistencia de IA** (Claude, de Anthropic), y no solo en la interfaz. El front-end, el CSS y el JavaScript de la tabla fueron escritos por IA, ya que no es mi especialidad. También participó en el motor, las pruebas automáticas, las correcciones y la documentación: los commits hechos con su ayuda lo indican en la firma. Las decisiones que definen la herramienta son propias: el enfoque de auditoría, la matriz de riesgo por materia, los criterios de relevancia, la selección de qué vigilar y la revisión de resultados sobre boletines reales. Lo documento porque la transparencia metodológica es parte del oficio de auditar.
+Este proyecto fue desarrollado **con asistencia de IA** (Claude, de Anthropic), y no solo en la interfaz. El front-end, el CSS y el JavaScript de la tabla fueron escritos por IA, ya que no es mi especialidad. También escribió la mayor parte del motor, de las pruebas automáticas, de las correcciones y de la documentación: los commits hechos con su ayuda lo indican en la firma. Las decisiones que definen la herramienta son propias: el enfoque de auditoría, la matriz de riesgo por materia, los criterios de relevancia, la selección de qué vigilar y la revisión de resultados sobre boletines reales. Lo documento porque la transparencia metodológica es parte del oficio de auditar.
 
 ## Aviso
 
