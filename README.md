@@ -8,15 +8,16 @@
 
 <p align="center">
   <a href="https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/tests.yml"><img src="https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/seguridad.yml"><img src="https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/actions/workflows/seguridad.yml/badge.svg" alt="Seguridad"></a>
 </p>
 
 **Auditor de sistemas que aplica análisis de datos y machine learning, con el objetivo de especializarse en AI Assurance** (auditoría de sistemas de IA). Combino experiencia en control interno y calidad de datos con Python, SQL y herramientas de business intelligence.
 
-Portfolio de proyectos de datos construido como una progresión deliberada: cada proyecto suma una capa de dificultad técnica sobre el anterior, partiendo del análisis descriptivo y avanzando hacia lo predictivo y la automatización.
+El hilo conductor es mi perfil de auditor. Antes de modelar o visualizar, audito la integridad de los datos y documento qué se excluye, cuánto y por qué. **Estado declarado y evidencia no siempre coinciden — y eso se verifica, no se asume.**
 
-El hilo conductor es mi perfil de auditor: en todos los proyectos, antes de modelar o visualizar, audito la integridad de los datos y documento qué se excluye, cuánto y por qué. **Estado declarado y evidencia no siempre coinciden — y eso se verifica, no se asume.**
+**El trabajo de auditoría no termina con el informe.** El seguimiento permite comprobar si las acciones correctivas se implementaron y si resultaron eficaces. Aplico ese mismo criterio a este portfolio, cuyas mejoras y decisiones quedan documentadas en los [*pull requests*](https://github.com/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/pulls?q=is%3Apr+is%3Amerged).
 
-> **In English:** portfolio of an IT auditor moving into data analytics and AI assurance. Five working projects and two in design. Start with [Project 3](03-auditoria-continua-iso27001/README.md), a continuous audit engine in PostgreSQL that maps access logs to ISO 27001 controls. Documentation is in Spanish.
+> **In English:** portfolio of an IT auditor moving into data analytics and AI assurance. Five working projects, one in development and one in design. In Project 6, still in development, the hash-chained log of audit findings already works; there is no AI model yet. Start with [Project 3](03-auditoria-continua-iso27001/README.md), a continuous audit engine in PostgreSQL that maps access logs to ISO 27001 controls. Documentation is in Spanish.
 
 ## 🚀 Para empezar
 
@@ -164,7 +165,7 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 > 🔗 **Base:** se construye sobre el Proyecto 3 (motor, esquema y datos sintéticos), no desde cero.
 
-*Estado: en desarrollo, etapas 1 y 2 de 7. Están hechas la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md) y la revisión automática del código y las bibliotecas de todos los proyectos, con bandit y pip-audit. Lo próximo es la bitácora encadenada. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
+*Estado: en desarrollo. De las 7 etapas están hechas las dos primeras y una parte de la tercera: la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md), la revisión automática del código y las bibliotecas de todos los proyectos, con bandit y pip-audit, y la [bitácora encadenada de los hallazgos](06-auditoria-continua-ia-seguridad/README.md#la-bitácora-de-hallazgos). Lo próximo es la bitácora de los accesos. Todavía no hay un modelo de IA. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
 `Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
 
@@ -182,13 +183,13 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 ## 🤖 Uso de IA
 
-Trabajo con **Claude (Anthropic)** como asistente. Escribió parte del código, de las pruebas y de la documentación de estos proyectos, y casi toda la interfaz del Proyecto 5. Desde julio de 2026, los commits hechos con su ayuda lo indican en la firma. Desde fines de septiembre, los cambios entran por *pull request*.
+Trabajo con **Claude (Anthropic)** como asistente de desarrollo. En los Proyectos 5 y 6 escribió la mayor parte del código, de las pruebas y de la documentación. En los demás, una parte. Desde julio de 2026, los commits hechos con su ayuda lo indican en la firma. Desde fines de septiembre, los cambios entran por *pull request*.
 
-Antes de subir un cambio, Claude sigue una [checklist](.claude/skills/antes-de-subir/SKILL.md) de pruebas, cifras y datos privados, y tiene que informar lo que no pudo comprobar.
+**Qué hago yo:** defino los objetivos, los criterios de auditoría, los riesgos y los controles. Decido el alcance y qué se afirma, y reviso los resultados antes de aceptar un cambio. En el Proyecto 6, esas decisiones quedan [escritas](06-auditoria-continua-ia-seguridad/docs/decisiones), con las opciones que se descartaron.
 
-En diciembre de 2026 revisaron el portfolio tres IA: **Claude, ChatGPT (OpenAI) y Gemini (Google)**. Encontraron errores distintos, y también se señalaron algunos que no existían. Por eso, cada corrección se hizo después de comprobar la observación contra el código o los datos.
+**Cómo se controla:** antes de subir un cambio, Claude sigue una [checklist](.claude/skills/antes-de-subir/SKILL.md) de pruebas, cifras y datos privados, y tiene que informar lo que no pudo comprobar. También uso **ChatGPT (OpenAI)** y **Gemini (Google)** para revisiones cruzadas. Las tres IA encontraron errores distintos, y también señalaron algunos que no existían. Por eso, cada observación se comprueba contra el código o los datos antes de corregir.
 
-Lo que no delego es el criterio: qué se audita, con qué reglas, qué se afirma y qué se integra. Cada proyecto documenta sus límites, incluidos los errores que todavía tiene.
+Las decisiones finales son mi responsabilidad. Cada proyecto documenta sus límites, incluidos los errores que todavía tiene.
 
 ## 🛠️ Stack general
 

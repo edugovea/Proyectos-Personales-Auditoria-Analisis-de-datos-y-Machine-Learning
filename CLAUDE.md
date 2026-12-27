@@ -13,14 +13,14 @@ Portfolio público de Eduardo Govea (Edu): auditoría de sistemas, análisis de 
 | `03-auditoria-continua-iso27001` | `.venv\Scripts\python.exe -m pytest -q`, con PostgreSQL prendido |
 | `04-clasificador-sentimiento-nlp` | No tiene |
 | `05-monitor-normativo-bocba` | `py -m unittest discover tests` |
-| `06-auditoria-continua-ia-seguridad` | `py -m unittest discover tests` |
+| `06-auditoria-continua-ia-seguridad` | `..\03-auditoria-continua-iso27001\.venv\Scripts\python.exe -m unittest discover tests`, con PostgreSQL prendido y `P6_TEST_DATABASE_URL`. Si dice `skipped`, faltó probar la bitácora y el instalador |
 | `07-auditoria-cambios-agentes-ia` | En diseño |
 
 ## Cómo trabajar con Edu
 
 - Español rioplatense, claro y sin vueltas. Un tema por vez.
 - Primero explicar el concepto con un ejemplo de sus proyectos. Después, hacer.
-- **En el P6 los pasos los hace Edu, hasta donde entienda.** Claude guía: un paso, un ejemplo y la corrección. Si son varios cambios a la vez, o si Edu lo pide porque algo no se entiende, lo hace Claude y se lo explica.
+- **En el P6, Edu decide y hace los pasos que puede hacer solo.** Claude guía: un paso, un ejemplo y la corrección. Si son varios cambios a la vez, o si Edu lo pide, lo hace Claude y se lo explica.
 - El SQL se entrega listo para pegar en pgAdmin.
 - El criterio de auditoría es de Edu: qué se controla, con qué regla y qué se afirma.
 
