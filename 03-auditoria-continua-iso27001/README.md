@@ -165,15 +165,16 @@ Lección general: en auditoría de datos, detectar una anomalía no alcanza. Es 
 
 | Los tests verifican | Los tests todavía no verifican |
 | --- | --- |
-| Que el motor detecte los 22 casos inyectados (16 incumplimientos y 6 intentos) | Que cada hallazgo tenga el control ISO correcto |
-| Que no marque los casos de ruido legítimo, también con otras 20 semillas aleatorias además de la que usa el proyecto | Que la severidad asignada sea la correcta |
-| Que volver a ejecutarlo no duplique hallazgos | Que el ticket de aprobación informado exista |
-| Que un hallazgo no se pueda borrar ni vaciar, ni se alteren su evidencia, severidad, control ISO o fecha | Que la fecha de origen de los eventos sea verdadera |
-| Que toda acción de una persona dada de baja sea un hallazgo, y que no se pueda cargar una operación sin número de transacción ni un evento sin decir si salió bien | Los feriados y la actividad fuera de horario que no es un ingreso: A2 no los mira |
-| Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Los ingresos fallidos en A2: la regla los excluye, pero no hay un caso de prueba |
-| Que un hallazgo no pueda nacer cerrado ni con otra fecha, aunque la sesión use otra zona horaria o la operación haya empezado antes, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver [Límites](#límites)) |
-| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo | Los cambios de rol repetidos: con algunas semillas, alguien que ya es administrador vuelve a pasar a administrador |
-| Los bordes del horario (08:00 y 18:15, al segundo), y que la evidencia diga el motivo correcto y escriba la fecha siempre igual | Que el rol informado en un evento real sea el verdadero: el motor confía en el dato |
+| Que el motor detecte los 22 casos inyectados (16 incumplimientos y 6 intentos) | Que el control ISO y la severidad elegidos para cada regla sean los adecuados: es criterio de auditoría |
+| Que cada hallazgo lleve el control ISO y la severidad definidos para su regla | Que el ticket de aprobación informado exista |
+| Que no marque los casos de ruido legítimo, también con otras 20 semillas aleatorias además de la que usa el proyecto | Que la fecha de origen de los eventos sea verdadera |
+| Que volver a ejecutarlo no duplique hallazgos | Los feriados y la actividad fuera de horario que no es un ingreso: A2 no los mira |
+| Que un hallazgo no se pueda borrar ni vaciar, ni se alteren su evidencia, severidad, control ISO o fecha | Que el dueño de las tablas no cargue un hallazgo falso: puede hacerlo (ver [Límites](#límites)) |
+| Que toda acción de una persona dada de baja sea un hallazgo, y que no se pueda cargar una operación sin número de transacción ni un evento sin decir si salió bien | Los cambios de rol repetidos: con algunas semillas, alguien que ya es administrador vuelve a pasar a administrador |
+| Que cada cambio de estado quede en la bitácora (quién, cuándo, de qué a qué) y que la bitácora no se pueda borrar, editar, vaciar ni completar a mano | Que el rol informado en un evento real sea el verdadero: el motor confía en el dato |
+| Que un hallazgo no pueda nacer cerrado ni con otra fecha, aunque la sesión use otra zona horaria o la operación haya empezado antes, y que el operador no pueda cargarlo a mano ni salirse de sus permisos | |
+| Que un evento fallido no cuente como incumplimiento consumado, pero que el intento indebido sí quede como A5 o A6, y que una clave mal escrita no genere hallazgo, tampoco fuera de horario | |
+| Los bordes del horario (08:00 y 18:15, al segundo), y que la evidencia diga el motivo correcto y escriba la fecha siempre igual | |
 | Que en los datos generados cada evento lleve el rol que la persona tenía en ese momento, con 100 semillas | |
 
 ## Límites
@@ -263,10 +264,10 @@ pytest
 Resultado esperado:
 
 ```text
-118 passed, 1 skipped
+127 passed, 1 skipped
 ```
 
-El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 119 passed.
+El test omitido comprueba que la bitácora registre a la persona que entró a la base. Necesita un usuario administrador, y con los pasos de arriba `auditor` no lo es. En GitHub Actions sí corre: 128 passed.
 
 Para actualizar una base creada con una versión anterior, sin perder datos: crear el rol `operador_auditoria` (paso 7) y volver a cargar, en el orden del paso 7, todos los scripts de `db/init` y `db/motor`. Los eventos ya cargados conservan el rol con el que se generaron: para corregirlo hay que regenerar los datos (paso 8), y eso vacía los hallazgos y sus estados.
 
