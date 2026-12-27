@@ -109,3 +109,40 @@ Es una versión manual y chica de lo que se llama pruebas de mutación (*mutatio
 | `anotar.py` terminando como si estuviera bien después de un error inesperado |
 
 **Lo que esto no prueba:** que las pruebas noten cualquier otra rotura. Fueron veintiocho, elegidas a mano, y no se repiten solas en cada cambio.
+
+## El instalador
+
+[instalar.py](../instalar.py) tiene sus propias pruebas, en [test_instalar.py](../tests/test_instalar.py):
+
+| Caso | Resultado |
+|---|---|
+| Base vacía | Instala: 22 hallazgos, 22 filas y 0 problemas. Después se puede anotar |
+| Segunda vez, o una tabla ajena | Se niega y no cambia nada |
+| Dirección que termina en `iso27001_p6`, pero lleva a otra base | Se niega |
+| Variables de PostgreSQL que desvían la conexión, o falta el `.env` | Se niega |
+| Falla un SQL, el generador o la verificación final | No queda ninguna tabla |
+| La base responde "problemas: 0", pero la cuenta o las huellas no cierran | No queda ninguna tabla |
+| Dos instalaciones a la vez | Una termina y la otra se niega |
+
+PostgreSQL guarda qué transacción escribió cada fila. Otra prueba usa ese dato para comprobar que las tablas, los datos, los hallazgos y la bitácora salieron todos de la misma.
+
+También se rompió a propósito, de catorce formas, y las pruebas fallaron las catorce veces:
+
+| Qué se rompió en `instalar.py` |
+|---|
+| Sin preguntarle a la base cuál es |
+| Mirando solo el texto de la dirección |
+| Sin controlar que esté vacía |
+| Sin el turno que evita dos instalaciones a la vez |
+| Confirmando antes de cargar los datos |
+| Confirmando antes de verificar |
+| Sin mirar los problemas que informa la verificación final |
+| Sin controlar que el resumen de la verificación cierre |
+| Sin rehacer las huellas fuera de la base |
+| Aceptando una bitácora vacía |
+| Usando la dirección de Windows |
+| Dejando que las variables de PostgreSQL desvíen la conexión |
+| Terminando como si estuviera bien después de una falla |
+| Instalando aunque se pida la ayuda |
+
+**Qué no cubre:** otro programa que escriba en la misma base durante la instalación, sin pedir el turno.

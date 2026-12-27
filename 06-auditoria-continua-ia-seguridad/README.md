@@ -77,6 +77,69 @@ El tercer paso existe porque quien administra la base podría cambiar también l
 
 No impide que quien administra la base la altere: avisa cuando alguien corre la verificación. Lo que sí frena es un cambio que no se pueda anotar. [Cómo se probó](docs/pruebas-de-la-bitacora.md).
 
+## Cómo correr la verificación
+
+En PowerShell, desde la carpeta del P6:
+
+```powershell
+..\03-auditoria-continua-iso27001\.venv\Scripts\python.exe anotar.py
+```
+
+**Qué tiene que estar listo:**
+
+- PostgreSQL prendido, con la base `iso27001_p6` [ya instalada](#cómo-instalar-una-base-nueva).
+- El entorno de Python del P3, que ya tiene las bibliotecas que hacen falta (pasos 1 a 5 de [su README](../03-auditoria-continua-iso27001/README.md#cómo-reproducirlo)).
+- Un archivo `.env` en la carpeta del P6, hecho a partir de [.env.example](.env.example), con la clave real.
+- Conexión a internet: compara con lo publicado en GitHub.
+
+Se corre todos los días en que la base esté encendida ([decisión 0004](docs/decisiones/0004-anotacion-en-github.md)). Lo importante es cómo termina:
+
+| Resultado | Qué significa | Qué hacer |
+|---|---|---|
+| `SIN FILAS NUEVAS` | Todo coincide y no hay nada para anotar | Nada |
+| `ANOTADO` | Todo coincide y se agregó un renglón a `anotaciones.csv` | Subirlo con un PR: vale desde que entra en `main` |
+| `PENDIENTE` | Ya estaba anotado, pero no está en `main` | Subirlo con un PR |
+| `PROBLEMA` | Algo no coincide. No se anota | Documentarlo como indica la regla 5 de la decisión 0004 |
+| `NO SE PUDO VERIFICAR` | El control no se completó. No quiere decir que la bitácora esté bien | Resolver el motivo que muestra y repetir |
+
+Además puede aparecer `NO SE PUDO GUARDAR`: falló el registro de esa corrida en `corridas.csv`, por ejemplo porque está abierto en Excel. El resultado de la tabla sigue valiendo, y si dice `ANOTADO`, la anotación quedó hecha. Hay que cerrar el archivo y repetir.
+
+Para usarlo desde otro programa, el código de salida es 0 si todo coincide, 1 si hay un problema y 2 si no se pudo verificar o no se pudo guardar la corrida.
+
+## Cómo instalar una base nueva
+
+Solo hace falta la primera vez. Antes van los pasos 1 a 7 de la [instalación del P3](../03-auditoria-continua-iso27001/README.md#cómo-reproducirlo), que crean el entorno de Python y los usuarios de la base.
+
+**1. Crear la base vacía**, desde pgAdmin o con `psql`:
+
+```sql
+CREATE DATABASE iso27001_p6 OWNER auditor;
+```
+
+**2. Crear el `.env`** a partir de [.env.example](.env.example), con la clave del usuario `auditor`.
+
+**3. Instalar y hacer la primera anotación**, desde la carpeta del P6:
+
+```powershell
+$py = "..\03-auditoria-continua-iso27001\.venv\Scripts\python.exe"
+& $py instalar.py
+if ($LASTEXITCODE -eq 0) { & $py anotar.py --cadena-nueva "Primera instalación" }
+```
+
+El `if` hace que la anotación se declare solo si la instalación terminó bien. Sin él, repetir el paso sobre una base sana abriría otra cadena.
+
+[instalar.py](instalar.py) carga las tablas, las reglas y los datos inventados, busca los hallazgos y verifica la bitácora. Termina en `INSTALADA` o en `NO SE INSTALO`, con el motivo.
+
+**Qué controla:**
+
+- **Dónde escribe:** se conecta y le pregunta a la base cuál es. El generador del P3 vacía las tablas, así que un error de dirección borraría otra base.
+- **Que esté vacía:** si ya tiene tablas, se niega. Regenerar los datos sobre una base cargada deja la bitácora con filas de hallazgos que ya no existen, y empezar otra cadena no lo arregla.
+- **Todo o nada:** usa una sola conexión y una sola transacción. Si algo falla, o si la verificación final encuentra un problema, no queda nada cargado.
+
+**Qué queda afuera de esa transacción:** crear la base, los usuarios y el `.env`, que se hacen antes, y la primera anotación, que se hace después.
+
+**En una copia de este repositorio**, las anotaciones publicadas son de otra base. Sin el `--cadena-nueva`, `anotar.py` da `PROBLEMA`. Con él anota, y las corridas siguientes dan `NO SE PUDO VERIFICAR` hasta que la cadena nueva entre en el `main` de esa copia ([decisión 0006](docs/decisiones/0006-cambio-de-cadena.md)).
+
 ## Controles de calidad
 
 Un control no se da por hecho porque esté escrito. Se aplican tres pruebas; la primera ya funciona y las otras llegan con sus etapas:
