@@ -7,7 +7,7 @@
 # Ademas: conteos por anomalia, idempotencia, inmutabilidad de findings,
 # bitacora de cambios de estado, carga de hallazgos a mano, permisos del
 # operador, zona horaria, actividad de ex empleados (A1/A6), eventos fallidos
-# (A3/A4) e intentos rechazados (A5/A6).
+# (A2/A3/A4), intentos rechazados (A5/A6), y control ISO y severidad de cada regla.
 #
 # Como correrlos (desde la carpeta del proyecto, con el venv activo):
 #       .venv\Scripts\python.exe -m pytest -v
@@ -23,12 +23,25 @@ import pytest
 from psycopg2.extensions import parse_dsn
 
 from generador.__main__ import cargar_dataset
+from generador.config import REGLAS_DETECCION
 from motor_auditoria import MotorAuditoria, url_base_de_tests
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MOTOR_SQL = PROJECT_ROOT / "db" / "motor"
 INIT_SQL = PROJECT_ROOT / "db" / "init"
 ESPERADO_POR_CODIGO = {"A1": 4, "A2": 5, "A3": 3, "A4": 4, "A5": 3, "A6": 3}
+
+# El control ISO y la severidad que se decidieron para cada regla (tabla del README).
+# Se escriben de nuevo aca, sin leerlos del motor: si se copiaran de ahi, un cambio
+# por error se compararia contra si mismo y el test pasaria igual.
+CRITERIO_POR_CODIGO = {
+    "A1": ("A.5.18", "Alta"),
+    "A2": ("A.8.16", "Media"),
+    "A3": ("A.8.2", "Critica"),
+    "A4": ("A.5.3", "Alta"),
+    "A5": ("A.8.2", "Alta"),
+    "A6": ("A.5.18", "Alta"),
+}
 
 # "nosec B608" le dice a bandit que ese aviso ya se reviso: el texto que se pega
 # en la consulta es fijo y esta en este archivo. Los datos van aparte, con %s.
@@ -106,6 +119,25 @@ def test_conteo_por_anomalia(motor):
 def test_total_coincide_con_ground_truth(motor):
     assert motor.total_findings() == 22
     assert motor.total_expected() == 22
+
+
+def test_cada_hallazgo_lleva_el_control_y_la_severidad_de_su_regla(motor):
+    # Se miran todos los hallazgos: uno solo distinto suma una fila y falla.
+    with motor.transaccion_descartable() as tx:
+        tx.cur.execute("SELECT DISTINCT anomaly_code, control_iso, severidad FROM findings;")
+        encontrado = set(tx.cur.fetchall())
+    assert encontrado == {(codigo, *criterio) for codigo, criterio in CRITERIO_POR_CODIGO.items()}
+
+
+def test_el_criterio_es_el_mismo_en_todo_el_proyecto(motor):
+    # El control se repite en el reporte de la corrida, y los dos datos, en el contrato
+    # de las reglas (generador/config.py). Si se cambia uno solo, se contradicen.
+    with motor.transaccion_descartable() as tx:
+        tx.cur.execute("SELECT anomalia, control_iso FROM ejecutar_auditoria();")
+        reporte = dict(tx.cur.fetchall())
+    assert reporte == {codigo: control for codigo, (control, _) in CRITERIO_POR_CODIGO.items()}
+    assert CRITERIO_POR_CODIGO == {codigo: (regla["control_iso"], regla["severidad"])
+                                   for codigo, regla in REGLAS_DETECCION.items()}
 
 
 def test_motor_es_idempotente(motor):
@@ -290,6 +322,20 @@ def test_el_operador_no_puede_tapar_un_incumplimiento(motor):
         assert tx.cur.fetchall() == [("A3", "Critica", "abierto")]
 
 
+def test_el_operador_no_puede_cargar_un_hallazgo_eligiendo_su_numero(motor):
+    # Sin el numero, al operador lo frena el contador que lo asigna, que tampoco puede
+    # usar: el test anterior pasaria aunque alguien le diera permiso para cargar
+    # hallazgos. Con el numero escrito a mano, lo unico que lo frena es ese permiso.
+    with motor.transaccion_descartable() as tx:
+        evento = tx.cambio_a_admin_sin_ticket()
+        numero = tx.scalar("SELECT max(finding_id) + 1000 FROM findings;")
+        tx.como_operador()
+        assert tx.sin_permiso(
+            "INSERT INTO findings "
+            "(finding_id, event_id, anomaly_code, control_iso, severidad, evidencia) "
+            "VALUES (%s, %s, 'A3', 'A.8.2', 'Baja', 'Cambio autorizado');", (numero, evento))
+
+
 def test_el_operador_puede_hacer_su_trabajo(motor):
     # Control positivo: los permisos no le impiden ver ni tratar los hallazgos.
     fid = motor.un_finding_id()
@@ -463,14 +509,14 @@ def test_la_evidencia_dice_que_hizo_el_ex_empleado(motor):
 
 
 # --- ingresos fuera de horario: personas y procesos automaticos -------------
-def evidencia_a2(tx, momento, ip):
-    """Carga un ingreso exitoso de alguien que no es de IT. Devuelve la evidencia, o None."""
+def evidencia_a2(tx, momento, ip, success=True):
+    """Carga un ingreso de alguien que no es de IT. Devuelve la evidencia, o None."""
     evento = tx.scalar(
         "INSERT INTO access_events (user_id, event_ts, event_type, resource, "
         "role_at_event, source_ip, success) "
-        "SELECT user_id, %s, 'login', 'erp_finanzas', role, %s, true "
+        "SELECT user_id, %s, 'login', 'erp_finanzas', role, %s, %s "
         "FROM users WHERE status='activo' AND department <> 'IT' "
-        "ORDER BY user_id LIMIT 1 RETURNING event_id;", (momento, ip))
+        "ORDER BY user_id LIMIT 1 RETURNING event_id;", (momento, ip, success))
     tx.cur.execute("SELECT detectar_a2();")
     return tx.scalar("SELECT max(evidencia) FROM findings "
                      "WHERE event_id=%s AND anomaly_code='A2';", (evento,))
@@ -507,6 +553,16 @@ def test_a2_bordes_del_horario_y_motivo(motor, momento, motivo):
     with motor.transaccion_descartable() as tx:
         evidencia = evidencia_a2(tx, momento, "192.168.10.50")
     assert evidencia is None if motivo is None else (evidencia or "").endswith(f"({motivo})")
+
+
+# Quien se equivoca de clave a la madrugada no entro. Cada caso va con su control
+# positivo: el mismo ingreso, exitoso, si es hallazgo.
+@pytest.mark.parametrize("momento", ["2026-01-13 03:00", "2026-01-13 18:15", "2026-01-17 10:00"])
+@pytest.mark.parametrize("success", [False, True])
+def test_a2_un_ingreso_fallido_no_es_un_ingreso(motor, momento, success):
+    with motor.transaccion_descartable() as tx:
+        evidencia = evidencia_a2(tx, momento, "192.168.10.50", success)
+    assert (evidencia is not None) == success
 
 
 # --- operaciones sin numero de transaccion ----------------------------------
