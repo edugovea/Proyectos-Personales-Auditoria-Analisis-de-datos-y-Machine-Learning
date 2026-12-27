@@ -2,6 +2,9 @@
 bandit==1.9.4
 pip-audit==2.10.1
 
-# Etapa 3: las usa anotar.py
+# Etapa 3: las usan anotar.py e instalar.py
 psycopg2-binary==2.9.12
 python-dotenv==1.2.2
+
+# La usa instalar.py, por el generador del P3: tiene que ser la misma version que alla
+Faker==40.23.0
