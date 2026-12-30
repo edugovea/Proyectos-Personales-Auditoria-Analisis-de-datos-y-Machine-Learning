@@ -1,5 +1,7 @@
 """
-Recalcula las cifras publicadas en el informe del P4 y las compara con lo publicado.
+Recalcula las principales cifras de los datos y del modelo lineal del P4, y las compara
+con los valores publicados, que están escritos en este archivo: si cambia el informe,
+hay que actualizarlos acá.
 
 Uso, desde la carpeta del proyecto:
     python scripts/verificar_cifras.py
@@ -10,6 +12,7 @@ partición original, la misma sin pesos de clase, 10 particiones agrupadas por t
 otras 10 al azar y esas 10 sin reseñas repetidas ni vacías).
 
 No cubre las cifras de BERTimbau: salen de notebooks/02_bertimbau.ipynb, que necesita GPU.
+Tampoco la clasificación de los 30 errores por patrón: se hizo leyéndolos, con ayuda de una IA.
 """
 import math
 import os
@@ -199,7 +202,7 @@ def main():
     if fallas:
         print(f"{len(fallas)} cifra(s) no coinciden: {', '.join(fallas)}")
         sys.exit(1)
-    print("Todas las cifras del informe coinciden con el recálculo.")
+    print("Todas las cifras recalculadas coinciden con las publicadas.")
 
 
 if __name__ == "__main__":

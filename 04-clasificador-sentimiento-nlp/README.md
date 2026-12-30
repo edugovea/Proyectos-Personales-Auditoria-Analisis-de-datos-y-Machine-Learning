@@ -43,7 +43,7 @@ Se midieron accuracy, precision, recall, F1-score y matriz de confusión. La mé
 ## Controles de calidad
 
 * **Control de *leakage*** (que el modelo ya haya visto en el entrenamiento lo que después se le toma en la prueba): el 16,8% de los textos del test también aparece en entrenamiento, sin distinguir mayúsculas. Se repitió la medición 10 veces sin que ningún texto quedara en los dos lados: el accuracy queda entre 0,921 y 0,935 y el recall de las quejas entre 0,928 y 0,949. Los promedios (0,927 y 0,940) son casi iguales a los de la partición original (0,926 y 0,945): los textos repetidos no inflan el resultado del modelo lineal. En BERTimbau no se midió.
-* **Cifras verificables:** `scripts/verificar_cifras.py` recalcula las cifras del informe y las compara con las publicadas. Las de BERTimbau quedan afuera: salen del notebook 02.
+* **Cifras verificables:** `scripts/verificar_cifras.py` recalcula las principales cifras de los datos y del modelo lineal, y las compara con los valores publicados, que están anotados en el mismo script. Quedan afuera las de BERTimbau, que salen del notebook 02, y la clasificación de los 30 errores por patrón, que se hizo leyéndolos con ayuda de una IA.
 
 ## Límites
 
@@ -68,7 +68,7 @@ El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) rep
 1. Instalar las dependencias: `pip install -r requirements.txt`
 2. Descargar el [dataset de Olist en Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) y guardar `olist_order_reviews_dataset.csv` en `data/raw/`. Los datos no se versionan en el repositorio.
 3. Abrir el notebook: `jupyter notebook notebooks/01_eda_modelo_base.ipynb`
-4. Verificar las cifras del informe: `python scripts/verificar_cifras.py`. Recalcula cada cifra (matriz de confusión, textos con estrellas opuestas, control de *leakage*, intervalo de confianza de la muestra) y la compara con la publicada. Si alguna no coincide, termina con error. Para regenerar el gráfico: `python scripts/grafico_comparacion.py`.
+4. Verificar las principales cifras de los datos y del modelo lineal: `python scripts/verificar_cifras.py`. Las recalcula (matriz de confusión, textos con estrellas opuestas, control de *leakage*, intervalo de confianza de la muestra) y las compara con las publicadas. Si alguna no coincide, termina con error. Para regenerar el gráfico: `python scripts/grafico_comparacion.py`.
 
 **Comparación con BERTimbau:** el notebook [`02_bertimbau.ipynb`](notebooks/02_bertimbau.ipynb) necesita GPU, así que conviene correrlo en Colab ([abrir en Colab](https://colab.research.google.com/github/edugovea/Proyectos-Personales-Auditoria-Analisis-de-datos-y-Machine-Learning/blob/main/04-clasificador-sentimiento-nlp/notebooks/02_bertimbau.ipynb)) con *Entorno de ejecución → Cambiar tipo de entorno de ejecución → T4 GPU*. Antes de entrenar, el notebook controla que la partición sea la misma que la del notebook 01 (37.420 reseñas, 7.484 de prueba y 556 errores del modelo lineal). El entrenamiento tarda unos 5 minutos. El entrenamiento en GPU no es 100% determinista, así que una nueva ejecución puede diferir en unos pocos casos. El notebook instala la última versión de `transformers`; la ejecución publicada usó torch 2.14.1 y transformers 5.27.1.
 
@@ -90,7 +90,7 @@ El notebook [`01_eda_modelo_base.ipynb`](notebooks/01_eda_modelo_base.ipynb) rep
 │   └── informe_resultados.md      # resultados, análisis y limitaciones
 ├── scripts/
 │   ├── grafico_comparacion.py     # genera el gráfico
-│   └── verificar_cifras.py        # recalcula las cifras del informe y las compara
+│   └── verificar_cifras.py        # recalcula las cifras del modelo lineal
 ├── README.md
 └── requirements.txt
 ```
