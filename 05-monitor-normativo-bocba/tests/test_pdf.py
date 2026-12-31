@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import monitor_bocba_v2 as m
@@ -35,7 +35,7 @@ class PdfTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ruta = Path(tmp) / "salida.pdf"
             generador(datos, ruta)
-            with fitz.open(ruta) as doc:
+            with pymupdf.open(ruta) as doc:
                 texto = " ".join(" ".join(p.get_text() for p in doc).split())
                 enlaces = [e["uri"] for p in doc for e in p.get_links()]
                 trozos = [(s["text"], s["color"]) for p in doc

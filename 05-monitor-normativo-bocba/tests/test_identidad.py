@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import fitz
+import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import monitor_bocba_v2 as mon  # noqa: E402
@@ -38,7 +38,7 @@ class IdentidadTest(unittest.TestCase):
                     tempfile.TemporaryDirectory() as tmp:
                 ruta = Path(tmp) / "salida.pdf"
                 generar(INFORME, ruta)
-                with fitz.open(ruta) as doc:
+                with pymupdf.open(ruta) as doc:
                     texto = " ".join(doc[0].get_text().split())
                 self.assertIn("Proyecto personal, no oficial", texto)
                 self.assertNotIn("gobierno de la ciudad autonoma", mon.norm(texto))

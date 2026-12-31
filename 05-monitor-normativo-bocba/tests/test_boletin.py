@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import fitz
+import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import monitor_bocba_v2 as m
@@ -49,7 +49,7 @@ class BoletinTest(unittest.TestCase):
             texto = textos[url.rsplit("/", 1)[1]]
             if texto is None:
                 raise IOError("timeout")
-            with fitz.open() as doc:
+            with pymupdf.open() as doc:
                 doc.new_page().insert_text((72, 72), texto)
                 return mock.Mock(content=doc.tobytes())
 
@@ -76,7 +76,7 @@ class BoletinTest(unittest.TestCase):
                 with self.subTest(generar.__name__):
                     ruta = self.dir / "s.pdf"
                     generar(informe, ruta)
-                    with fitz.open(ruta) as doc:
+                    with pymupdf.open(ruta) as doc:
                         self.assertIn("6945", "".join(p.get_text() for p in doc))
 
     def test_una_ley_que_no_se_pudo_leer_aparece_y_se_avisa(self):

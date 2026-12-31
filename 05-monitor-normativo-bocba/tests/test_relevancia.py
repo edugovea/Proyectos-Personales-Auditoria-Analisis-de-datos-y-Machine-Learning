@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import fitz
+import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import monitor_bocba_v2 as m
@@ -272,7 +272,7 @@ class MonitorYTableroTest(unittest.TestCase):
     """El tablero recalcula con el reporte guardado: tiene que dar igual."""
 
     def procesar(self, cita, sumario, texto):
-        with fitz.open() as doc:
+        with pymupdf.open() as doc:
             for pagina in texto:
                 doc.new_page().insert_text((72, 72), pagina)
             contenido = doc.tobytes()

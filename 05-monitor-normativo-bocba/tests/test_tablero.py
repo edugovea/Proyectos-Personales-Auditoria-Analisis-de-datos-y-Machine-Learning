@@ -19,7 +19,7 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-import fitz
+import pymupdf
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 from streamlit.testing.v1 import AppTest
@@ -439,7 +439,7 @@ class TableroTest(unittest.TestCase):
     # --- traer un boletin por numero ----------------------------------------
     def simular_boletin(self, falla=()):
         """La API devuelve el N° 7500, con dos normas."""
-        with fitz.open() as doc:
+        with pymupdf.open() as doc:
             doc.new_page().insert_text(
                 (72, 72), ["se aprueba el plan de ciberseguridad del organismo"] * 3)
             contenido = doc.tobytes()
@@ -583,7 +583,7 @@ class TableroTest(unittest.TestCase):
             at.run()
         datos = next(c.kwargs["data"] for c in boton.call_args_list
                      if c.args[1] == "Edición reducida")()
-        with fitz.open(stream=datos, filetype="pdf") as doc:
+        with pymupdf.open(stream=datos, filetype="pdf") as doc:
             return " ".join("".join(p.get_text() for p in doc).split())
 
     def test_se_puede_quitar_y_agregar_normas_a_la_edicion_reducida(self):

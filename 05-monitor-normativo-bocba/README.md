@@ -137,7 +137,7 @@ La app arranca con una pantalla de bienvenida y el usuario decide qué buscar:
 
 ## Herramientas y estructura
 
-* **Python** — requests, PyMuPDF (`fitz`), ReportLab, pandas
+* **Python** — requests, PyMuPDF, ReportLab, pandas
 * **Streamlit** + **streamlit-aggrid** para el tablero (estilo visual basado en Obelisco V2, el sistema de diseño público del GCBA)
 * Persistencia en **JSON + caché de texto** (decisión deliberada: simple, portable y auditable a esta escala; migrar a PostgreSQL es evolución posible, no necesidad actual)
 * Automatización con el **Programador de tareas de Windows**

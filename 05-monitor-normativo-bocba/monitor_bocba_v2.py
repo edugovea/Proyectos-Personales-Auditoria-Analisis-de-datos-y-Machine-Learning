@@ -6,7 +6,7 @@ retraso de indexacion y a veces tira 500. En cambio:
 
   1. Pide el boletin del dia via API REST oficial (api-restboletinoficial)
   2. Enumera TODOS los documentos publicados ese dia
-  3. Descarga cada documento (/download/{id}) y extrae su texto con fitz
+  3. Descarga cada documento (/download/{id}) y extrae su texto con PyMuPDF
   4. Busca las keywords en el texto (deterministico, con contexto y nro de pagina)
   5. Genera reporte JSON + resumen en consola + PDF ejecutivo + Gacetilla
 
@@ -50,7 +50,7 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 try:
-    import fitz  # PyMuPDF
+    import pymupdf
 except ImportError:
     print("Falta PyMuPDF. Instalalo con:  py -m pip install pymupdf")
     sys.exit(1)
@@ -433,7 +433,7 @@ def _bajar_pdf_paginas(session, url):
     # codigo 200) no es la norma: es una falla, no un documento sin coincidencias.
     if contenido[:4] != b"%PDF":
         raise ValueError("la respuesta no es un PDF")
-    with fitz.open(stream=contenido, filetype="pdf") as doc:
+    with pymupdf.open(stream=contenido, filetype="pdf") as doc:
         paginas = [p.get_text() for p in doc]
     if not paginas:
         raise ValueError("el PDF no tiene paginas")
