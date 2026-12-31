@@ -22,6 +22,7 @@ El dashboard convierte ~100.000 pedidos, distribuidos en 9 tablas relacionales, 
 - **Velocidad y confiabilidad no son lo mismo:** Amazonas (145 pedidos) tarda 26 días en promedio y cumple el 97% de las fechas prometidas; Río de Janeiro tarda 15 y cumple el 88%.
 - **Crisis y recuperación:** la demora aumentó entre noviembre de 2017 y marzo de 2018, y luego mejoró de forma sostenida.
 - **Distribución general:** 93,2% de entregas a tiempo; solo 4,3% de pedidos tardan más de 30 días completos (4,7% si se cuentan las horas). Las cifras miran solo pedidos entregados (ver [Límites](#límites)).
+- **Qué cuenta como "a tiempo":** todo lo entregado hasta el final del día prometido. Los datos traen esa fecha sin hora (00:00): si se tomara al pie de la letra, los 1.292 pedidos entregados ese mismo día contarían como tardíos y el resultado bajaría de 93,2% a 91,9%.
 
 El principal aporte analítico es distinguir entre **velocidad de entrega** y **confiabilidad logística**. Algunos estados presentan mayores tiempos promedio, pero cumplen el plazo prometido; otros muestran incumplimientos aun con tiempos menos extremos. El dashboard separa ambas dimensiones para evitar conclusiones simplistas.
 

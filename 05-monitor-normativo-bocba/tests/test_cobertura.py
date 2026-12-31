@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import fitz
+import pymupdf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import buscar_palabra
@@ -47,13 +47,13 @@ class Respuesta:
 
 def pdf(texto):
     """Un PDF valido de una pagina con ese texto."""
-    with fitz.open() as doc:
+    with pymupdf.open() as doc:
         doc.new_page().insert_text((72, 72), textwrap.wrap(texto, 80))
         return doc.tobytes()
 
 
 def texto_pdf(ruta):
-    with fitz.open(ruta) as doc:
+    with pymupdf.open(ruta) as doc:
         return " ".join(" ".join(p.get_text() for p in doc).split())
 
 
