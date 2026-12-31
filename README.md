@@ -138,7 +138,7 @@ Clasifica como positivas o negativas 37.420 reseñas reales de Olist, escritas e
 
 Consulta el Boletín Oficial de la Ciudad de Buenos Aires desde su API pública, lee el texto de cada norma y clasifica las que tocan temas vigilados como ALTA, MEDIA o BAJA, con una **matriz de riesgo por materia** pensada para auditoría. Los resultados se consultan en un tablero web y se descargan como gacetilla en PDF. Hasta ahora procesó 19 boletines: 8.035 documentos leídos y 4.767 normas distintas detectadas. Es un proyecto personal sobre información pública, no una herramienta oficial del Gobierno de la Ciudad.
 
-**Insight destacado:** que una norma nombre un tema no significa que trate sobre él. Al mirar el sumario en lugar de contar menciones, las normas de relevancia ALTA bajaron de 1.363 a 42 sobre las mismas detecciones.
+**Insight destacado:** que una norma nombre un tema no significa que trate sobre él. Al mirar el sumario en lugar de contar menciones, las normas de relevancia ALTA bajaron de 1.363 a 42 sobre las mismas detecciones. Queda pendiente evaluar, con una muestra revisada a mano, si ese cambio mejoró la precisión sin perder normas relevantes.
 
 > 🔗 **Evolución prevista:** que el auditor marque qué alertas le sirvieron y, con esas marcas, entrenar un clasificador que complemente las reglas.
 
