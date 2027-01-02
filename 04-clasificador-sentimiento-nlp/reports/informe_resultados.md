@@ -74,14 +74,15 @@ son fragmentos copiados tal cual, no siempre la reseña entera; `[…]` marca un
 | Texto basura | 1 | 3% | "FBFHJJKLI\ZXDAd" — inclasificable para cualquier modelo. |
 | Error genuino sin patrón | 1 | 3% | Reseña claramente positiva mal clasificada, probablemente por negaciones ("não fica com gosto"). |
 
-### 3.1 Hallazgo principal: la etiqueta es la fuente de ruido más subestimada
+### 3.1 Hallazgo principal: posibles límites del dato y de la etiqueta
 
-Sumando etiquetas ruidosas, neutrales y texto basura (9 de los 30 casos), **el 30% de los
-"errores" del modelo no son errores de modelado sino límites del dato**: la etiqueta (estrellas)
-mide la satisfacción global de la transacción, mientras el texto puede referirse solo
-a un aspecto (el envío, el vendedor, una parte faltante). En varios casos el modelo
-leyó el texto *mejor que la etiqueta*. Es una estimación gruesa: con una muestra de 30, el
-intervalo de confianza del 95% va de 17% a 48% (Wilson).
+Sumando etiquetas ruidosas, neutrales y texto basura, **en 9 de los 30 casos (30%) hay
+posibles límites del dato, y no solo del modelo**: la etiqueta (estrellas) mide la
+satisfacción global de la transacción, mientras el texto puede referirse solo a un aspecto
+(el envío, el vendedor, una parte faltante). Es una estimación gruesa: con una muestra de 30,
+el intervalo de confianza del 95% va de 17% a 48% (Wilson). Ese margen cubre el azar de la
+muestra, no los errores al clasificar cada caso, que se hizo con ayuda de una IA y falta
+que confirme una persona que lea portugués.
 
 Hay además ruido de etiqueta que se puede verificar sin muestrear: **67 textos
 aparecen con estrellas opuestas**, sin distinguir mayúsculas ni espacios en los bordes (por ejemplo, "Bom": 264 reseñas
@@ -220,9 +221,10 @@ modelo lineal es defendible, sabiendo que su 0.94 de recall se paga con más fal
 
 1. El modelo base supera ampliamente al baseline (0.93 vs 0.71) y cumple el objetivo
    de negocio: detecta el 94% de las reseñas negativas.
-2. El análisis de errores revela que **una parte sustancial de los "errores" es
-   ruido de etiquetado**, no falla de modelado: las estrellas miden satisfacción global,
-   el texto puede referirse a un solo aspecto.
+2. En **9 de los 30 errores revisados hay posibles límites del dato o de la etiqueta**
+   (30%, con un intervalo de confianza del 95% de 17% a 48%). En 6 el texto contradice a las
+   estrellas, que miden satisfacción global cuando el texto puede referirse a un solo aspecto.
+   Los otros 3 son reseñas sin opinión o texto sin sentido.
 3. La comparación con BERTimbau es consistente con ambas hipótesis, aunque no las
    prueba: el contexto resuelve el 54% de los errores y el 46% restante persiste en los
    dos modelos probados. Entre los que persisten hay etiquetas ruidosas, pero también
