@@ -510,11 +510,12 @@ class LaAnotacion(ConAnotar):
     def test_renglon_mal_escrito(self):
         self.anotar("anotado", "--cadena-nueva", "Primera")
         bueno = self.anotaciones.read_text(encoding="utf-8")
+        fecha = bueno.splitlines()[1].split(",")[0]
         self.cur.execute(estado(3, "en_revision"))      # hay algo para anotar, y no se anota
         for nombre, viejo, nuevo in (("fila que no es un numero", ",1,8,", ",1,ocho,"),
                                      ("cadena que no es un numero", ",1,8,", ",uno,8,"),
                                      ("cadena cero", ",1,8,", ",0,8,"),
-                                     ("fecha que no es una fecha", "\n2026-", "\nayer-"),
+                                     ("fecha que no es una fecha", fecha, "ayer"),
                                      ("comillas sin cerrar", ",Primera", ',"Primera'),
                                      ("cadena sin motivo", ",Primera", ",")):
             with self.subTest(nombre):

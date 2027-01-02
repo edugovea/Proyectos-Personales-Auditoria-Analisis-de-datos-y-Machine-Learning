@@ -54,7 +54,7 @@ Cada etapa parte de un riesgo y se relaciona con los controles que lo tratan ([m
 | 6 · Auditoría del modelo | A.8.32 | A.5.4, A.6.2.4, A.6.2.5, A.6.2.6, A.6.2.7, A.9.3 |
 | 7 · Tablero e informe | 7.5, 9.1 | A.8.2, A.9.4 |
 
-Como marco complementario se usa el **NIST AI RMF**.
+Como marco complementario se va a usar el **NIST AI RMF**. Todavía no está relacionado con las etapas.
 
 ## La bitácora de hallazgos
 
@@ -157,8 +157,12 @@ La primera solo comprueba que la evidencia exista, no que el control sirva; por 
 - El encadenamiento de hashes permite **detectar** una modificación, no impedirla. Quien controle toda la base podría recalcular la cadena; por eso la última huella se anota en GitHub. En este portfolio la misma persona controla las dos cosas, así que esa separación se muestra, pero no es real.
 - Trabaja sobre **datos sintéticos**, no logs reales de una organización.
 - No es una plataforma de AI governance productiva ni un SIEM.
-- Cobertura **parcial** de los marcos (ISO 27001, ISO 42001 y NIST AI RMF): se auditan riesgos seleccionados, no una conformidad completa.
+- Cobertura **parcial** de los marcos (ISO 27001 e ISO 42001; el NIST AI RMF está previsto): se auditan riesgos seleccionados, no una conformidad completa.
 
-## Herramientas previstas
+## Herramientas
 
-`Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
+**En uso:** `Python` · `PostgreSQL` · `unittest` · `bandit` · `pip-audit`
+
+**Previstas:** `Scikit-Learn` · `SHAP` · `Power BI`
+
+**Marcos de referencia:** ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · *(previsto: NIST AI RMF)*

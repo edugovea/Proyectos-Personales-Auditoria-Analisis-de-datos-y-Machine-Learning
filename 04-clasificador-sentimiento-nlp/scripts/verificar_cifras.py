@@ -191,7 +191,7 @@ def main():
     controlar("Recall medio de 10 particiones, con y sin reseñas repetidas o vacías",
               (rango(con, 3)[2], rango(sin, 3)[2]), (0.941, 0.944))
 
-    # 5) Intervalo de confianza de la muestra manual: 9 de 30 errores son límites del dato
+    # 5) Intervalo de confianza de la muestra manual: 9 de 30 errores con posibles límites del dato
     k, n, z = 9, 30, 1.96
     p = k / n
     centro = (p + z**2 / (2 * n)) / (1 + z**2 / n)
