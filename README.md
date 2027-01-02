@@ -52,7 +52,7 @@ Compara dos modelos sobre 37.420 reseñas y analiza en qué se equivocan.
 | 3 | Auditoría Continua ISO 27001 | Ingeniería de datos + auditoría TI | PostgreSQL, SQL functions, trigger de inmutabilidad, pytest, Power BI | ✅ Completado |
 | 4 | Clasificador de Sentimiento (PNL) | Machine Learning supervisado | TF-IDF, regresión logística, BERTimbau, análisis de errores | ✅ Completado |
 | 5 | Monitor Normativo BOCBA | Automatización + procesamiento documental | Consumo de API pública, extracción de texto de PDFs, matriz de riesgo por materia, tablero Streamlit | ✅ Completado |
-| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | AI assurance de un modelo ML (SHAP, drift, model card, fairness) + DevSecOps (SAST, escaneo de dependencias, log con hash-chaining); mapeo a ISO/IEC 42001 y NIST AI RMF | 🚧 En desarrollo |
+| 6 | Auditoría Continua de IA + Seguridad | AI Assurance + seguridad | DevSecOps (SAST, escaneo de dependencias, log con hash-chaining) y mapeo a ISO/IEC 42001 · *(previsto: auditoría de un modelo ML con SHAP, drift, model card y fairness, y NIST AI RMF)* | 🚧 En desarrollo |
 | 7 | Auditoría Continua de Cambios con Agentes de IA | Agentes de IA + gestión de cambios | Orquestación con n8n, agentes con roles y permisos separados, controles en código, aprobación humana y medición del error de cada agente | 🚧 En diseño · próximamente |
 
 La ruta del portfolio avanza desde análisis descriptivo y visualización ejecutiva (P1-P2), hacia detección automatizada por reglas con trazabilidad de auditoría (P3), modelos predictivos/NLP (P4), automatización aplicada a una fuente pública real (P5) y, como próximos pasos, aseguramiento de modelos de IA con seguridad (P6) y auditoría de cambios con agentes de IA (P7).
@@ -159,7 +159,7 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 - **Seguridad (DevSecOps):** SAST en CI (bandit), escaneo de dependencias (pip-audit) y bitácora encadenada con hashes, para detectar si alguien modificó un registro. Mapea a ISO 27001 A.8.8 / A.8.15 / A.8.16 / A.8.28, entre otros.
 - **ML:** detección de anomalías sobre los logs de acceso sintéticos (Isolation Forest) — analítica de seguridad.
-- **AI Assurance:** auditoría del propio modelo — explicabilidad (SHAP), linaje de datos, monitoreo de drift, chequeo de sesgo y *model card*. Mapeo a ISO/IEC 42001 y NIST AI RMF.
+- **AI Assurance:** auditoría del propio modelo — explicabilidad (SHAP), linaje de datos, monitoreo de drift, chequeo de sesgo y *model card*. Mapeo a ISO/IEC 42001 y, previsto, al NIST AI RMF.
 
 </details>
 
@@ -167,7 +167,11 @@ Tres capas incrementales, cada una construible y defendible por separado:
 
 *Estado: en desarrollo. De las 7 etapas están hechas las dos primeras y una parte de la tercera: la [matriz de riesgos](06-auditoria-continua-ia-seguridad/docs/matriz-de-riesgos.md), la revisión automática del código y las bibliotecas de todos los proyectos, con bandit y pip-audit, y la [bitácora encadenada de los hallazgos](06-auditoria-continua-ia-seguridad/README.md#la-bitácora-de-hallazgos). Lo próximo es la bitácora de los accesos. Todavía no hay un modelo de IA. Detalle en el [README del proyecto](06-auditoria-continua-ia-seguridad/README.md).*
 
-`Python` · `PostgreSQL` · `pytest` · `bandit` · `pip-audit` · `Scikit-Learn` · `SHAP` · `Power BI` · *(marcos: ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · NIST AI RMF)*
+**En uso:** `Python` · `PostgreSQL` · `unittest` · `bandit` · `pip-audit`
+
+**Previstas:** `Scikit-Learn` · `SHAP` · `Power BI`
+
+**Marcos de referencia:** ISO/IEC 27001:2022 · ISO/IEC 42001:2023 · *(previsto: NIST AI RMF)*
 
 ### 7 · [Auditoría Continua de Cambios con Agentes de IA](07-auditoria-cambios-agentes-ia/README.md) 🚧 En diseño · próximamente
 
